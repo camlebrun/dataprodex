@@ -1,4 +1,5 @@
 """Tests de la configuration du catalogue (dataprodex.config.yaml, tools/build_config.py)."""
+import sys
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ def test_config_chargee_et_valide():
     assert cfg["layers"]["raw"]["hint"] == "source tables"
     assert cfg["settings"]["default"]["group"] == "layer"
     assert cfg["settings"]["default"]["treeRaw"] is True
-    assert cfg["paths"] == {"contracts": "contracts", "flows": "docs/flows.yaml"}
+    assert cfg["paths"] == {"contracts": "contracts", "flows": "docs/flows.yaml", "markings": "docs/markings.yaml"}
 
 
 def test_config_absente_valeurs_par_defaut(tmp_path):
@@ -114,3 +115,38 @@ def test_chemin_avec_points_rejete(tmp_path):
     (tmp_path / CONFIG_FILE).write_text("paths:\n  contracts: ../contrats\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         load_config(tmp_path)
+
+
+def test_make_flows_cree_puis_ne_ecrase_pas(tmp_path):
+    import subprocess
+    run = lambda *a: subprocess.run([sys.executable, "-m", "tools.build_flows", *a, "--root", str(tmp_path)], check=True)
+    run("--init")
+    flows = tmp_path / "docs" / "flows.yaml"
+    assert "acquisition" in flows.read_text(encoding="utf-8")
+    custom = flows.read_text(encoding="utf-8").replace("team-acquisition", "team-growth")
+    flows.write_text(custom, encoding="utf-8")
+    run("--init")  # idempotent : ne doit pas ecraser
+    assert "team-growth" in flows.read_text(encoding="utf-8")
+
+
+def test_markings_valides_par_load(tmp_path):
+    from tools.common import load_markings
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "markings.yaml").write_text(
+        "- tag: a\n  label: A\n  short: A\n- tag: b\n  label: B\n  short: B\n", encoding="utf-8")
+    assert [m["tag"] for m in load_markings(tmp_path)] == ["a", "b"]
+    (tmp_path / "docs" / "markings.yaml").write_text(
+        "- tag: a\n  label: A\n  short: A\n- tag: a\n  label: A2\n  short: A2\n", encoding="utf-8")
+    with pytest.raises(SystemExit):  # tags dupliqués
+        load_markings(tmp_path)
+    (tmp_path / "docs" / "markings.yaml").write_text("- tag: a\n  short: A\n", encoding="utf-8")
+    with pytest.raises(SystemExit):  # label manquant
+        load_markings(tmp_path)
+
+
+def test_chemin_markings_configurable(tmp_path):
+    from tools.common import load_markings
+    (tmp_path / CONFIG_FILE).write_text("paths:\n  markings: gouvernance/marquages.yaml\n", encoding="utf-8")
+    (tmp_path / "gouvernance").mkdir()
+    (tmp_path / "gouvernance" / "marquages.yaml").write_text("- tag: x\n  label: X\n  short: X\n", encoding="utf-8")
+    assert load_markings(tmp_path)[0]["tag"] == "x"

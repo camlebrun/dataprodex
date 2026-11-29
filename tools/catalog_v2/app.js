@@ -190,10 +190,11 @@
     if (!sources.length) return "";
     var counts = {};
     ids.forEach(function (id) { var s = L.sourceOf(data, id); if (s) counts[s] = (counts[s] || 0) + 1; });
-    return '<details class="sourcebox"' + attr("key", "regsource") + (ui.open.regsource ? " open" : "") + '><summary>Filter by source' +
+    return '<details class="sourcebox"' + attr("key", "regsource") +
+      /* Ouvert par defaut tant qu'un filtre de source est actif, sauf si l'utilisateur l'a referme. */
+      ((ui.open.regsource === undefined ? state.source.length > 0 : ui.open.regsource) ? " open" : "") + '><summary>Filter by source' +
       (state.source && state.source.length ? " (" + state.source.length + ")" : "") + "</summary>" +
       facetBox("source", "Sources", sources.map(function (s) { return [s, s]; }), counts) +
-      (state.source && state.source.length ? '<p class="row" style="padding:0 12px 10px">' + button("link", "nosource", "Show all sources") + "</p>" : "") +
       "</details>";
   }
 

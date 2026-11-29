@@ -23,7 +23,7 @@ from urllib.parse import quote
 from tools.manifest import build_manifest
 from tools.build_config import load_config
 from tools.build_index import build_index, render_index
-from tools.common import REPO_ROOT, load_yaml
+from tools.common import REPO_ROOT, load_markings, load_yaml
 from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts, schema_objects
 
 ASSETS = Path(__file__).parent / "catalog_v2"
@@ -109,9 +109,8 @@ def _check(test: dict, column: str | None = None) -> dict:
 
 
 def _markings(root: Path) -> list[dict]:
-    """Marquages de diffusion declares dans docs/markings.yaml, en plus de l'echelle C0-C3."""
-    path = root / "docs" / "markings.yaml"
-    return load_yaml(path) or [] if path.is_file() else []
+    """Marquages de diffusion declares dans le fichier configure (paths.markings), valides."""
+    return load_markings(root)
 
 
 def _synonyms(root: Path) -> list[list[str]]:

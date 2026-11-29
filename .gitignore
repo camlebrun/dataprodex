@@ -68,3 +68,6 @@ dist/
 # Local tool state
 .wrangler/
 .vibe/
+
+# Artefacts locaux d autres sessions/outils
+.claude/

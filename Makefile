@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index config test catalog catalog-open publish serve
+.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog catalog-open publish serve
 
 install:
 	python3 -m venv $(VENV)
@@ -41,6 +41,17 @@ index: venv
 # validee a chaque build. Presente : rien n'est ecrase (voir --reset).
 config: venv
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_config.py --init
+
+# Fichiers de gouvernance, crees par le code puis editables a la main.
+flows: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_flows.py --init
+
+markings: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_markings.py --init
+
+# Tous les fichiers de configuration : scaffold + validation + index.
+configs: venv
+	$(MAKE) config flows markings index
 
 # --- Catalogue (frontend maison) : dist/catalog-v2/ ---
 # Env : CATALOG_DB_TYPE (bigquery/snowflake/postgres/databricks) et CATALOG_DB_CONSOLE_URL.

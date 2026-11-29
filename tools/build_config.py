@@ -40,11 +40,12 @@ layers:
     label: Customer
     hint: ready for analysis
 
-# Chemins configurables : dossier des data contracts et fichier des flux metiers.
+# Chemins configurables : dossier des data contracts et fichiers de gouvernance.
 # Relatifs a la racine du projet, sans '..'.
 paths:
   contracts: contracts     # dossier racine des contrats (*.odcs.yaml)
   flows: docs/flows.yaml    # declaration des flux metiers
+  markings: docs/markings.yaml  # marquages de diffusion
 
 # Defauts des reglages Settings (le choix de l'utilisateur en localStorage l'emporte).
 settings:

@@ -15,7 +15,7 @@ CONTRACT_GLOB = "*.odcs.yaml"
 CONFIG_FILE = "dataprodex.config.yaml"
 GROUPS = ("layer", "flow")
 
-DEFAULT_PATHS = {"contracts": "contracts", "flows": "docs/flows.yaml"}
+DEFAULT_PATHS = {"contracts": "contracts", "flows": "docs/flows.yaml", "markings": "docs/markings.yaml"}
 DEFAULT_SETTINGS = {"group": "layer", "treeRaw": True, "classFilter": True, "sql": False, "ai": False}
 
 
@@ -117,6 +117,26 @@ def find_contracts(root: Path) -> list[Path]:
 
 def flows_file(root: Path) -> Path:
     return root / paths_of(root)["flows"]
+
+
+def markings_file(root: Path) -> Path:
+    return root / paths_of(root)["markings"]
+
+
+def load_markings(root: Path) -> list[dict]:
+    """Marquages de diffusion declares dans le fichier configure (paths.markings)."""
+    path = markings_file(root)
+    if not path.is_file():
+        return []
+    markings = load_yaml(path) or []
+    if not isinstance(markings, list) or not all(
+            isinstance(m, dict) and all(isinstance(m.get(k), str) and m.get(k) for k in ("tag", "label", "short"))
+            for m in markings):
+        raise SystemExit(f"ERREUR: {path} doit être une liste d'objets avec `tag`, `label` et `short` texte")
+    tags = [m["tag"] for m in markings]
+    if len(tags) != len(set(tags)):
+        raise SystemExit(f"ERREUR: {path} : tags dupliqués ({', '.join(sorted(t for t in tags if tags.count(t) > 1))})")
+    return markings
 
 
 def load_flows(root: Path) -> dict[str, dict]:
