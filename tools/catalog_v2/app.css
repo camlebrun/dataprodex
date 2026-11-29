@@ -67,9 +67,10 @@ mark{padding:0;background:#ffe9a8;color:inherit}
 .sourcebox label{display:flex;gap:6px;align-items:center;min-height:34px}
 .flowlane{position:absolute;width:260px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
 #tree summary{display:flex;justify-content:space-between;list-style:none;min-height:34px;align-items:center;padding:0 8px;font-weight:700;cursor:pointer}
-#tree button{display:block;width:100%;min-height:30px;padding:4px 8px 4px 24px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
-#tree button:not([aria-current=true]):hover{background:var(--sel)}
-#tree button[aria-current=true]{background:var(--accent);color:#fff;font-weight:600}
+/* Le selecteur de groupement de l'arbre n'est pas une entree de l'arbre. */
+#tree details button{display:block;width:100%;min-height:30px;padding:4px 8px 4px 24px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
+#tree details button:not([aria-current=true]):hover{background:var(--sel)}
+#tree details button[aria-current=true]{background:var(--accent);color:#fff;font-weight:600}
 main{flex:1;min-width:0;overflow:auto}
 main.fill{display:flex;flex-direction:column;overflow:hidden}
 #side{width:360px;flex:none;overflow:auto;padding:16px;border-left:1px solid var(--line);background:var(--surface)}
