@@ -390,6 +390,8 @@
   }
 
   /* ---------- Lineage ---------- */
+  /* Aretes du dernier lineage rendu : le survol s'en sert pour remonter l'amont d'un noeud. */
+  var hoverLinks = [];
   function lineageView() {
     var graph = L.lineage(data, state.model, state.column, ui.focus);
     /* Filtre par source (?source=) : les sources choisies et tout ce qui en derive. */
@@ -459,9 +461,11 @@
       var i = visible(id).map(function (c) { return c.n; }).indexOf(name);
       return i < 0 ? pos[id].y + 24 : pos[id].y + 50 + i * 26 + 13;
     }
+    /* Aretes table a table : portent data-f/data-t, le survol d'un noeud y pose .hl. */
+    hoverLinks = graph.links;
     var paths = graph.links.map(function (l) {
       var near = !active && (l[0] === state.model || l[1] === state.model);
-      return '<path d="' + curve(pos[l[0]], pos[l[0]].y + 24, pos[l[1]], pos[l[1]].y + 24) + '" style="stroke:' + (near ? "var(--accent)" : "var(--field)") + '" fill="none" stroke-width="' + (near ? 2 : 1) + '" opacity="' + (active ? 0.15 : near ? 1 : 0.5) + '"/>';
+      return '<path class="lk' + (near ? " near" : "") + '" data-f="' + esc(l[0]) + '" data-t="' + esc(l[1]) + '" d="' + curve(pos[l[0]], pos[l[0]].y + 24, pos[l[1]], pos[l[1]].y + 24) + '"/>';
     }).concat(graph.columnLinks.filter(function (e) { return pos[e[0]] && pos[e[2]]; }).map(function (e) {
       return '<path d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '" style="stroke:var(--accent)" fill="none" stroke-width="2"/>';
     }));
@@ -470,7 +474,7 @@
       var personal = t.cols.filter(function (c) { return c.pii; }).length;
       var dim = (active && !litTables.has(n.id)) || (!!ui.filter && !t.cols.some(function (c) { return L.columnMatches(c, ui.filter); }));
       var flow = L.flowOf(data, n.id);
-      return '<div class="node' + (n.id === state.model ? " current" : dim ? " dim" : "") + '" style="left:' + p.x + "px;top:" + p.y + "px;height:" + p.h + 'px"><div class="head">' +
+      return '<div class="node' + (n.id === state.model ? " current" : dim ? " dim" : "") + '" data-id="' + esc(n.id) + '" style="left:' + p.x + "px;top:" + p.y + "px;height:" + p.h + 'px"><div class="head">' +
         button("title", "node", "<span>" + esc(n.id) + "</span><small><span>" + t.cols.length + " columns, " + esc(maxLevel(n.id)) + (personal ? ", " + personal + " personal" : "") + esc(tableMarks(n.id).map(function (m) { return ", " + short(m); }).join("")) + (flow ? ", flow " + esc(flow) : "") + "</span></small>", attr("model", n.id)) +
         button("", "expand", isOpen(n.id) ? "−" : "+", attr("model", n.id) + ' style="width:34px" aria-expanded="' + isOpen(n.id) + '" aria-label="' + (isOpen(n.id) ? "Hide" : "Show") + " columns of " + esc(n.id) + '"') + "</div>" +
         visible(n.id).map(function (c) {
@@ -488,7 +492,7 @@
     var zoomButton = function (action, label, path) { return button("iconbtn", action, icon(path), ' id="z-' + action + '" aria-label="' + label + '" title="' + label + '"'); };
     var body = !graph.nodes.length
       ? '<div class="graph is-empty"><div class="empty"><p>No contract matches these filters.</p>' + button("secondary", "clear", "Clear filters") + "</div></div>"
-      : '<div class="graph" role="img" aria-label="Lineage graph, one lane per layer. The same information is available as text in the contract tree and the register.">' +
+      : '<div class="graph' + (active ? " col" : "") + '" role="img" aria-label="Lineage graph, one lane per layer. The same information is available as text in the contract tree and the register.">' +
       '<div style="width:' + Math.ceil(width * zoom) + "px;height:" + Math.ceil(height * zoom) + 'px;margin:0 auto;overflow:hidden"><div class="canvas" style="width:' + width + "px;height:" + height + "px;transform:scale(" + zoom + ')"><svg aria-hidden="true" width="' + width + '" height="' + height + '">' + paths.join("") + "</svg>" +
       layerIds.map(function (_, i) { return '<div class="lane" style="left:' + X[i] + 'px">' + L.layerLabel(data, i) + (i === flowL && state.group === "flow" ? " · by flow" : "") + "</div>"; }).join("") +
       (flowHeaders[flowL] || []).map(function (h) { return '<div class="flowlane" style="left:' + X[flowL] + "px;top:" + h.y + 'px">' + esc(h.flow || "no flow") + "</div>"; }).join("") +
@@ -496,6 +500,37 @@
     return filterBar(scope, count) + body +
       '<div class="graphfoot"><span class="mute">T transformation · R rename · P pass-through · C created here</span><span class="zoom">' +
       zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
+  }
+
+  /* Survol (ou focus clavier) d'un noeud du lineage global : le noeud et tout son amont
+     jusqu'aux sources passent en avant, le reste s'efface — le +model de dbt. */
+  function lineageHover(graph) {
+    var feed = {};
+    hoverLinks.forEach(function (l) { (feed[l[1]] = feed[l[1]] || []).push(l[0]); });
+    function upstream(id) {
+      var seen = new Set([id]), queue = [id];
+      while (queue.length) {
+        var cur = queue.pop();
+        (feed[cur] || []).forEach(function (f) { if (!seen.has(f)) { seen.add(f); queue.push(f); } });
+      }
+      return seen;
+    }
+    function each(selector, fn) { Array.prototype.forEach.call(graph.querySelectorAll(selector), fn); }
+    function apply(id) {
+      var path = upstream(id);
+      graph.classList.add("hover");
+      each(".node", function (n) { n.classList.toggle("hl", path.has(n.dataset.id)); });
+      each("path.lk", function (p) { p.classList.toggle("hl", path.has(p.dataset.f) && path.has(p.dataset.t)); });
+    }
+    function clear() {
+      graph.classList.remove("hover");
+      each(".hl", function (el) { el.classList.remove("hl"); });
+    }
+    function nodeOf(target) { return target && target.closest ? target.closest(".node") : null; }
+    graph.addEventListener("mouseover", function (e) { var n = nodeOf(e.target); if (n) apply(n.dataset.id); });
+    graph.addEventListener("mouseout", function (e) { if (nodeOf(e.target) && !nodeOf(e.relatedTarget)) clear(); });
+    graph.addEventListener("focusin", function (e) { var n = nodeOf(e.target); if (n) apply(n.dataset.id); });
+    graph.addEventListener("focusout", function (e) { if (nodeOf(e.target) && !nodeOf(e.relatedTarget)) clear(); });
   }
 
   /* ---------- Trace ---------- */
@@ -805,6 +840,8 @@
       main.innerHTML = lineageView();
       main.querySelector(".graph").scrollLeft = at[0];
       main.querySelector(".graph").scrollTop = at[1];
+      /* Scope Global seulement : This contract montre deja le lineage du contrat. */
+      if (!(ui.focus && state.model)) lineageHover(main.querySelector(".graph"));
     } else if (state.view === "ai") {
       main.innerHTML = '<div class="page"><h1>AI view</h1><label for="ask">Your question about the contracts</label><textarea id="ask" rows="3">' + esc(ui.ask) + "</textarea><p>" + button("primary", "ask", ui.asking ? "Asking…" : "Ask") + "</p>" +
         aiResult() + "</div>";
