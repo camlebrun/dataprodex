@@ -32,6 +32,26 @@
     Object.keys(data.tables).forEach(function (id) { var s = sourceOf(data, id); if (s && out.indexOf(s) < 0) out.push(s); });
     return out.sort();
   }
+  /* Filtre par source : les contrats des sources choisies et tout ce qui en derive (aretes de contrat). */
+  function fromSources(data, sources) {
+    var keep = new Set(Object.keys(data.tables).filter(function (id) { return sources.indexOf(sourceOf(data, id)) >= 0; }));
+    var queue = Array.from(keep);
+    while (queue.length) {
+      var current = queue.pop();
+      data.edges.forEach(function (e) {
+        if (!e[1] && e[0] === current && !keep.has(e[2])) { keep.add(e[2]); queue.push(e[2]); }
+      });
+    }
+    return keep;
+  }
+  /* Filtre "Data" venu d'une URL : "personal", "potential", "c3" ou un marquage, sinon "". */
+  function showValue(data, value) {
+    var known = ["personal", "potential", "c3"].concat((data.markings || []).map(function (m) { return m.tag; }));
+    return known.indexOf(value) >= 0 ? value : "";
+  }
+  /* Lettre d'une colonne dans le graphe ; "create" n'a pas de lineage mais le contrat le declare. */
+  var KINDS = { transformation: "T", rename: "R", "pass-through": "P" };
+  function columnKind(c) { return KINDS[c.k] || (c.logic === "create" ? "C" : ""); }
   /* Indice de la couche qui porte les flux metiers, -1 si aucune. */
   function flowLayer(data) {
     var ids = Object.keys(data.tables);
@@ -87,6 +107,7 @@
     /* group absent de l'URL : null, la valeur par defaut (Settings, memoire) est resolue par resolveGroup. */
     state.group = GROUPS.indexOf(params.get("group")) >= 0 ? params.get("group") : null;
     state.source = params.getAll("source").filter(function (v) { return sourcesOf(data).indexOf(v) >= 0; });
+    state.show = view === "contracts" || view === "lineage" ? showValue(data, params.get("show")) : "";
     if (view === "contracts") {
       state.layer = params.getAll("layer").filter(function (v) { return layersOf(data).map(function (_, i) { return layerLabel(data, i); }).indexOf(v) >= 0; });
     }
@@ -109,6 +130,7 @@
     /* Le filtre par source s'applique au registre, a l'arbre et au lineage : URL partageable. */
     if (state.view === "contracts" || state.view === "lineage") {
       (state.source || []).forEach(function (v) { params.append("source", v); });
+      if (state.show) params.set("show", state.show);
     }
     /* Le groupement couche/flux ne concerne pas la recherche : on ne le traine pas dans son URL. */
     if (state.group && state.group !== "layer" && state.view !== "search") params.set("group", state.group);
@@ -378,6 +400,7 @@
   }
 
   var api = {
+    fromSources: fromSources, columnKind: columnKind,
     LAYERS: LAYERS, PROFILES: PROFILES, GROUPS: GROUPS,
     layersOf: layersOf, layerLabel: layerLabel, sourceOf: sourceOf, sourcesOf: sourcesOf, flowLayer: flowLayer,
     layerOf: function (data, id) { return layerOf(data, id); }, flowOf: flowOf, flowsOf: flowsOf,

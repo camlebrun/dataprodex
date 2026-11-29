@@ -34,6 +34,8 @@
     treeRaw: stored("treeRaw", cfg.treeRaw !== false), groupDefault: stored("group", cfg.group || "layer"),
     profile: L.resolveProfile(data, location.search, stored("profile", null)), recent: stored("recent", [])
   };
+  /* ?show= d'un lien vers le registre ou le lineage. */
+  if (ui.classFilter) ui.filter = state.show || "";
   /* Un lien ?as= impose son profil a l'arrivee : ce choix devient aussi le choix memoire. */
   if (new URLSearchParams(location.search).get("as") === ui.profile) store("profile", ui.profile);
   /* Groupement par defaut : ?group= de l'URL l'emporte, sinon le reglage Settings (memoire). */
@@ -72,19 +74,56 @@
   }
   var demo = !!(data.config && data.config.demo);
   function demoNote() { return demo ? " (intentional, for the demo)" : ""; }
-  function filterSelect() {
-    var options = [["", "All data"], ["personal", "Personal data"], ["potential", "Potential PII"], ["c3", "Classified (C3 and above)"]]
+  function icon(path) { return '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="' + path + '"/></svg>'; }
+  var ICONS = { down: "M4 6l4 4 4-4", close: "M4 4l8 8M12 4l-8 8", plus: "M8 3v10M3 8h10", minus: "M3 8h10", reset: "M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3" };
+  function dataOptions() {
+    return [["", "All data"], ["personal", "Personal data"], ["potential", "Potential PII"], ["c3", "Classified (C3 and above)"]]
       .concat(data.markings.map(function (m) { return [m.tag, m.label]; }));
-    return '<label class="filter">Show <select id="filter">' + options.map(function (o) {
-      return '<option value="' + esc(o[0]) + '"' + (ui.filter === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
-    }).join("") + "</select></label>";
+  }
+  function dataLabel(value) { return dataOptions().filter(function (o) { return o[0] === value; }).map(function (o) { return o[1]; })[0] || value; }
+  /* Menu deroulant d'un filtre : <details>, son etat d'ouverture survit au re-rendu (ui.open). */
+  function menu(key, label, value, active, body) {
+    return '<details class="menu"' + attr("key", "menu-" + key) + (ui.open["menu-" + key] ? " open" : "") + '><summary id="menu-' + key + '"' + (active ? ' class="active"' : "") + "><span>" +
+      label + ": <strong>" + esc(value) + "</strong></span>" + icon(ICONS.down) + '</summary><div class="pop">' + body + "</div></details>";
+  }
+  function choice(type, name, id, value, checked, label, count, extra) {
+    return '<label><input type="' + type + '" name="' + name + '" id="' + esc(id) + '" value="' + esc(value) + '"' + (checked ? " checked" : "") + (extra || "") + "> <span>" +
+      esc(label) + "</span><span>" + count + "</span></label>";
+  }
+  function sourceMenu() {
+    var sources = L.sourcesOf(data);
+    if (!sources.length) return "";
+    var chosen = state.source || [];
+    var value = !chosen.length ? "All" : chosen.length === 1 ? chosen[0] : chosen.length + " selected";
+    return menu("source", "Source", value, chosen.length > 0, '<fieldset><legend class="sr-only">Source systems</legend>' + sources.map(function (x) {
+      return choice("checkbox", "source", "f-source-" + x, x, chosen.indexOf(x) >= 0, x, plural(L.fromSources(data, [x]).size, "contract"), attr("facet", "source"));
+    }).join("") + "</fieldset><p>Includes everything derived from the source.</p>");
+  }
+  function dataMenu() {
+    if (!ui.classFilter) return "";
+    return menu("show", "Data", ui.filter ? dataLabel(ui.filter) : "All", !!ui.filter, '<fieldset><legend class="sr-only">Kind of data</legend>' + dataOptions().map(function (o) {
+      return choice("radio", "show", "show-" + (o[0] || "all"), o[0], ui.filter === o[0], o[1], plural(ids.filter(function (id) { return L.matches(data, id, o[0]); }).length, "contract"));
+    }).join("") + "</fieldset>");
+  }
+  /* Filtres actifs, un par pastille supprimable. */
+  function chips() {
+    var list = (state.source || []).map(function (x) { return ["unsource", x, "Source: " + x]; });
+    if (ui.filter) list.push(["unshow", ui.filter, "Data: " + dataLabel(ui.filter)]);
+    if (!list.length) return "";
+    return '<div class="chips"><span class="mute">Filtered by</span>' + list.map(function (c) {
+      return button("chip", c[0], "<span>" + esc(c[2]) + "</span>" + icon(ICONS.close), attr("value", c[1]) + ' aria-label="Remove filter ' + esc(c[2]) + '"');
+    }).join("") + button("link", "clear", "Clear all") + "</div>";
+  }
+  /* Une seule barre pour le registre et le lineage : affichage a gauche, filtres a droite. */
+  function filterBar(view, count) {
+    return '<div class="filterbar"><div class="viewctl">' + view + '</div><div class="filtermenus">' + sourceMenu() + dataMenu() +
+      '<span class="count" id="count">' + esc(count) + "</span></div></div>" + chips();
   }
   function maxLevel(id) { return data.tables[id].cols.map(function (c) { return c.c || ""; }).sort().pop(); }
   function flagged(id) { return data.tables[id].cols.filter(function (c) { return c.below; }); }
   function shown() {
-    return ids.filter(function (id) {
-      return L.matches(data, id, ui.filter) && (!state.source || !state.source.length || state.source.indexOf(L.sourceOf(data, id)) >= 0);
-    });
+    var from = state.source && state.source.length ? L.fromSources(data, state.source) : null;
+    return ids.filter(function (id) { return L.matches(data, id, ui.filter) && (!from || from.has(id)); });
   }
   function inLayer(list, layer) { return list.filter(function (id) { return L.layerOf(data, id) === layer; }); }
   function panel(key, title, hint, body, openByDefault) {
@@ -103,6 +142,9 @@
     var next = { model: state.model, column: state.column, view: state.view, group: state.group || "layer", source: state.source || [] };
     if (state.view === "search") ["q", "type", "layer", "team", "sens", "source"].forEach(function (k) { next[k] = state[k]; });
     Object.keys(patch).forEach(function (k) { next[k] = patch[k]; });
+    next.show = patch.show !== undefined ? patch.show : ui.filter;
+    ui.filter = next.show;
+    if (next.view !== state.view || next.model !== state.model) closeMenus();
     if (next.view === "contracts" && next.layer === undefined) next.layer = (state.view === "contracts" && state.layer) || [];
     if (next.view === "contracts" && next.source === undefined) next.source = (state.view === "contracts" && state.source) || [];
     if (next.model !== state.model) { ui.expanded = {}; ui.zoom = 0; ui.focus = true; }
@@ -136,18 +178,18 @@
     var list = shown();
     var checks = ids.reduce(function (n, id) { return n + data.tables[id].checks.length; }, 0);
     var reduced = state.layer && state.layer.length;
-    var sourced = state.source && state.source.length;
     var html = '<div class="page"><div><h1>All contracts</h1><p class="mute">' + ids.length + " contracts, " + checks +
       " quality checks declared. Declared in the contracts, nothing here is measured.</p>" +
       (reduced ? '<p>Layer: ' + esc(state.layer.join(", ")) + ". " + button("link", "alllayers", "Show all layers") + "</p>" : "") +
-      (sourced ? '<p>Source: ' + esc(state.source.join(", ")) + ". " + button("link", "nosource", "Show all sources") + "</p>" : "") +
-      "</div>" + groupSeg() + sourceFilter() + alertHtml("alert");
-    if (!list.length) return html + '<p>No contract matches. ' + button("link", "clear", "Clear filters") + "</p></div>";
+      "</div>";
     /* ?view=contracts&layer=Core : le registre se reduit aux couches demandees. */
     var layerIds = L.layersOf(data);
     var rawIndex = layerIds.indexOf("raw");
     var wanted = reduced ? layerIds.map(function (_, l) { return l; }).filter(function (l) { return state.layer.indexOf(L.layerLabel(data, l)) >= 0; }) : layerIds.map(function (_, l) { return l; });
     var drawn = 0;
+    var counted = list.filter(function (id) { return state.group === "flow" ? !!L.flowOf(data, id) : wanted.indexOf(L.layerOf(data, id)) >= 0; }).length;
+    html += filterBar(groupSeg(), counted + " of " + plural(ids.length, "contract")) + alertHtml("alert");
+    if (!list.length) return html + '<p>No contract matches these filters. ' + button("link", "clear", "Clear filters") + "</p></div>";
     if (state.group === "flow") {
       /* ?group=flow : comme dans l'arbre, seuls les flux sont affiches (les autres couches en vue "By layer"). */
       L.flowsOf(data).forEach(function (f) {
@@ -191,21 +233,6 @@
       '</td><td data-l="What it holds" lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) + '</td><td data-l="Owner">' + esc(t.team) + '</td><td data-l="Columns">' + t.cols.length +
       '</td><td data-l="Sensitivity">' + level(maxLevel(id)) + ' <span class="mute">' + (direct ? direct + " direct PII" : pseudo ? "pseudonymised" : "") + "</span>" +
       (flagged(id).length ? '<br><span class="mark bad">Forbidden</span>' : "") + (tableMarks(id).length ? "<br>" + marks(tableMarks(id)) : "") + '</td><td data-l="Checks declared">' + t.checks.length + "</td></tr>";
-  }
-
-  /* Filtre par source systeme (raw__<table>__<source>) : cases a cocher, comme les facettes de recherche. */
-  function sourceFilter() {
-    state.source = state.source || [];  // garde-fou : aucune vue ne doit crasher faute de filtre
-    var sources = L.sourcesOf(data);
-    if (!sources.length) return "";
-    var counts = {};
-    ids.forEach(function (id) { var s = L.sourceOf(data, id); if (s) counts[s] = (counts[s] || 0) + 1; });
-    return '<details class="sourcebox"' + attr("key", "regsource") +
-      /* Ouvert par defaut tant qu'un filtre de source est actif, sauf si l'utilisateur l'a referme. */
-      ((ui.open.regsource === undefined ? state.source.length > 0 : ui.open.regsource) ? " open" : "") + '><summary>Filter by source' +
-      (state.source && state.source.length ? " (" + state.source.length + ")" : "") + "</summary>" +
-      facetBox("source", "Sources", sources.map(function (s) { return [s, s]; }), counts) +
-      "</details>";
   }
 
   /* Colonnes de largeur fixe : les sections du registre s'alignent entre elles. */
@@ -375,17 +402,9 @@
   /* ---------- Lineage ---------- */
   function lineageView() {
     var graph = L.lineage(data, state.model, state.column, ui.focus);
-    /* Filtre par source (?source=, cases a cocher) : sources cochees + tout ce qui en
-       derive en aval (fermeture transitive sur les aretes de contrat). */
+    /* Filtre par source (?source=) : les sources choisies et tout ce qui en derive. */
     if (state.source && state.source.length) {
-      var keep = new Set(graph.nodes.filter(function (n) {
-        return state.source.indexOf(L.sourceOf(data, n.id)) >= 0;
-      }).map(function (n) { return n.id; }));
-      var queue = Array.from(keep);
-      while (queue.length) {
-        var cur = queue.pop();
-        graph.links.forEach(function (l) { if (l[0] === cur && !keep.has(l[1])) { keep.add(l[1]); queue.push(l[1]); } });
-      }
+      var keep = L.fromSources(data, state.source);
       graph = {
         nodes: graph.nodes.filter(function (n) { return keep.has(n.id); }),
         links: graph.links.filter(function (l) { return keep.has(l[0]) && keep.has(l[1]); }),
@@ -456,7 +475,6 @@
     }).concat(graph.columnLinks.filter(function (e) { return pos[e[0]] && pos[e[2]]; }).map(function (e) {
       return '<path d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '" style="stroke:var(--accent)" fill="none" stroke-width="2"/>';
     }));
-    var kinds = { transformation: "T", rename: "R", "pass-through": "P" };
     var nodes = graph.nodes.map(function (n) {
       var p = pos[n.id], t = data.tables[n.id];
       var personal = t.cols.filter(function (c) { return c.pii; }).length;
@@ -466,22 +484,28 @@
         button("title", "node", "<span>" + esc(n.id) + "</span><small><span>" + t.cols.length + " columns, " + esc(maxLevel(n.id)) + (personal ? ", " + personal + " personal" : "") + esc(tableMarks(n.id).map(function (m) { return ", " + short(m); }).join("")) + (flow ? ", flow " + esc(flow) : "") + "</span></small>", attr("model", n.id)) +
         button("", "expand", isOpen(n.id) ? "−" : "+", attr("model", n.id) + ' style="width:34px" aria-expanded="' + isOpen(n.id) + '" aria-label="' + (isOpen(n.id) ? "Hide" : "Show") + " columns of " + esc(n.id) + '"') + "</div>" +
         visible(n.id).map(function (c) {
-          return button("col", "litcolumn", "<span>" + esc(c.n) + "</span><b>" + (kinds[c.k] || "") + "</b><span>" + esc(c.c || "") + "</span>", attr("model", n.id) + attr("column", c.n) + ' aria-pressed="' + lit.has(n.id + "|" + c.n) + '"');
+          return button("col", "litcolumn", "<span>" + esc(c.n) + "</span><b>" + L.columnKind(c) + "</b><span>" + esc(c.c || "") + "</span>", attr("model", n.id) + attr("column", c.n) + ' aria-pressed="' + lit.has(n.id + "|" + c.n) + '"');
         }).join("") + "</div>";
     }).join("");
     var room = $("main").clientWidth || width;
     var zoom = ui.zoom || Math.max(narrow() ? 1 : 0.6, Math.min(1, (room - 16) / width));
     ui.shownZoom = zoom;
-    var tool = function (action, label, on) { return button("pill", action, label, on === undefined ? "" : ' aria-pressed="' + on + '"'); };
     var focused = ui.focus && !!state.model;
-    return '<div class="tools">' + groupSeg() + tool("global", "Global lineage", !focused) + (state.model ? tool("focus", "This contract", focused) : "") + (ui.classFilter ? filterSelect() : "") +
-      tool("zoomout", "Zoom out") + tool("zoomin", "Zoom in") + tool("reset", "Reset") +
-      '<span class="mute">' + (active ? "Column " + esc(state.model + "." + state.column) : plural(graph.nodes.length, "contract")) + '</span><span class="mute" style="margin-left:auto">T transformation, R rename, P pass-through</span></div>' +
-      sourceFilter() +
-      '<div class="graph" role="img" aria-label="Lineage graph, three lanes: Sources, Core, Customer. The same information is available as text in the contract tree and the register."><div style="width:' + Math.ceil(width * zoom) + "px;height:" + Math.ceil(height * zoom) + 'px;margin:0 auto;overflow:hidden"><div class="canvas" style="width:' + width + "px;height:" + height + "px;transform:scale(" + zoom + ')"><svg aria-hidden="true" width="' + width + '" height="' + height + '">' + paths.join("") + "</svg>" +
+    var scope = state.model ? '<div class="seg" role="group" aria-label="Scope"><button type="button" data-do="global"' + (focused ? ' aria-pressed="false"' : ' class="on" aria-pressed="true"') +
+      '>Global</button><button type="button" data-do="focus"' + (focused ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">This contract</button></div>" : "";
+    var count = (active ? "Column " + state.model + "." + state.column + " · " : "") + graph.nodes.length + " of " + plural(ids.length, "contract");
+    if (ui.filter) count += ", " + graph.nodes.filter(function (n) { return L.matches(data, n.id, ui.filter); }).length + " highlighted";
+    var zoomButton = function (action, label, path) { return button("iconbtn", action, icon(path), ' id="z-' + action + '" aria-label="' + label + '" title="' + label + '"'); };
+    var body = !graph.nodes.length
+      ? '<div class="graph is-empty"><div class="empty"><p>No contract matches these filters.</p>' + button("secondary", "clear", "Clear filters") + "</div></div>"
+      : '<div class="graph" role="img" aria-label="Lineage graph, one lane per layer. The same information is available as text in the contract tree and the register.">' +
+      '<div style="width:' + Math.ceil(width * zoom) + "px;height:" + Math.ceil(height * zoom) + 'px;margin:0 auto;overflow:hidden"><div class="canvas" style="width:' + width + "px;height:" + height + "px;transform:scale(" + zoom + ')"><svg aria-hidden="true" width="' + width + '" height="' + height + '">' + paths.join("") + "</svg>" +
       layerIds.map(function (_, i) { return '<div class="lane" style="left:' + X[i] + 'px">' + L.layerLabel(data, i) + (i === flowL && state.group === "flow" ? " · by flow" : "") + "</div>"; }).join("") +
       (flowHeaders[flowL] || []).map(function (h) { return '<div class="flowlane" style="left:' + X[flowL] + "px;top:" + h.y + 'px">' + esc(h.flow || "no flow") + "</div>"; }).join("") +
       nodes + "</div></div></div>";
+    return filterBar(groupSeg() + scope, count) + body +
+      '<div class="graphfoot"><span class="mute">T transformation · R rename · P pass-through · C created here</span><span class="zoom">' +
+      zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
 
   /* ---------- Trace ---------- */
@@ -618,6 +642,15 @@
   function focusOn(id) { var el = document.getElementById(id); if (el) el.focus(); }
   function announce() {
     if (state.view === "search") $("status").textContent = plural(S.query(data, state.q, state).total, "result");
+    else if ($("count")) $("status").textContent = $("count").textContent;
+  }
+  /* Menus de filtre : un seul ouvert ; fermes au clic dehors, a Echap et quand le focus en sort. */
+  function closeMenus(except) {
+    Object.keys(ui.open).forEach(function (k) { if (k.indexOf("menu-") === 0) ui.open[k] = false; });
+    Array.prototype.forEach.call(document.querySelectorAll("details.menu[open]"), function (m) {
+      if (m === except) ui.open[m.dataset.key] = true;
+      else m.open = false;
+    });
   }
   function seeAll(type) {
     var text = $("search").value;
@@ -730,7 +763,7 @@
     /* Sans contrat, le premier onglet est le registre ; l'accueil (?) n'est l'onglet d'aucune vue. */
     var views = L.viewsFor(data, ui.profile, !!state.model, ui.ai);
     $("tabs").innerHTML = views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
-    $("filters").innerHTML = ui.classFilter && state.view !== "lineage" && state.view !== "search" && (state.view !== "info" || state.model) ? filterSelect() : "";
+    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
 
     var tree = $("tree");
@@ -829,7 +862,9 @@
       var again = document.querySelector('#side [data-do="profile"][data-profile-id="' + ui.profile + '"]');
       if (again) again.focus();
     },
-    clear: function () { ui.filter = ""; render(); },
+    clear: function () { go({ show: "", source: [] }, true); focusOn("menu-source"); announce(); },
+    unsource: function (el) { var gone = el.dataset.value; go({ source: state.source.filter(function (x) { return x !== gone; }) }, true); focusOn("menu-source"); announce(); },
+    unshow: function () { go({ show: "" }, true); focusOn("menu-show"); announce(); },
     result: function (el) { openColumn(el.dataset.model, el.dataset.column); },
     seeall: function () { seeAll("all"); },
     seegroup: function (el) { ui.groups[el.dataset.column] = true; seeAll("columns"); },
@@ -843,7 +878,6 @@
       if (next) next.querySelector("button").focus();
     },
     unfilter: function () { refine({ layer: [], team: [], sens: [], source: [] }); focusOn("type-" + state.type); },
-    nosource: function () { go({ source: [] }, true); },
     row: function (el) { var k = state.model + "." + el.dataset.column; ui.rows[k] = !ui.rows[k]; render(); },
     /* Depuis un accueil, data-model porte le contrat ; depuis une fiche, c'est le contrat courant. */
     trace: function (el) { go({ model: el.dataset.model || state.model, column: el.dataset.column || null, view: "trace" }); },
@@ -928,6 +962,22 @@
       if (node) node.focus();
     }
   });
+  document.addEventListener("click", function (event) {
+    var inside = event.target.closest("details.menu");
+    if (!inside || event.target.closest("summary")) closeMenus(inside);
+  }, true);
+  document.addEventListener("focusout", function (event) {
+    var inside = event.target.closest && event.target.closest("details.menu");
+    if (inside && event.relatedTarget && !inside.contains(event.relatedTarget)) closeMenus();
+  });
+  document.addEventListener("keydown", function (event) {
+    var open = event.key === "Escape" && document.querySelector("details.menu[open]");
+    if (!open) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeMenus();
+    open.querySelector("summary").focus();
+  });
   /* "toggle" ne remonte pas : capture. */
   document.addEventListener("toggle", function (event) {
     var key = event.target.dataset && event.target.dataset.key;
@@ -935,7 +985,7 @@
   }, true);
   document.addEventListener("change", function (event) {
     if (event.target.id === "querytable") queryDialog(Number(event.target.value));
-    if (event.target.id === "filter") { ui.filter = event.target.value; render(); $("filter").focus(); }
+    if (event.target.name === "show") { var id = event.target.id; go({ show: event.target.value }, true); focusOn(id); announce(); }
   });
   var returnFocus = null;
   $("search").addEventListener("input", openPalette);
@@ -997,6 +1047,8 @@
   });
   window.addEventListener("popstate", function () {
     state = L.parseUrl(data, location.search);
+    if (ui.classFilter && (state.view === "lineage" || state.view === "contracts")) ui.filter = state.show;
+    closeMenus();
     /* Retour sur une URL ?as=steward : le profil suit l'URL, pas la memoire. */
     ui.profile = L.resolveProfile(data, location.search, stored("profile", null));
     ui.expanded = {};

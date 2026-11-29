@@ -52,19 +52,10 @@ mark{padding:0;background:#ffe9a8;color:inherit}
 #tree{width:270px;flex:none;overflow:auto;padding:8px;border-right:1px solid var(--line)}
 #tree .seg{display:flex;width:100%;margin-bottom:6px}
 #tree .seg button{flex:1;padding:5px 8px}
-.tools .seg{margin:0 10px 0 0}
 /* Registre : colonnes de largeur fixe (alignees entre sections), en-tetes sur une ligne. */
 .regtable{table-layout:fixed;width:100%}
 .regtable th{white-space:nowrap}
 .regtable td:nth-child(3){white-space:nowrap}
-/* Filtre par source du registre : cases a cocher repliees. */
-.sourcebox{border:1px solid var(--field);border-radius:6px;margin:0 0 10px;background:var(--surface)}
-.sourcebox summary{min-height:34px;display:flex;align-items:center;padding:0 12px;font-weight:700;cursor:pointer;list-style:none}
-.sourcebox summary::-webkit-details-marker{display:none}
-.sourcebox summary::before{content:"▸";display:inline-block;width:18px}
-.sourcebox[open]>summary::before{content:"▾"}
-.sourcebox fieldset{display:flex;flex-wrap:wrap;gap:6px 20px;padding:0 12px 12px;margin:0;border:0}
-.sourcebox label{display:flex;gap:6px;align-items:center;min-height:34px}
 .flowlane{position:absolute;width:260px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
 #tree summary{display:flex;justify-content:space-between;list-style:none;min-height:34px;align-items:center;padding:0 8px;font-weight:700;cursor:pointer}
 /* Le selecteur de groupement de l'arbre n'est pas une entree de l'arbre. */
@@ -119,7 +110,6 @@ td.from{width:260px;font-size:12px;overflow-wrap:anywhere}
 .scroll-x{overflow-x:auto}
 .mark{display:inline-block;margin:2px 4px 0 0;padding:0 6px;border:1px solid var(--field);border-radius:4px;font-size:11px;font-weight:600}
 .mark.restricted{background:#3b0764;border-color:#3b0764;color:#fff}
-.filter{display:inline-flex;gap:8px;align-items:center;min-height:42px}
 .mark.bad{background:var(--bad);border-color:var(--bad);color:#fff}
 .level{display:inline-block;flex:none;white-space:nowrap;padding:1px 8px;border-radius:4px;background:var(--surface);font-size:12px;font-weight:700}
 .level.C2{background:#fff1cc;color:#7a4b00}
@@ -133,7 +123,36 @@ pre{margin:8px 0;padding:10px;border-radius:4px;background:#101828;color:#e6edf7
 .collist button{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:32px;align-items:center;padding:2px 8px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
 .collist button[aria-current=true]{background:var(--sel);font-weight:700}
 .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
-.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}
+/* Barre de filtres : registre, lineage et fiches. */
+.filterbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:center}
+.viewctl,.filtermenus,#filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filterbar .seg{margin:0}
+.count{color:var(--mute);font-variant-numeric:tabular-nums}
+main.fill>.filterbar,main.fill>.chips{padding:8px 16px;border-bottom:1px solid var(--line)}
+.icon{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.menu{position:relative}
+.menu>summary{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 10px 0 12px;border:1px solid var(--field);border-radius:4px;background:#fff;cursor:pointer;list-style:none}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary:hover{background:var(--surface)}
+.menu>summary.active{border-color:var(--accent);background:var(--sel)}
+.menu[open]>summary .icon{transform:rotate(180deg)}
+.pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:280px;max-height:min(60vh,420px);overflow:auto;padding:4px;border:1px solid var(--field);border-radius:4px;background:#fff;box-shadow:0 8px 24px rgba(23,33,43,.18)}
+.filtermenus .pop,#filters .pop{left:auto;right:0}
+.pop fieldset{margin:0;padding:0;border:0}
+.pop label{display:flex;gap:8px;align-items:center;min-height:36px;padding:0 8px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.pop label:hover{background:var(--surface)}
+.pop label span:last-child{margin-left:auto;padding-left:16px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pop p{margin:4px 0 0;padding:8px 8px 4px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;gap:8px;align-items:center;min-height:30px;padding:0 8px 0 10px;border:1px solid var(--accent);border-radius:4px;background:var(--sel)}
+.chip:hover{background:#fff}
+.graphfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:6px 16px;border-top:1px solid var(--line)}
+.zoom{display:flex;gap:4px;margin-left:auto}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--field);border-radius:4px;background:#fff}
+.iconbtn:hover{background:var(--surface)}
+.graph.is-empty{display:flex}
+.empty{margin:auto;padding:24px;text-align:center}
 .graph{flex:1;overflow:auto;min-height:0}
 .canvas{position:relative;transform-origin:0 0}
 .canvas>svg{position:absolute;left:0;top:0;pointer-events:none}
@@ -178,6 +197,13 @@ select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);borde
   .regtable td{overflow-wrap:anywhere}
 }
 @media (max-width:900px){
+  /* Menus de filtre : la largeur de la barre, pas celle du bouton. */
+  .filterbar,.bar{position:relative}
+  .menu{position:static}
+  .filtermenus .pop,#filters .pop,.pop{top:auto;left:8px;right:8px;min-width:0}
+  .pop label{min-height:44px;white-space:normal}
+  .menu>summary,.chip,.iconbtn{min-height:44px}
+  .iconbtn{width:44px;height:44px}
   /* Cibles tactiles 44 px (WCAG 2.1 AAA 2.5.5) sur les controles de navigation. */
   #tree button,#tree summary,.seg button,#tree .seg button,.pill,#tabs button{min-height:44px}
   .body,.trace{flex-direction:column;overflow:auto}

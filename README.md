@@ -83,6 +83,7 @@ Paths are configurable in `dataprodex.config.yaml` (`paths.contracts`, `paths.fl
 Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camillelebrun.fr). What it gives you:
 
 - **Search** across contracts, columns and descriptions (`/` or `Ctrl+K`).
+- **Filters** on the register and the lineage: by source system (the source and everything derived from it) and by kind of data (`?source=`, `?show=`, shareable).
 - **Lineage**, column by column: every column lists the upstream columns it is built from.
 - **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build.
 - **Two home pages**: analysts start from the customer tables; data stewards start from the columns to review, each with its reason, and trace a column's declared classification against the highest upstream one.
