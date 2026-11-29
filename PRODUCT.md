@@ -32,6 +32,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 
 ## Capabilities and Constraints
 
+- `make corpus FLOW=<flux>` construit le sous-corpus d'un flux métier : ses produits et tous les contrats qui les alimentent. Les consommateurs hors du flux n'y figurent pas, et la page le dit.
 - Recherche sur contrats, colonnes et descriptions (`/`, `Ctrl+K`), lineage, trace de classification, signaux *Forbidden classification* (non bloquants), regroupement par couche ou par flux métier, requête de départ pour la base de données.
 - Trois couches : raw (Sources), core, customer.
 - HTML, CSS et JavaScript sans dépendance ni bundler, générés par Python (3.12+). Pas de backend, pas d'authentification, 0 €/mois pour la démo.
