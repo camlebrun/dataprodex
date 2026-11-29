@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog catalog-open publish serve
+.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve
 
 install:
 	python3 -m venv $(VENV)
@@ -60,6 +60,12 @@ configs: venv
 catalog: venv
 	$(MAKE) check
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py $(OPEN) $(ARGS)
+
+# Sous-corpus d'un flux metier (dist/corpus-<flux>/) : make corpus FLOW=acquisition
+corpus: venv
+	@test -n "$(FLOW)" || { echo "Usage : make corpus FLOW=<flux> (voir docs/flows.yaml)"; exit 2; }
+	$(MAKE) check
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py --flow $(FLOW) $(ARGS)
 
 # Genere et ouvre le catalogue dans le navigateur (OPEN= pour desactiver : make catalog-open OPEN=).
 catalog-open: OPEN = --open

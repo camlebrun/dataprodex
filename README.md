@@ -57,6 +57,14 @@ Unit targets: `make schema`, `make lineage` (strict), `make lineage-wip`, `make 
 > [!NOTE]
 > Lineage errors carry a rule code (`L001` to `L023`), listed at the top of `tools/validate_lineage.py` and detailed in `docs/conventions.md`.
 
+## One business flow only
+
+```bash
+make corpus FLOW=acquisition   # builds dist/corpus-acquisition/
+```
+
+The subset holds the flow's customer products and every contract that feeds them, up to the sources. The whole repository is still validated first, and classification and marking signals are computed on the full lineage. Other contracts are left out of the data and the index, and the business context is dropped. Consumers outside the flow are not shown, so don't use a subset for impact analysis. Contract texts are copied as written and may name tables outside the subset. Add `ARGS=--single` for the one-file version.
+
 ## Configuration files
 
 Every configuration file is **created by code** and validated at build time. `make configs` runs the whole chain (`config` + `flows` + `markings` + `index`); each target never overwrites an existing file (`--reset` restores the template).

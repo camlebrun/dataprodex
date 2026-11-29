@@ -40,6 +40,13 @@
   state.group = L.resolveGroup(location.search, ui.groupDefault);
 
   function $(id) { return document.getElementById(id); }
+  /* Sous-corpus (make corpus FLOW=...) : dire ce qui manque, et retirer le contexte metier absent. */
+  if (data.corpus) {
+    $("corpus").textContent = "Subset: " + data.corpus.flow + ", " + data.corpus.included + " of " + data.corpus.total +
+      " contracts. Consumers outside this flow are not shown.";
+    $("corpus").hidden = false;
+    document.querySelector('header [data-do="business"]').hidden = true;
+  }
   function esc(value) {
     return String(value === undefined || value === null ? "" : value)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
