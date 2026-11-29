@@ -44,17 +44,31 @@ Python 3.12 or later.
 
 ```bash
 make install      # creates .venv and installs dependencies (pyproject.toml)
-make check        # schema + strict lineage validation + tests
+make configs      # scaffolds and validates every configuration file (see below)
+make check        # schema + strict lineage validation (incl. L023 index freshness)
 make catalog-open # builds dist/catalog-v2/ and opens it in your browser
 make serve        # serves the catalog locally
 make test         # tests the Pages Functions (404 guard, AI demo)
 make publish      # validates contracts, builds, deploys to Cloudflare Pages
 ```
 
-Unit targets: `make schema`, `make lineage` (strict), `make lineage-wip`, `make catalog`. The tools also run directly: `python tools/validate_lineage.py --no-count`.
+Unit targets: `make schema`, `make lineage` (strict), `make lineage-wip`, `make catalog`, `make index`. The tools also run directly: `python tools/validate_lineage.py --no-count`.
 
 > [!NOTE]
-> Lineage errors carry a rule code (`L001` to `L022`), listed at the top of `tools/validate_lineage.py` and detailed in `docs/conventions.md`.
+> Lineage errors carry a rule code (`L001` to `L023`), listed at the top of `tools/validate_lineage.py` and detailed in `docs/conventions.md`.
+
+## Configuration files
+
+Every configuration file is **created by code** and validated at build time. `make configs` runs the whole chain (`config` + `flows` + `markings` + `index`); each target never overwrites an existing file (`--reset` restores the template).
+
+| Target | File | Nature | Edited by hand? |
+|---|---|---|---|
+| `make config` | `dataprodex.config.yaml` | site options: brand accent, layer labels/hints, Settings defaults (`group: layer\|flow`, `treeRaw`…), configurable paths | yes, after creation |
+| `make flows` | `docs/flows.yaml` (`paths.flows`) | business flows: id, question, owner. Rule L009 fails if a `customer/<flow>/` folder is not declared here | yes, after creation |
+| `make markings` | `docs/markings.yaml` (`paths.markings`) | diffusion markings (tag, label, short), closed vocabulary checked by L021 | yes, after creation |
+| `make index` | `contracts-index.yaml` | pre-filled summary of every contract (`id`, `name`, `domain`, `layer`, `source`/`flow`, `path`, `reads` = contract-level lineage, `sources` = transitive source systems) + `flows:` section | **never** — regenerate it; rule L023 fails `make check` if stale |
+
+Paths are configurable in `dataprodex.config.yaml` (`paths.contracts`, `paths.flows`, `paths.markings` — relative to the project root, no `..`), so another project can keep its data contracts in a different folder. A missing `dataprodex.config.yaml` falls back to the built-in defaults; `python tools/build_config.py` prints the resolved configuration.
 
 ## The catalog site
 
@@ -65,11 +79,10 @@ Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camilleleb
 - **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build.
 - **Steward mode**: trace a column's declared classification against the highest upstream one, review missing markings.
 - **Group by layer or by business flow**: `?view=contracts&group=flow` groups the Customer products by business flow in the register and in the side tree (flows declared in `docs/flows.yaml`); `group=layer` (default) is the Sources → Core → Customer view. Pure display parameter, read-only: the UI has no write action.
+- **Filter by source**: checkboxes on the register and the lineage (`?source=shopify&source=pos`); the graph narrows to the selected sources and everything downstream. Layer-agnostic: layers, flows and the source systems come from the generated index, so a project with more (or fewer) layers works out of the box.
 - **SaaS-grade 404s**: unknown views and paths serve a styled 404 page, not a blank one.
 
-`make index` regenerates `contracts-index.yaml` at the repo root — a pre-filled summary of every contract (`id`, `name`, `domain`, `layer`, `source`/`flow`, `path`) plus the `flows:` section. It is embedded in the catalog and copied to `dist/catalog-v2/contracts-index.yaml`; rule **L023** fails `make check` if the committed file is stale.
-
-Site options live in **`dataprodex.config.yaml`** (brand accent, layer labels and hints, Settings defaults such as the layer/flow grouping, and configurable paths: `paths.contracts` for the data-contract folder, `paths.flows` for the business-flow file). It is created by `make config` (`tools/build_config.py --init`), read and validated by `tools/build_config.py` and injected into `catalog.js` at build time; a missing file falls back to the built-in defaults. `python tools/build_config.py` prints the resolved configuration.
+Every configuration file — `contracts-index.yaml`, `dataprodex.config.yaml`, `docs/flows.yaml`, `docs/markings.yaml` — is created and validated by code. See [Configuration files](#configuration-files).
 
 The build reads two optional environment variables:
 
@@ -109,11 +122,19 @@ contracts/raw/<source>/       raw contracts (one folder per source = one domain)
 contracts/core/               core contracts (shared business rules)
 contracts/customer/<flow>/    customer contracts (one folder per business flow)
 schema/                       official ODCS v3.2.0 JSON Schema (unmodified)
+dataprodex.config.yaml        site options, created by `make config` (paths, brand, Settings defaults)
+contracts-index.yaml          generated summary of all contracts, `make index` (checked by L023)
+docs/flows.yaml               business flows declaration, `make flows`
+docs/markings.yaml            diffusion markings, `make markings`
 docs/conventions.md           naming, lineage, versioning and PII conventions
 docs/demo-lot1.md             the demo catalog: perimeter, demo cases, known limits
 docs/brand/hero.svg           this README's banner
 tools/validate_schema.py      validates each contract against the ODCS schema
-tools/validate_lineage.py     validates lineage and conventions
+tools/validate_lineage.py     validates lineage and conventions (L001-L023)
+tools/build_config.py         creates/validates dataprodex.config.yaml
+tools/build_flows.py          creates/validates the business-flow file
+tools/build_markings.py       creates/validates the markings file
+tools/build_index.py          generates contracts-index.yaml (contract-level lineage + sources)
 tools/build_catalog_v2.py     builds the dataprodex catalog (static site)
 tools/catalog_v2/             the site: dependency-free HTML/CSS/JS, its Pages Functions
 tests/                        pytest tests, valid and broken fixtures
