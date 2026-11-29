@@ -365,6 +365,24 @@
   /* ---------- Lineage ---------- */
   function lineageView() {
     var graph = L.lineage(data, state.model, state.column, ui.focus);
+    /* Filtre par source (?source=, cases a cocher) : sources cochees + tout ce qui en
+       derive en aval (fermeture transitive sur les aretes de contrat). */
+    if (state.source && state.source.length) {
+      var keep = new Set(graph.nodes.filter(function (n) {
+        return state.source.indexOf(L.sourceOf(data, n.id)) >= 0;
+      }).map(function (n) { return n.id; }));
+      var queue = Array.from(keep);
+      while (queue.length) {
+        var cur = queue.pop();
+        graph.links.forEach(function (l) { if (l[0] === cur && !keep.has(l[1])) { keep.add(l[1]); queue.push(l[1]); } });
+      }
+      graph = {
+        nodes: graph.nodes.filter(function (n) { return keep.has(n.id); }),
+        links: graph.links.filter(function (l) { return keep.has(l[0]) && keep.has(l[1]); }),
+        lit: graph.lit.filter(function (k) { return keep.has(k.split("|")[0]); }),
+        columnLinks: graph.columnLinks.filter(function (e) { return keep.has(e[0]) && keep.has(e[2]); })
+      };
+    }
     var lit = new Set(graph.lit);
     var litTables = new Set(graph.lit.map(function (k) { return k.split("|")[0]; }));
     var active = !!(state.model && state.column);
@@ -449,6 +467,7 @@
     return '<div class="tools">' + groupSeg() + tool("global", "Global lineage", !focused) + (state.model ? tool("focus", "This contract", focused) : "") + (ui.classFilter ? filterSelect() : "") +
       tool("zoomout", "Zoom out") + tool("zoomin", "Zoom in") + tool("reset", "Reset") +
       '<span class="mute">' + (active ? "Column " + esc(state.model + "." + state.column) : plural(graph.nodes.length, "contract")) + '</span><span class="mute" style="margin-left:auto">T transformation, R rename, P pass-through</span></div>' +
+      sourceFilter() +
       '<div class="graph" role="img" aria-label="Lineage graph, three lanes: Sources, Core, Customer. The same information is available as text in the contract tree and the register."><div style="width:' + Math.ceil(width * zoom) + "px;height:" + Math.ceil(height * zoom) + 'px;margin:0 auto;overflow:hidden"><div class="canvas" style="width:' + width + "px;height:" + height + "px;transform:scale(" + zoom + ')"><svg aria-hidden="true" width="' + width + '" height="' + height + '">' + paths.join("") + "</svg>" +
       layerIds.map(function (_, i) { return '<div class="lane" style="left:' + X[i] + 'px">' + L.layerLabel(data, i) + (i === flowL && state.group === "flow" ? " · by flow" : "") + "</div>"; }).join("") +
       (flowHeaders[flowL] || []).map(function (h) { return '<div class="flowlane" style="left:' + X[flowL] + "px;top:" + h.y + 'px">' + esc(h.flow || "no flow") + "</div>"; }).join("") +
