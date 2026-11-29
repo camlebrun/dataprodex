@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index test catalog catalog-open publish serve
+.PHONY: install venv schema lineage lineage-wip check check-wip index config test catalog catalog-open publish serve
 
 install:
 	python3 -m venv $(VENV)
@@ -36,6 +36,11 @@ check-wip: schema lineage-wip
 # verifie qu'il est a jour. Le catalogue embarque la section flows (vue ?group=flow).
 index: venv
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_index.py
+
+# Configuration du site (dataprodex.config.yaml, racine) : creee par le code si absente,
+# validee a chaque build. Presente : rien n'est ecrase (voir --reset).
+config: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_config.py --init
 
 # --- Catalogue (frontend maison) : dist/catalog-v2/ ---
 # Env : CATALOG_DB_TYPE (bigquery/snowflake/postgres/databricks) et CATALOG_DB_CONSOLE_URL.

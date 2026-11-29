@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.build_config import CONFIG_FILE, load_config
+from tools.build_config import CONFIG_FILE, TEMPLATE, load_config, main
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -24,6 +24,28 @@ def test_config_absente_valeurs_par_defaut(tmp_path):
     assert cfg["settings"]["default"]["ai"] is False
     assert cfg["brand"]["accent"] == "#4b2fbf"
     assert cfg["layers"] == {}
+
+
+def test_init_cree_le_fichier(tmp_path):
+    assert main(["--root", str(tmp_path), "--init"]) == 0
+    assert (tmp_path / CONFIG_FILE).read_text(encoding="utf-8") == TEMPLATE
+    cfg = load_config(tmp_path)
+    assert cfg["brand"]["accent"] == "#4b2fbf"
+    assert cfg["settings"]["default"]["group"] == "layer"
+
+
+def test_init_n_ecrase_pas_un_fichier_existant(tmp_path):
+    custom = TEMPLATE.replace("#4b2fbf", "#0a7a3d")
+    (tmp_path / CONFIG_FILE).write_text(custom, encoding="utf-8")
+    assert main(["--root", str(tmp_path), "--init"]) == 0
+    assert (tmp_path / CONFIG_FILE).read_text(encoding="utf-8") == custom
+
+
+def test_reset_restaura_les_defauts(tmp_path):
+    custom = TEMPLATE.replace("group: layer", "group: flow")
+    (tmp_path / CONFIG_FILE).write_text(custom, encoding="utf-8")
+    assert main(["--root", str(tmp_path), "--reset"]) == 0
+    assert (tmp_path / CONFIG_FILE).read_text(encoding="utf-8") == TEMPLATE
 
 
 def test_config_invalide_rejetee(tmp_path):

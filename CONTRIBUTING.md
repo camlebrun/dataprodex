@@ -5,9 +5,9 @@
 | Fichier | Nature | Créé par | Édité à la main ? | Vérifié par |
 |---|---|---|---|---|
 | `contracts-index.yaml` | **généré** — résumé des contrats (id, name, domain, layer, source/flow, path) + section `flows:` | `make index` → `tools/build_index.py`, qui lit `contracts/**/*.odcs.yaml` (la source de vérité) et `docs/flows.yaml` (question, owner des flux). Le build copie aussi le fichier dans `dist/catalog-v2/`. | **Jamais.** Toute modification passe par les contrats ou `docs/flows.yaml`, puis `make index`. | Règle **L023** (`make check`) : le fichier committé doit être exactement le rendu du générateur, sinon la CI échoue. |
-| `dataprodex.config.yaml` | **source de vérité** — options du site (accent de marque, libellés/astuces des couches, défauts des réglages Settings). | Créé une fois à la main, versionné. | **Oui**, c'est son but. | `tools/build_config.py` valide sa structure au build (`SystemExit` si groupe inconnu, booléen mal typé, couleur non hexadécimale) et l'injecte dans `catalog.js`. Fichier absent : les défauts intégrés s'appliquent. |
+| `dataprodex.config.yaml` | **généré puis éditable** — options du site (accent de marque, libellés/astuces des couches, défauts des réglages Settings). | `make config` → `tools/build_config.py --init` : crée le fichier à partir du gabarit du code s'il est absent (ne l'écrase jamais ; `--reset` restaure les valeurs par défaut). | **Oui**, après sa création : c'est le point d'entrée des options. | `tools/build_config.py` valide sa structure au build (`SystemExit` si groupe inconnu, booléen mal typé, couleur non hexadécimale) et l'injecte dans `catalog.js`. Fichier absent : les défauts intégrés s'appliquent. |
 
-En résumé : **les contrats ODCS gouvernent tout** ; `contracts-index.yaml` n'est qu'un dérivé régénéré ; `dataprodex.config.yaml` est le seul YAML de la racine édité à la main.
+En résumé : **les contrats ODCS gouvernent tout** ; les deux YAML de la racine sont créés par du code (`make index`, `make config`) ; seul `dataprodex.config.yaml` s'édite à la main après création.
 
 ## Branches
 

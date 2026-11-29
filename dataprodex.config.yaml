@@ -1,16 +1,15 @@
 # dataprodex.config.yaml — configuration du catalogue dataprodex.
-# Source de vérité des options d'affichage ; lue et validée par tools/build_config.py,
-# injectée dans catalog.js (payload "config") au build. Éditable à la main, versionnée.
-# Sans ce fichier, le build applique les valeurs par défaut de tools/build_config.py.
+# Cree par `make config` (tools/build_config.py --init) ; valide et injecte dans catalog.js
+# a chaque build. Editable a la main ensuite ; `--reset` restaure les valeurs par defaut.
 apiVersion: dataprodex/v1
 kind: CatalogConfig
 
-# Couleur de marque (liens, boutons actifs, focus de sélection) — un seul accent.
+# Couleur de marque (liens, boutons actifs, focus de selection) — un seul accent.
 brand:
   accent: "#4b2fbf"
 
-# Habillage des couches (contracts-index.yaml porte l'ordre et la liste ; ici le libellé
-# et l'astuce affichés). Une couche non listée affiche son id tel quel.
+# Habillage des couches (contracts-index.yaml porte l'ordre et la liste ; ici le libelle
+# et l'astuce affiches). Une couche non listee affiche son id tel quel.
 layers:
   raw:
     label: Sources
@@ -22,11 +21,11 @@ layers:
     label: Customer
     hint: ready for analysis
 
-# Défauts des réglages Settings (le choix de l'utilisateur en localStorage l'emporte).
+# Defauts des reglages Settings (le choix de l'utilisateur en localStorage l'emporte).
 settings:
   default:
-    group: layer      # layer | flow : groupement par défaut du registre et de l'arbre
-    treeRaw: true     # afficher les sources (raw__) dans la barre de gauche
-    classFilter: true # filtre de données (personnel, C3, marquages)
+    group: layer      # layer | flow : groupement par defaut du registre et de l'arbre
+    treeRaw: true     # afficher les sources (raw__) dans la barre de gauche, vue flux
+    classFilter: true # filtre de donnees (personnel, C3, marquages)
     sql: false        # afficher le SQL
-    ai: false         # vue IA (nécessite aussi la fonction /api/ask déployée)
+    ai: false         # vue IA (necessite aussi la fonction /api/ask deployee)
