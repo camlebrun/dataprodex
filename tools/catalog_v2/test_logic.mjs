@@ -21,4 +21,10 @@ assert.equal(L.columnMatches(data.tables.a.cols[0], "potential"), false);
 assert.equal(L.matches(data, "b", "potential"), true);
 assert.equal(L.matches(data, "a", "potential"), false);
 assert.deepEqual(L.parseUrl(data, "?view=search&sens=pii_potential").sens, ["pii_potential"]);
+// Lettre du graphe : une colonne creee dans la table porte C.
+assert.equal(L.columnKind({ k: "transformation" }), "T");
+assert.equal(L.columnKind({ k: "rename" }), "R");
+assert.equal(L.columnKind({ k: "pass-through" }), "P");
+assert.equal(L.columnKind({ logic: "create" }), "C");
+assert.equal(L.columnKind({}), "");
 console.log("test_logic.mjs : tous les tests passent");

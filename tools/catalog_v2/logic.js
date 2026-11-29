@@ -32,6 +32,9 @@
     Object.keys(data.tables).forEach(function (id) { var s = sourceOf(data, id); if (s && out.indexOf(s) < 0) out.push(s); });
     return out.sort();
   }
+  /* Lettre d'une colonne dans le graphe ; "create" n'a pas de lineage mais le contrat le declare. */
+  var KINDS = { transformation: "T", rename: "R", "pass-through": "P" };
+  function columnKind(c) { return KINDS[c.k] || (c.logic === "create" ? "C" : ""); }
   /* Indice de la couche qui porte les flux metiers, -1 si aucune. */
   function flowLayer(data) {
     var ids = Object.keys(data.tables);
@@ -378,6 +381,7 @@
   }
 
   var api = {
+    columnKind: columnKind,
     LAYERS: LAYERS, PROFILES: PROFILES, GROUPS: GROUPS,
     layersOf: layersOf, layerLabel: layerLabel, sourceOf: sourceOf, sourcesOf: sourcesOf, flowLayer: flowLayer,
     layerOf: function (data, id) { return layerOf(data, id); }, flowOf: flowOf, flowsOf: flowsOf,

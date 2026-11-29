@@ -456,7 +456,6 @@
     }).concat(graph.columnLinks.filter(function (e) { return pos[e[0]] && pos[e[2]]; }).map(function (e) {
       return '<path d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '" style="stroke:var(--accent)" fill="none" stroke-width="2"/>';
     }));
-    var kinds = { transformation: "T", rename: "R", "pass-through": "P" };
     var nodes = graph.nodes.map(function (n) {
       var p = pos[n.id], t = data.tables[n.id];
       var personal = t.cols.filter(function (c) { return c.pii; }).length;
@@ -466,7 +465,7 @@
         button("title", "node", "<span>" + esc(n.id) + "</span><small><span>" + t.cols.length + " columns, " + esc(maxLevel(n.id)) + (personal ? ", " + personal + " personal" : "") + esc(tableMarks(n.id).map(function (m) { return ", " + short(m); }).join("")) + (flow ? ", flow " + esc(flow) : "") + "</span></small>", attr("model", n.id)) +
         button("", "expand", isOpen(n.id) ? "−" : "+", attr("model", n.id) + ' style="width:34px" aria-expanded="' + isOpen(n.id) + '" aria-label="' + (isOpen(n.id) ? "Hide" : "Show") + " columns of " + esc(n.id) + '"') + "</div>" +
         visible(n.id).map(function (c) {
-          return button("col", "litcolumn", "<span>" + esc(c.n) + "</span><b>" + (kinds[c.k] || "") + "</b><span>" + esc(c.c || "") + "</span>", attr("model", n.id) + attr("column", c.n) + ' aria-pressed="' + lit.has(n.id + "|" + c.n) + '"');
+          return button("col", "litcolumn", "<span>" + esc(c.n) + "</span><b>" + L.columnKind(c) + "</b><span>" + esc(c.c || "") + "</span>", attr("model", n.id) + attr("column", c.n) + ' aria-pressed="' + lit.has(n.id + "|" + c.n) + '"');
         }).join("") + "</div>";
     }).join("");
     var room = $("main").clientWidth || width;
@@ -476,7 +475,7 @@
     var focused = ui.focus && !!state.model;
     return '<div class="tools">' + groupSeg() + tool("global", "Global lineage", !focused) + (state.model ? tool("focus", "This contract", focused) : "") + (ui.classFilter ? filterSelect() : "") +
       tool("zoomout", "Zoom out") + tool("zoomin", "Zoom in") + tool("reset", "Reset") +
-      '<span class="mute">' + (active ? "Column " + esc(state.model + "." + state.column) : plural(graph.nodes.length, "contract")) + '</span><span class="mute" style="margin-left:auto">T transformation, R rename, P pass-through</span></div>' +
+      '<span class="mute">' + (active ? "Column " + esc(state.model + "." + state.column) : plural(graph.nodes.length, "contract")) + '</span><span class="mute" style="margin-left:auto">T transformation, R rename, P pass-through, C created here</span></div>' +
       sourceFilter() +
       '<div class="graph" role="img" aria-label="Lineage graph, three lanes: Sources, Core, Customer. The same information is available as text in the contract tree and the register."><div style="width:' + Math.ceil(width * zoom) + "px;height:" + Math.ceil(height * zoom) + 'px;margin:0 auto;overflow:hidden"><div class="canvas" style="width:' + width + "px;height:" + height + "px;transform:scale(" + zoom + ')"><svg aria-hidden="true" width="' + width + '" height="' + height + '">' + paths.join("") + "</svg>" +
       layerIds.map(function (_, i) { return '<div class="lane" style="left:' + X[i] + 'px">' + L.layerLabel(data, i) + (i === flowL && state.group === "flow" ? " · by flow" : "") + "</div>"; }).join("") +
