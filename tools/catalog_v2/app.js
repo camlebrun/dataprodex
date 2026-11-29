@@ -143,8 +143,8 @@
           contractTable("All contracts, flow " + f.id, frows), true);
       });
     } else {
+      /* Le reglage "Raw sources in tree" ne porte que sur la barre de gauche, jamais sur le registre. */
       wanted.forEach(function (layer) {
-        if (layer === rawIndex && !ui.treeRaw) return;  /* reglage Settings : masquer les sources raw */
         var rows = inLayer(list, layer);
         if (!rows.length) return;
         drawn++;
@@ -471,7 +471,7 @@
     var profiles = data.profiles && data.profiles.length > 1 ? data.profiles : [];
     return '<div class="row spread"><h2>Settings</h2>' + button("secondary", "settings", "Close") + "</div><p></p>" +
       setting("ai", "AI powered view", "Adds an AI view tab.") + setting("classFilter", "Data filter", "Personal data, C3, markings.") + setting("sql", "Show SQL", "For data engineers.") +
-      setting("treeRaw", "Raw sources in tree", "Show the Sources (raw__) contracts in the left bar.") +
+      setting("treeRaw", "Raw sources in tree", "Show the Sources (raw__) contracts in the left bar, layer and flow views.") +
       '<h3>Group contracts by</h3>' + '<div class="themes">' + L.GROUPS.map(function (g) {
         return button("", "setgroupdefault", g === "layer" ? "Layers (Sources / Core / Customer)" : "Business flows", attr("group", g) + ' aria-pressed="' + (ui.groupDefault === g) + '"');
       }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The switcher on the page and the ?group= URL parameter override it.</p>' +
@@ -686,16 +686,23 @@
 
     var tree = $("tree");
     var treeScroll = tree.scrollTop;
-    /* La barre de gauche s'affiche toujours quand un contrat est ouvert. */
-    tree.hidden = !state.model;
-    if (state.model) {
+    /* La barre de gauche s'affiche sur les pages contrat et sur le registre. */
+    tree.hidden = !(state.model || state.view === "contracts");
+    if (!tree.hidden) {
       var list = shown();
       var layerIds = L.layersOf(data);
       var rawIndex = layerIds.indexOf("raw");
       var treeBody;
+      /* Un groupe de couche de l'arbre ; le reglage treeRaw masque Sources dans les deux modes. */
+      var layerDetails = function (layer) {
+        var group = inLayer(list, layer);
+        var open = ui.filter || ui.open["tree" + layer] !== false;
+        return "<details" + attr("key", "tree" + layer) + (open ? " open" : "") + "><summary><span>" + L.layerLabel(data, layer) + "</span><span>" + group.length + "</span></summary>" +
+          group.map(function (id) { return button("", "open", esc(id), attr("model", id) + ' aria-current="' + (id === state.model) + '"'); }).join("") + "</details>";
+      };
       if (state.group === "flow") {
-        /* Vue flux : l'arbre n'affiche que les flux metiers (les couches en vue "By layer"). */
-        treeBody = L.flowsOf(data).map(function (f) {
+        /* Vue flux : les flux metiers ; le groupe Sources n'apparait que si treeRaw est on. */
+        treeBody = (ui.treeRaw && rawIndex >= 0 ? layerDetails(rawIndex) : "") + L.flowsOf(data).map(function (f) {
           var group = list.filter(function (id) { return L.flowOf(data, id) === f.id; });
           if (!group.length) return "";
           var open = ui.filter || ui.open["treeflow" + f.id] !== false;
@@ -704,12 +711,7 @@
         }).join("");
       } else {
         /* Reglage Settings : si treeRaw est off, le groupe Sources (raw) est masque dans l'arbre. */
-        treeBody = layerIds.map(function (_, layer) { return layer; }).filter(function (layer) { return layer !== rawIndex || ui.treeRaw; }).map(function (layer) {
-          var group = inLayer(list, layer);
-          var open = ui.filter || ui.open["tree" + layer] !== false;
-          return "<details" + attr("key", "tree" + layer) + (open ? " open" : "") + "><summary><span>" + L.layerLabel(data, layer) + "</span><span>" + group.length + "</span></summary>" +
-            group.map(function (id) { return button("", "open", esc(id), attr("model", id) + ' aria-current="' + (id === state.model) + '"'); }).join("") + "</details>";
-        }).join("");
+        treeBody = layerIds.map(function (_, layer) { return layer; }).filter(function (layer) { return layer !== rawIndex || ui.treeRaw; }).map(layerDetails).join("");
       }
       tree.innerHTML = groupSeg() + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
       tree.scrollTop = treeScroll;
