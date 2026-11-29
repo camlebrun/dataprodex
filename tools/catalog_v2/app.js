@@ -114,9 +114,9 @@
       return button("chip", c[0], "<span>" + esc(c[2]) + "</span>" + icon(ICONS.close), attr("value", c[1]) + ' aria-label="Remove filter ' + esc(c[2]) + '"');
     }).join("") + button("link", "clear", "Clear all") + "</div>";
   }
-  /* Une seule barre pour le registre et le lineage : affichage a gauche, filtres a droite. */
+  /* Une seule barre pour le registre et le lineage : filtres a droite. */
   function filterBar(view, count) {
-    return '<div class="filterbar"><div class="viewctl">' + view + '</div><div class="filtermenus">' + sourceMenu() + dataMenu() +
+    return '<div class="filterbar">' + (view ? '<div class="viewctl">' + view + '</div>' : '') + '<div class="filtermenus">' + sourceMenu() + dataMenu() +
       '<span class="count" id="count">' + esc(count) + "</span></div></div>" + chips();
   }
   function maxLevel(id) { return data.tables[id].cols.map(function (c) { return c.c || ""; }).sort().pop(); }
@@ -188,10 +188,10 @@
     var wanted = reduced ? layerIds.map(function (_, l) { return l; }).filter(function (l) { return state.layer.indexOf(L.layerLabel(data, l)) >= 0; }) : layerIds.map(function (_, l) { return l; });
     var drawn = 0;
     var counted = list.filter(function (id) { return state.group === "flow" ? !!L.flowOf(data, id) : wanted.indexOf(L.layerOf(data, id)) >= 0; }).length;
-    html += filterBar(groupSeg(), counted + " of " + plural(ids.length, "contract")) + alertHtml("alert");
+    html += filterBar("", counted + " of " + plural(ids.length, "contract")) + alertHtml("alert");
     if (!list.length) return html + '<p>No contract matches these filters. ' + button("link", "clear", "Clear filters") + "</p></div>";
     if (state.group === "flow") {
-      /* ?group=flow : comme dans l'arbre, seuls les flux sont affiches (les autres couches en vue "By layer"). */
+      /* ?group=flow : comme dans l'arbre, seuls les flux sont affiches (les autres couches, elles, en vue par couche). */
       L.flowsOf(data).forEach(function (f) {
         var frows = list.filter(function (id) { return L.flowOf(data, id) === f.id; });
         if (!frows.length) return;
@@ -211,18 +211,8 @@
     }
     if (!drawn) html += "<p>No contract matches in this layer. " + button("link", "alllayers", "Show all layers") +
       (ui.filter ? " " + button("link", "clear", "Clear filters") : "") + "</p>";
-    if (state.group === "flow") html += '<p class="mute">Sources and Core contracts are listed in the layer view. ' +
-      button("link", "setgroup", "Show by layer", attr("group", "layer")) + "</p>";
+    if (state.group === "flow") html += '<p class="mute">Sources and Core contracts are listed in the layer view — change the grouping in Settings.</p>';
     return html + "</div>";
-  }
-
-  /* Selecteur de regroupement (registre et arbre) : par couche (defaut) ou par flux metier. */
-  function groupSeg() {
-    return '<div class="seg" role="group" aria-label="Group contracts by">' + L.GROUPS.map(function (g) {
-      return '<button type="button" data-do="setgroup"' + attr("group", g) +
-        (state.group === g ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">" +
-        (g === "layer" ? "By layer" : "By business flow") + "</button>";
-    }).join("") + "</div>";
   }
 
   function contractRow(id) {
@@ -335,7 +325,7 @@
         (c.below ? '<span class="mark bad">Forbidden: ' + esc(c.c) + " from " + esc(c.below) + "</span>" : "") +
         marksBadges(c);
       return '<tr id="' + esc("c-" + id + "." + c.n) + '"' + (open ? ' class="open"' : "") + '><td class="name" style="padding-left:' + (12 + 14 * (c.n.split(".").length - 1)) + 'px">' +
-        button("link", "row", esc(c.n), ' id="' + esc("r-" + id + "." + c.n) + '"' + attr("column", c.n) + ' aria-expanded="' + !!open + '"') + "<div>" + marks + '</div></td><td lang="fr">' + esc(c.d) +
+        button("link", "row", esc(c.n).replace(/_/g, "_<wbr>"), ' id="' + esc("r-" + id + "." + c.n) + '"' + attr("column", c.n) + ' aria-expanded="' + !!open + '"') + "<div>" + marks + '</div></td><td lang="fr">' + esc(c.d) +
         "</td><td>" + esc(c.t) + "</td><td>" + level(c.c) + " <small>" + esc(pii(c.pii)) + '</small></td><td class="from">' + esc(from).replace(/\./g, ".<wbr>") + "</td></tr>" +
         (open ? '<tr class="more"><td colspan="5">' + details(id, c) + "</td></tr>" : "");
     }).join("");
@@ -503,7 +493,7 @@
       layerIds.map(function (_, i) { return '<div class="lane" style="left:' + X[i] + 'px">' + L.layerLabel(data, i) + (i === flowL && state.group === "flow" ? " · by flow" : "") + "</div>"; }).join("") +
       (flowHeaders[flowL] || []).map(function (h) { return '<div class="flowlane" style="left:' + X[flowL] + "px;top:" + h.y + 'px">' + esc(h.flow || "no flow") + "</div>"; }).join("") +
       nodes + "</div></div></div>";
-    return filterBar(groupSeg() + scope, count) + body +
+    return filterBar(scope, count) + body +
       '<div class="graphfoot"><span class="mute">T transformation · R rename · P pass-through · C created here</span><span class="zoom">' +
       zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
@@ -512,7 +502,7 @@
   function traceView(id) {
     var t = data.tables[id];
     var list = '<div class="collist"><p style="font-weight:700;overflow-wrap:anywhere">' + esc(id) + "</p>" + t.cols.map(function (c) {
-      return button("", "trace", "<span>" + esc(c.n) + (c.below || c.missing ? ' <span class="mark bad">!</span>' : "") + marks(c.marks) + "</span>" + (c.c ? level(c.c) : ""), attr("column", c.n) + ' aria-current="' + (c.n === state.column) + '"');
+      return button("", "trace", "<span>" + esc(c.n).replace(/_/g, "_<wbr>") + (c.below || c.missing ? ' <span class="mark bad">!</span>' : "") + marks(c.marks) + "</span>" + (c.c ? level(c.c) : ""), attr("column", c.n) + ' aria-current="' + (c.n === state.column) + '"');
     }).join("") + "</div>";
     var tr = state.column && L.trace(data, id, state.column);
     if (!tr) return '<div class="trace">' + list + '<div class="grow"><p>Select a column to see what feeds it, down to the source systems.</p></div></div>';
@@ -526,7 +516,7 @@
             : r.external.length ? "From source system " + esc(r.external.join(", ")) : r.logic === "create" ? "Created in this table" : "";
           return "<tr" + (r.selected ? ' class="selected"' : "") + ' id="t-' + esc(r.table + "." + r.col) + '" tabindex="-1"><td class="name">' + esc(r.col) + '<div class="mute" style="font-weight:400">' + esc(r.table) + (r.selected ? " (selected column)" : "") + "</div>" +
             (data.tables[r.table] ? tableIds(r.table).map(function (fqn) { return '<code class="tid">' + esc(fqn).replace(/\./g, ".<wbr>") + "</code>"; }).join("") : "") + "</td>" +
-            '<td style="overflow-wrap:anywhere">' + (from ? "<div>" + from + "</div>" : "") + '<div lang="fr">' + esc(r.how) + "</div>" + (L.showSql(data, { e: r.sql, n: r.col, logic: r.logic }, ui.sql) ? "<pre>" + esc(r.sql) + "</pre>" : "") + "</td>" +
+            '<td style="overflow-wrap:anywhere">' + (from ? "<div>" + from + "</div>" : "") + '<div lang="fr">' + esc(r.how) + "</div></td>" +
             '<td class="meta">' + (r.level ? level(r.level) : "") + marks(r.marks) + missing(r.missing) + "<div><small>" + esc(pii(r.pii)) + "</small></div><div><small>" + esc(LOGIC_TEXT[r.logic] || "") + "</small></div>" +
             (tr.below && !r.selected && r.level > tr.declared ? '<span class="mark bad">Higher than selected</span>' : "") + "</td></tr>";
         }).join("") + "</tbody></table>", true);
@@ -547,7 +537,7 @@
       setting("treeRaw", "Raw sources in tree", "Show the Sources (raw__) contracts in the left bar, business flow view only.") +
       '<h3>Group contracts by</h3>' + '<div class="themes">' + L.GROUPS.map(function (g) {
         return button("", "setgroupdefault", g === "layer" ? "Layers (Sources / Core / Customer)" : "Business flows", attr("group", g) + ' aria-pressed="' + (ui.groupDefault === g) + '"');
-      }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The switcher on the page and the ?group= URL parameter override it.</p>' +
+      }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The ?group= URL parameter overrides it.</p>' +
       (profiles.length ? "<h3>Profile</h3>" + '<div class="themes">' + profiles.map(function (p) {
         return button("", "profile", esc(p === "steward" ? "Data steward" : "Analyst"), attr("profile-id", p) + ' aria-pressed="' + (ui.profile === p) + '"');
       }).join("") + '</div><p class="mute">Changes the home page and adds the Trace tab for data stewards. It protects nothing: the whole catalog reaches this page whatever the profile.</p>' : "");
@@ -763,7 +753,8 @@
     /* Sans contrat, le premier onglet est le registre ; l'accueil (?) n'est l'onglet d'aucune vue. */
     var views = L.viewsFor(data, ui.profile, !!state.model, ui.ai);
     $("tabs").innerHTML = views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
-    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" ? sourceMenu() + dataMenu() : "";
+    /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
+    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
 
     var tree = $("tree");
@@ -795,9 +786,7 @@
         /* Vue par couche : toutes les couches, toujours — le reglage treeRaw ne porte que sur la vue flux. */
         treeBody = layerIds.map(function (_, layer) { return layer; }).map(layerDetails).join("");
       }
-      /* Sur le registre, le seg du contenu pilote deja le groupement : pas de doublon dans l'arbre. */
-      var treeSeg = state.view === "contracts" ? "" : groupSeg();
-      tree.innerHTML = button("secondary treetoggle", "tree", "Contracts", 'id="treetoggle" aria-expanded="' + !!ui.tree + '"') + treeSeg + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
+      tree.innerHTML = button("secondary treetoggle", "tree", "Contracts", 'id="treetoggle" aria-expanded="' + !!ui.tree + '"') + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
       tree.scrollTop = treeScroll;
       tree.classList.toggle("closed", !ui.tree);
     }
@@ -850,8 +839,6 @@
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
     alllayers: function () { go({ view: "contracts", layer: [] }, true); },
-    /* Bascule couche/flux du registre et de l'arbre ; parametre d'affichage seul, rien n'est ecrit. */
-    setgroup: function (el) { go({ group: el.dataset.group }, true); },
     /* Reglage Settings : groupement par defaut, memorise et applique tout de suite. */
     setgroupdefault: function (el) { ui.groupDefault = el.dataset.group; store("group", ui.groupDefault); go({ group: ui.groupDefault }, true); },
     /* Choisir son profil garde la page courante ; le focus revient sur le bouton presse. */
