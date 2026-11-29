@@ -1,0 +1,314 @@
+# Objet de schéma : refunds. Clés : refunds.id, refunds.order_id (-> raw__orders__shopify#orders.id), refunds.created_at, refunds.refund_line_items.{line_item_id,location_id,quantity,subtotal}, refunds.transactions.amount.
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__refunds__shopify
+name: raw__refunds__shopify
+version: 1.0.0
+status: active
+domain: shopify
+tags:
+- raw
+- shopify
+description:
+  purpose: Remboursements des commandes Shopify (objet de schéma refunds), une ligne par remboursement, tels que livrés par l'API Admin REST (aucune transformation métier).
+  usage: Source des contrats customer (retours, taux de retour, valeur nette client). Les retours en magasin enregistrés dans Shopify (retours cross-canal) sont identifiés par location_id.
+  limitations: 'Les montants sont dans la devise de la transaction, sans conversion. Les retours en magasin non enregistrés dans Shopify sont absents (voir la source POS). Il n''y a pas de total de remboursement dans la source : il se déduit des transactions.'
+servers:
+- server: bigquery_prod
+  type: bigquery
+  environment: prod
+  description: Dataset BigQuery de la source Shopify.
+  project: retail-data-prod
+  dataset: raw_shopify
+team:
+  name: team-shopify
+  description: Équipe propriétaire des contrats et de l'ingestion Shopify.
+  members:
+  - username: '@org/team-shopify'
+    role: owner
+support:
+- channel: data-shopify
+  tool: email
+  scope: issues
+  url: mailto:data-shopify@retail.example
+  description: Questions et incidents sur les données Shopify.
+slaProperties:
+- property: frequency
+  value: 1
+  unit: d
+  element: refunds
+  driver: analytics
+  description: Une ingestion complète par jour.
+- property: latency
+  value: 6
+  unit: h
+  element: refunds.created_at
+  driver: analytics
+  description: Données disponibles au plus tard 6 heures après la modification dans Shopify.
+- property: retention
+  value: 3
+  unit: y
+  element: refunds
+  description: Historique conservé 3 ans.
+schema:
+- name: refunds
+  physicalName: refunds
+  physicalType: table
+  description: Remboursements Shopify (objet Refund de l'API Admin REST), une ligne par remboursement, avec lignes remboursées et transactions imbriquées.
+  dataGranularityDescription: Une ligne par remboursement.
+  quality:
+  - type: library
+    metric: rowCount
+    mustBeGreaterThan: 0
+    dimension: completeness
+    severity: warning
+    description: La table ne doit pas être vide après une ingestion.
+  - type: sql
+    query: SELECT COUNT(*) FROM ${table} WHERE ARRAY_LENGTH(refund_line_items) = 0 AND ARRAY_LENGTH(order_adjustments) = 0
+    mustBe: 0
+    dimension: completeness
+    severity: warning
+    description: Un remboursement porte au moins une ligne ou un ajustement.
+  customProperties:
+    - property: loadStrategy
+      value: full_refresh
+  properties:
+  - name: id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant technique du remboursement dans Shopify.
+    required: true
+    classification: C1
+    unique: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    quality:
+    - type: library
+      metric: duplicateValues
+      mustBe: 0
+      dimension: uniqueness
+      severity: error
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.id
+    transformDescription: Recopie du champ id de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: order_id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant de la commande remboursée (clé vers raw__orders__shopify#orders.id).
+    required: true
+    classification: C1
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.order_id
+    transformDescription: Recopie du champ order_id de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: created_at
+    physicalType: TIMESTAMP
+    logicalType: timestamp
+    description: Date et heure de création du remboursement, en UTC.
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.created_at
+    transformDescription: Recopie du champ created_at de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: processed_at
+    physicalType: TIMESTAMP
+    logicalType: timestamp
+    description: Date et heure de traitement du remboursement, en UTC.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.processed_at
+    transformDescription: Recopie du champ processed_at de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: user_id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant du collaborateur Shopify ayant créé le remboursement. Vide si automatique.
+    classification: C2
+    tags:
+    - pseudonymized
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.user_id
+    transformDescription: Recopie du champ user_id de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: note
+    physicalType: STRING
+    logicalType: string
+    description: Note libre saisie lors du remboursement, susceptible de contenir des données personnelles.
+    classification: C3
+    tags:
+    - pii
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.note
+    transformDescription: Recopie du champ note de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: restock
+    physicalType: BOOL
+    logicalType: boolean
+    description: Vrai si les articles sont remis en stock (champ historique, voir restock_type par ligne).
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.restock
+    transformDescription: Recopie du champ restock de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: refund_line_items
+    physicalType: ARRAY<STRUCT<id INT64, line_item_id INT64, location_id INT64, quantity INT64, restock_type STRING, subtotal NUMERIC, total_tax NUMERIC>>
+    logicalType: array
+    description: Lignes de commande remboursées, avec le lieu de remise en stock (location_id) pour les retours cross-canal.
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<id INT64, line_item_id INT64, location_id INT64, quantity INT64, restock_type STRING, subtotal NUMERIC, total_tax NUMERIC>
+      properties:
+      - name: id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant de la ligne de remboursement.
+        classification: C1
+      - name: line_item_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant de la ligne de commande remboursée (clé vers raw__order_lines__shopify#order_lines.id).
+        classification: C1
+      - name: location_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant du lieu (magasin ou entrepôt) où l'article est remis en stock (retour cross-canal). Vide si non remis en stock.
+        classification: C1
+      - name: quantity
+        physicalType: INT64
+        logicalType: integer
+        description: Quantité remboursée.
+        classification: C1
+      - name: restock_type
+        physicalType: STRING
+        logicalType: string
+        description: Type de remise en stock (no_restock, cancel, return, legacy_restock).
+        classification: C1
+      - name: subtotal
+        physicalType: NUMERIC
+        logicalType: number
+        description: Montant hors taxe remboursé pour la ligne, dans la devise de la transaction.
+        classification: C1
+      - name: total_tax
+        physicalType: NUMERIC
+        logicalType: number
+        description: Taxe remboursée pour la ligne, dans la devise de la transaction.
+        classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.refund_line_items
+    transformDescription: Recopie du champ refund_line_items de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: transactions
+    physicalType: ARRAY<STRUCT<id INT64, kind STRING, gateway STRING, status STRING, amount NUMERIC, currency STRING>>
+    logicalType: array
+    description: Transactions de remboursement envoyées au moyen de paiement.
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<id INT64, kind STRING, gateway STRING, status STRING, amount NUMERIC, currency STRING>
+      properties:
+      - name: id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant de la transaction de remboursement.
+        classification: C1
+      - name: kind
+        physicalType: STRING
+        logicalType: string
+        description: Nature de la transaction (refund).
+        classification: C1
+      - name: gateway
+        physicalType: STRING
+        logicalType: string
+        description: Passerelle de paiement utilisée.
+        classification: C1
+      - name: status
+        physicalType: STRING
+        logicalType: string
+        description: Statut de la transaction (success, pending, failure, error).
+        classification: C1
+      - name: amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: Montant remboursé, dans la devise currency.
+        classification: C1
+      - name: currency
+        physicalType: STRING
+        logicalType: string
+        description: Code devise ISO 4217 de la transaction.
+        classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.transactions
+    transformDescription: Recopie du champ transactions de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: order_adjustments
+    physicalType: ARRAY<STRUCT<id INT64, kind STRING, amount NUMERIC, tax_amount NUMERIC, reason STRING>>
+    logicalType: array
+    description: Ajustements hors articles (remboursement de livraison, écart de remboursement).
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<id INT64, kind STRING, amount NUMERIC, tax_amount NUMERIC, reason STRING>
+      properties:
+      - name: id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant de l'ajustement.
+        classification: C1
+      - name: kind
+        physicalType: STRING
+        logicalType: string
+        description: Nature de l'ajustement (shipping_refund, refund_discrepancy).
+        classification: C1
+      - name: amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: Montant de l'ajustement (négatif quand il est remboursé).
+        classification: C1
+      - name: tax_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: Taxe liée à l'ajustement.
+        classification: C1
+      - name: reason
+        physicalType: STRING
+        logicalType: string
+        description: Motif de l'ajustement.
+        classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.order_adjustments
+    transformDescription: Recopie du champ order_adjustments de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: admin_graphql_api_id
+    physicalType: STRING
+    logicalType: string
+    description: Identifiant global (GID) du remboursement dans l'API GraphQL Admin.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#Refund.admin_graphql_api_id
+    transformDescription: Recopie du champ admin_graphql_api_id de l'objet Refund de l'API Admin Shopify, sans transformation.
+  - name: meta_loaded_at
+    physicalType: TIMESTAMP
+    logicalType: timestamp
+    description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+    required: true
+    classification: C1
+    transformLogic: create
+    transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+  - name: meta_source_file
+    physicalType: STRING
+    logicalType: string
+    description: URI du fichier de dépôt dont la ligne est issue (champ technique).
+    required: true
+    classification: C1
+    transformLogic: create
+    transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

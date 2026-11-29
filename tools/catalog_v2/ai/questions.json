@@ -1,0 +1,42 @@
+[
+  {
+    "q": "Comment est calculé orders_12m_count ?",
+    "expect": { "sources": ["audiences"], "columns": [["audiences", "orders_12m_count"]], "path_up": [["core__sales_events", "event_id"]] }
+  },
+  {
+    "q": "C'est quoi le chiffre d'affaires par magasin en France ?",
+    "expect": { "sources": ["ventes_france_monthly"], "columns": [["ventes_france_monthly", "net_revenue_amount"]] }
+  },
+  {
+    "q": "Je cherche le CA mensuel par canal",
+    "expect": { "sources": ["kpis_monthly"] }
+  },
+  {
+    "q": "Où est-ce que je trouve l'email des clients ?",
+    "expect": { "sources": ["raw__customers__shopify"], "columns": [["raw__customers__shopify", "email"]] }
+  },
+  {
+    "q": "Quelle est la dépense publicitaire par campagne ?",
+    "expect": { "sources": ["core__ad_spend"], "columns": [["core__ad_spend", "spend_eur"]] }
+  },
+  {
+    "q": "Combien de nouveaux clients par mois ?",
+    "expect": { "sources": ["kpis_monthly", "acquisition_monthly"], "columns": [["kpis_monthly", "new_customers_count"], ["acquisition_monthly", "new_customers_count"]] }
+  },
+  {
+    "q": "Quelles données sont réservées au comex ?",
+    "expect": { "sources": ["comex_monthly"], "columns": [["comex_monthly", "revenue_target_amount"]] }
+  },
+  {
+    "q": "Où sont les objectifs de chiffre d'affaires ?",
+    "expect": { "sources": ["core__targets", "raw__targets__finance"] }
+  },
+  {
+    "q": "Comment est calculé le coût d'acquisition des clients ?",
+    "expect": { "sources": ["acquisition_monthly"], "columns": [["acquisition_monthly", "cac_amount"]] }
+  },
+  {
+    "q": "Qui utilise les tickets de caisse ?",
+    "expect": { "sources": ["raw__tickets__pos"], "related_down": [["raw__tickets__pos", "core__sales_events"]] }
+  }
+]

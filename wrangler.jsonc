@@ -1,0 +1,9 @@
+{
+  // Publication du catalogue (dist/catalog-v2) sur Cloudflare Pages (projet dataprodex, plan gratuit).
+  // Sous-domaine perso : demo-dataprodex.camillelebrun.fr (ajouté via l'API Pages, voir README).
+  // URLs : https://demo-dataprodex.camillelebrun.fr, https://main.dataprodex.pages.dev
+  // Générer et publier : make publish
+  "name": "dataprodex",
+  "compatibility_date": "2026-11-01",
+  "pages_build_output_dir": "./dist/catalog-v2"
+}

@@ -1,0 +1,85 @@
+"""Index du catalogue : contracts-index.yaml, resume pre-rempli de tous les contrats.
+
+Genere depuis contracts/** (source de verite, inchignee) : id, name, domain, layer, path,
+plus source (raw) ou flow (customer). Le fichier commite a la racine du depot est verifie
+par la regle L023 de tools/validate_lineage.py : le regenerer doit produire le meme contenu
+(`make index`). Le catalogue embarque aussi la section flows dans catalog.js (vue par flux).
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import yaml
+
+from tools.common import FLOWS_FILE, REPO_ROOT, load_flows
+from tools.validate_lineage import READS, load_contracts
+
+LAYERS = ("raw", "core", "customer")  # ordre de priorite des couches connues ; les autres suivent, triees
+
+HEADER = """\
+# contracts-index.yaml — index pré-rempli de tous les contrats (généré, jamais édité à la main).
+# Source de vérité : contracts/**/*.odcs.yaml. Régénérer avec `make index` (tools/build_index.py) ;
+# la règle L023 de tools/validate_lineage.py bloque la CI si ce fichier n'est pas à jour.
+# Le catalogue lit la section flows pour la vue ?group=flow (lecture seule).
+"""
+
+
+def build_index(root: Path) -> dict:
+    """Index dérivé des contrats + de docs/flows.yaml : une entrée par contrat + la section flows."""
+    contracts, _ = load_contracts(root)
+    flow_meta = load_flows(root)
+    entries = []
+    for c in sorted(contracts, key=lambda c: c.rel):
+        entry = {"id": c.cid, "name": c.data.get("name"), "domain": c.data.get("domain"), "layer": c.layer, "path": c.rel}
+        if c.layer == "raw":
+            entry["source"] = c.folder
+        elif c.layer == "customer":
+            if c.folder not in flow_meta:
+                raise SystemExit(f"ERREUR: flux '{c.folder}' ({c.rel}) non déclaré dans {FLOWS_FILE}")
+            entry["flow"] = c.folder
+        entries.append(entry)
+    flows = []
+    for fid, meta in flow_meta.items():
+        flows.append({
+            "id": fid,
+            "question": meta["question"],
+            "owner": meta["owner"],
+            "reads": list(READS["customer"]),
+            "products": [e["id"] for e in entries if e.get("flow") == fid],
+        })
+    # Ordre des couches pour le catalogue : priorite raw/core/customer, puis les eventuelles couches
+    # supplementaires d'un autre standard (projet open source), triees alphabetiquement.
+    found = {e["layer"] for e in entries}
+    layers = [l for l in LAYERS if l in found] + sorted(found - set(LAYERS))
+    return {"apiVersion": "dataprodex/v1", "kind": "CatalogIndex", "layers": layers, "contracts": entries, "flows": flows}
+
+
+def render_index(index: dict) -> str:
+    """Rendu YAML déterministe (ordre des cles conserve, contrats tries par chemin)."""
+    return HEADER + yaml.safe_dump(index, sort_keys=False, allow_unicode=True, width=140)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", type=Path, default=REPO_ROOT, help="racine contenant contracts/")
+    ap.add_argument("--check", action="store_true", help="verifie que contracts-index.yaml est a jour, sans ecrire")
+    args = ap.parse_args(argv)
+
+    index = build_index(args.root)
+    text = render_index(index)
+    target = args.root / "contracts-index.yaml"
+    if args.check:
+        if not target.is_file() or target.read_text(encoding="utf-8") != text:
+            print(f"ERREUR: {target.name} est absent ou obsoletes — lancez `make index`", file=sys.stderr)
+            return 1
+        print(f"OK {target.name} a jour ({len(index['contracts'])} contrats, {len(index['flows'])} flux)")
+        return 0
+    target.write_text(text, encoding="utf-8")
+    print(f"OK index -> {target} ({len(index['contracts'])} contrats, {len(index['flows'])} flux)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

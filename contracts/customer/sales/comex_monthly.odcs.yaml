@@ -1,0 +1,129 @@
+# Contrat customer : synthèse mensuelle réservée au comité exécutif (cas fictif). Voir docs/use-cases/comex_monthly.md.
+apiVersion: v3.2.0
+kind: DataContract
+id: comex_monthly
+name: comex_monthly
+version: 1.1.0
+status: active
+domain: customer
+tags: [customer]
+description:
+  purpose: "Chiffre d'affaires net, objectif de chiffre d'affaires et dépense publicitaire par mois, pour le comité exécutif."
+  usage: "L'objectif de chiffre d'affaires est réservé au COMEX (marquage COMEX only) : ni partage, ni export hors du comité sans accord de son secrétariat. Le chiffre réalisé n'est pas marqué."
+  limitations: "Montants en EUR. Le chiffre d'affaires est TTC. Pas de ventilation par canal ni par magasin."
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: "Dataset BigQuery de la couche customer."
+    project: retail-data-prod
+    dataset: customer
+
+team:
+  name: team-customer
+  description: "Équipe propriétaire des contrats et des produits de données customer."
+  members:
+    - username: "@org/team-customer"
+      role: owner
+
+support:
+  - channel: data-customer
+    tool: email
+    scope: issues
+    url: mailto:data-customer@retail.example
+    description: "Questions et incidents."
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: customer_comex_monthly
+    driver: analytics
+    description: "Une mise à jour complète par jour."
+  - property: retention
+    value: 3
+    unit: y
+    element: customer_comex_monthly
+    description: "Historique mensuel conservé 3 ans."
+
+schema:
+  - name: customer_comex_monthly
+    physicalName: customer_comex_monthly
+    physicalType: table
+    description: "Une ligne par mois."
+    dataGranularityDescription: "Une ligne par mois."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: "La table ne doit jamais être vide après un calcul."
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    properties:
+      - name: month_date
+        physicalType: DATE
+        logicalType: date
+        description: "Premier jour du mois calendaire."
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: C2
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.event_date
+        transformDescription: "Mois de la date locale de la vente."
+        customProperties:
+          - property: transformExpression
+            value: "DATE_TRUNC(event_date, MONTH)"
+      - name: net_revenue_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Chiffre d'affaires net de retours, en EUR TTC."
+        required: true
+        classification: C2
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.amount_eur
+        transformDescription: "Somme des montants des ventes et des retours du mois."
+        customProperties:
+          - property: transformExpression
+            value: "SUM(amount_eur)"
+      - name: revenue_target_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Objectif de chiffre d'affaires net du mois (fictif), en EUR TTC. Porte le marquage COMEX only transmis par la source finance."
+        required: true
+        classification: C2
+        tags: [comex_only]
+        transformLogic: map
+        transformSourceObjects:
+          - core__targets#targets.revenue_target_amount
+        transformDescription: "Objectif de chiffre d'affaires du mois, recopie de core__targets."
+      - name: ad_spend_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Dépense publicitaire du mois, en EUR."
+        required: true
+        classification: C2
+        transformLogic: transform
+        transformSourceObjects:
+          - core__ad_spend#ad_spend.spend_eur
+        transformDescription: "Somme de la dépense Google Ads et Meta Ads du mois."
+        customProperties:
+          - property: transformExpression
+            value: "SUM(spend_eur)"
+      - name: meta_computed_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: "Date et heure du calcul de la ligne, en UTC."
+        required: true
+        classification: C2
+        transformLogic: create
+        transformDescription: "Horodatage du calcul de la ligne."
+        customProperties:
+          - property: transformExpression
+            value: "CURRENT_TIMESTAMP()"

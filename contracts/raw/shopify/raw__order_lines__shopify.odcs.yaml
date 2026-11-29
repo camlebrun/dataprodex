@@ -1,0 +1,307 @@
+# Objet de schéma : order_lines. Clés : order_lines.id, order_lines.order_id (-> raw__orders__shopify#orders.id), order_lines.sku, order_lines.variant_id.
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__order_lines__shopify
+name: raw__order_lines__shopify
+version: 1.0.0
+status: active
+domain: shopify
+tags:
+- raw
+- shopify
+description:
+  purpose: Lignes de commande du site e-commerce Shopify (objet de schéma order_lines), une ligne par article commandé, telles que livrées par l'API Admin REST (aucune transformation métier).
+  usage: Source des contrats customer (affinités produit, panier, catégories achetées). Ne pas exposer directement aux consommateurs métier. À joindre à raw__orders__shopify via order_id.
+  limitations: Les montants sont dans la devise de la commande, sans conversion (la devise est portée par raw__orders__shopify). Les remises globales de commande ne sont réparties que via discount_allocations. Les lignes des commandes de test sont conservées. Aucune donnée de catégorie produit.
+servers:
+- server: bigquery_prod
+  type: bigquery
+  environment: prod
+  description: Dataset BigQuery de la source Shopify.
+  project: retail-data-prod
+  dataset: raw_shopify
+team:
+  name: team-shopify
+  description: Équipe propriétaire des contrats et de l'ingestion Shopify.
+  members:
+  - username: '@org/team-shopify'
+    role: owner
+support:
+- channel: data-shopify
+  tool: email
+  scope: issues
+  url: mailto:data-shopify@retail.example
+  description: Questions et incidents sur les données Shopify.
+slaProperties:
+- property: frequency
+  value: 1
+  unit: d
+  element: order_lines
+  driver: analytics
+  description: Une ingestion complète par jour.
+- property: latency
+  value: 6
+  unit: h
+  element: order_lines.meta_loaded_at
+  driver: analytics
+  description: Données disponibles au plus tard 6 heures après la modification dans Shopify.
+- property: retention
+  value: 3
+  unit: y
+  element: order_lines
+  description: Historique conservé 3 ans.
+schema:
+- name: order_lines
+  physicalName: order_lines
+  physicalType: table
+  description: Lignes de commande Shopify (objet line_items de l'API Admin REST), une ligne par article commandé.
+  dataGranularityDescription: Une ligne par article de commande.
+  quality:
+  - type: library
+    metric: rowCount
+    mustBeGreaterThan: 0
+    dimension: completeness
+    severity: error
+    description: La table ne doit jamais être vide après une ingestion.
+  - type: sql
+    query: SELECT COUNT(*) FROM ${table} WHERE quantity < 0
+    mustBe: 0
+    dimension: accuracy
+    severity: error
+    description: Aucune quantité négative.
+  customProperties:
+    - property: loadStrategy
+      value: full_refresh
+  properties:
+  - name: id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant technique de la ligne de commande (line_item) dans Shopify.
+    required: true
+    classification: C1
+    unique: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    quality:
+    - type: library
+      metric: duplicateValues
+      mustBe: 0
+      dimension: uniqueness
+      severity: error
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.id
+    transformDescription: Recopie du champ id de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: order_id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant de la commande parente (clé vers raw__orders__shopify#orders.id).
+    required: true
+    classification: C1
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.order_id
+    transformDescription: Recopie du champ order_id de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: product_id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant du produit Shopify. Vide pour un article personnalisé saisi en caisse.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.product_id
+    transformDescription: Recopie du champ product_id de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: variant_id
+    physicalType: INT64
+    logicalType: integer
+    description: Identifiant de la variante Shopify (taille, couleur). Vide pour un article personnalisé.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.variant_id
+    transformDescription: Recopie du champ variant_id de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: sku
+    physicalType: STRING
+    logicalType: string
+    description: Référence article (SKU) de la variante, commune au catalogue magasin. Peut être vide.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.sku
+    transformDescription: Recopie du champ sku de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: title
+    physicalType: STRING
+    logicalType: string
+    description: Libellé du produit au moment de la commande.
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.title
+    transformDescription: Recopie du champ title de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: variant_title
+    physicalType: STRING
+    logicalType: string
+    description: Libellé de la variante (ex. taille et couleur) au moment de la commande.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.variant_title
+    transformDescription: Recopie du champ variant_title de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: vendor
+    physicalType: STRING
+    logicalType: string
+    description: Marque ou fournisseur du produit.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.vendor
+    transformDescription: Recopie du champ vendor de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: quantity
+    physicalType: INT64
+    logicalType: integer
+    description: Quantité commandée de la ligne.
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.quantity
+    transformDescription: Recopie du champ quantity de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: price
+    physicalType: NUMERIC
+    logicalType: number
+    description: Prix unitaire avant remise, dans la devise de la commande (colonne currency de raw__orders__shopify#orders).
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.price
+    transformDescription: Recopie du champ price de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: total_discount
+    physicalType: NUMERIC
+    logicalType: number
+    description: Somme des remises appliquées à la ligne, dans la devise de la commande.
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.total_discount
+    transformDescription: Recopie du champ total_discount de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: fulfillable_quantity
+    physicalType: INT64
+    logicalType: integer
+    description: Quantité restant à expédier.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.fulfillable_quantity
+    transformDescription: Recopie du champ fulfillable_quantity de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: fulfillment_status
+    physicalType: STRING
+    logicalType: string
+    description: Statut d'expédition de la ligne (fulfilled, partial, null si non expédiée).
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.fulfillment_status
+    transformDescription: Recopie du champ fulfillment_status de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: taxable
+    physicalType: BOOL
+    logicalType: boolean
+    description: Vrai si la ligne est soumise à taxe.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.taxable
+    transformDescription: Recopie du champ taxable de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: gift_card
+    physicalType: BOOL
+    logicalType: boolean
+    description: Vrai si la ligne est une carte cadeau.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.gift_card
+    transformDescription: Recopie du champ gift_card de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: requires_shipping
+    physicalType: BOOL
+    logicalType: boolean
+    description: Vrai si la ligne nécessite une expédition (faux pour un article numérique ou une carte cadeau).
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.requires_shipping
+    transformDescription: Recopie du champ requires_shipping de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: discount_allocations
+    physicalType: ARRAY<STRUCT<amount NUMERIC, discount_application_index INT64>>
+    logicalType: array
+    description: Répartition des remises de la commande sur cette ligne.
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<amount NUMERIC, discount_application_index INT64>
+      properties:
+      - name: amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: Montant de la remise allouée à la ligne, dans la devise de la commande.
+        classification: C1
+      - name: discount_application_index
+        physicalType: INT64
+        logicalType: integer
+        description: Index de la remise dans la liste discount_applications de la commande.
+        classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.discount_allocations
+    transformDescription: Recopie du champ discount_allocations de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: tax_lines
+    physicalType: ARRAY<STRUCT<title STRING, rate FLOAT64, price NUMERIC>>
+    logicalType: array
+    description: Taxes appliquées à la ligne, une entrée par taxe (à plat, sans calcul).
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<title STRING, rate FLOAT64, price NUMERIC>
+      properties:
+      - name: title
+        physicalType: STRING
+        logicalType: string
+        description: Nom de la taxe (ex. TVA).
+        classification: C1
+      - name: rate
+        physicalType: FLOAT64
+        logicalType: number
+        description: Taux de la taxe en fraction (0.2 pour 20 %).
+        classification: C1
+      - name: price
+        physicalType: NUMERIC
+        logicalType: number
+        description: Montant de la taxe, dans la devise de la commande.
+        classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - shopify_admin_api#LineItem.tax_lines
+    transformDescription: Recopie du champ tax_lines de l'objet LineItem de l'API Admin Shopify, sans transformation.
+  - name: meta_loaded_at
+    physicalType: TIMESTAMP
+    logicalType: timestamp
+    description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+    required: true
+    classification: C1
+    transformLogic: create
+    transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+  - name: meta_source_file
+    physicalType: STRING
+    logicalType: string
+    description: URI du fichier de dépôt dont la ligne est issue (champ technique).
+    required: true
+    classification: C1
+    transformLogic: create
+    transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

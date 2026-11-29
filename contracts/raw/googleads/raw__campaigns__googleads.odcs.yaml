@@ -1,0 +1,232 @@
+# Contrat raw googleads (voir docs/conventions.md).
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__campaigns__googleads
+name: raw__campaigns__googleads
+version: 1.0.0
+status: active
+domain: googleads
+tags: [raw, googleads]
+description:
+  purpose: Campagnes Google Ads, une ligne par campagne, telles que livrées par l'export standard (type BigQuery Data Transfer) sans transformation métier.
+  usage: Source des contrats customer pour les campagnes publicitaires. Les UTM et le rapprochement campagne vers canal ne sont pas dans ce raw. Ne pas exposer directement aux consommateurs métier.
+  limitations: Le budget est en micros de la devise du compte (colonne currency_code), sans conversion. Les statistiques de dépense sont dans raw__ad_spend__googleads. Aucun mapping vers un canal ou une attribution ici.
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: Dataset BigQuery de la source Google Ads.
+    project: retail-data-prod
+    dataset: raw_googleads
+
+team:
+  name: team-googleads
+  description: Équipe propriétaire des contrats et de l'ingestion Google Ads.
+  members:
+    - username: "@org/team-googleads"
+      role: owner
+
+support:
+  - channel: data-googleads
+    tool: email
+    scope: issues
+    url: mailto:data-googleads@retail.example
+    description: Questions et incidents sur les données Google Ads.
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: campaigns
+    driver: analytics
+    description: Une ingestion par jour.
+  - property: latency
+    value: 6
+    unit: h
+    element: campaigns.campaign_id
+    driver: analytics
+    description: Données disponibles au plus tard 6 heures après la fin de la journée de la plateforme.
+  - property: retention
+    value: 3
+    unit: y
+    element: campaigns
+    description: Historique conservé 3 ans.
+
+schema:
+  - name: campaigns
+    physicalName: campaigns
+    physicalType: table
+    description: Objet logique campaigns (référencé par raw__campaigns__googleads#campaigns.<property>). campagnes Google Ads, une ligne par campagne.
+    dataGranularityDescription: Une ligne par campagne (campaign_id).
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: La table ne doit jamais être vide après une ingestion.
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE campaign_budget_amount_micros < 0
+        mustBe: 0
+        dimension: accuracy
+        severity: error
+        description: Aucun budget négatif.
+    properties:
+      - name: campaign_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant technique de la campagne dans Google Ads (campaign.id).
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: C1
+        quality:
+          - type: library
+            metric: duplicateValues
+            mustBe: 0
+            dimension: uniqueness
+            severity: error
+        examples: [20123456789]
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_id
+        transformDescription: Recopie du champ campaign_id de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: customer_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant du compte Google Ads (customer.id) qui porte la campagne, sans tirets.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.customer_id
+        transformDescription: Recopie du champ customer_id de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_name
+        physicalType: STRING
+        logicalType: string
+        description: Nom de la campagne saisi dans Google Ads, tel quel.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_name
+        transformDescription: Recopie du champ campaign_name de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_advertising_channel_type
+        physicalType: STRING
+        logicalType: string
+        description: Type de canal publicitaire de la campagne (SEARCH, SHOPPING, PERFORMANCE_MAX, DISPLAY, VIDEO, DEMAND_GEN, etc.).
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_advertising_channel_type
+        transformDescription: Recopie du champ campaign_advertising_channel_type de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_advertising_channel_sub_type
+        physicalType: STRING
+        logicalType: string
+        description: Sous-type du canal publicitaire (par exemple SHOPPING_SMART_ADS). Vide quand il n'y en a pas.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_advertising_channel_sub_type
+        transformDescription: Recopie du champ campaign_advertising_channel_sub_type de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_status
+        physicalType: STRING
+        logicalType: string
+        description: Statut de la campagne dans Google Ads.
+        required: true
+        classification: C1
+        enum:
+          - value: ENABLED
+          - value: PAUSED
+          - value: REMOVED
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [ENABLED, PAUSED, REMOVED]
+            mustBe: 0
+            dimension: conformity
+            severity: warning
+            description: Détecte l'apparition d'un nouveau statut côté Google Ads.
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_status
+        transformDescription: Recopie du champ campaign_status de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_bidding_strategy_type
+        physicalType: STRING
+        logicalType: string
+        description: Type de stratégie d'enchères (MAXIMIZE_CONVERSIONS, TARGET_ROAS, MANUAL_CPC, etc.).
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_bidding_strategy_type
+        transformDescription: Recopie du champ campaign_bidding_strategy_type de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_budget_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant du budget partagé ou dédié de la campagne (campaign_budget.id).
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_budget_id
+        transformDescription: Recopie du champ campaign_budget_id de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_budget_amount_micros
+        physicalType: INT64
+        logicalType: integer
+        description: Budget quotidien en micros de la devise du compte (1 000 000 micros = 1 unité de devise), tel que livré par Google Ads.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_budget_amount_micros
+        transformDescription: Recopie du champ campaign_budget_amount_micros de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: currency_code
+        physicalType: STRING
+        logicalType: string
+        description: Code devise ISO 4217 du compte Google Ads, qui s'applique au budget.
+        required: true
+        classification: C1
+        logicalTypeOptions:
+          minLength: 3
+          maxLength: 3
+        examples: [EUR]
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.currency_code
+        transformDescription: Recopie du champ currency_code de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_start_date
+        physicalType: DATE
+        logicalType: date
+        description: Date de début de la campagne, dans le fuseau du compte. Vide si non renseignée.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_start_date
+        transformDescription: Recopie du champ campaign_start_date de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_end_date
+        physicalType: DATE
+        logicalType: date
+        description: Date de fin planifiée de la campagne, dans le fuseau du compte. Vide si la campagne n'a pas de fin.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_end_date
+        transformDescription: Recopie du champ campaign_end_date de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: meta_loaded_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+      - name: meta_source_file
+        physicalType: STRING
+        logicalType: string
+        description: URI du fichier de dépôt dont la ligne est issue (champ technique, y compris pour une ingestion par API).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

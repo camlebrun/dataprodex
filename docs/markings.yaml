@@ -1,0 +1,8 @@
+# Marquages de diffusion, en plus de la classification C0-C3 (voir docs/conventions.md).
+# Un marquage se pose comme tag sur une colonne et se transmet a toute colonne qui en derive.
+- tag: ec_c3
+  label: Export control (EC_C3)
+  short: EC_C3
+- tag: comex_only
+  label: COMEX only
+  short: COMEX only

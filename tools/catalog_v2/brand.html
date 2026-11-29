@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>dataprodex — brand system</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--accent:#4b2fbf;--ink:#17212b;--mute:#4a5866;--surface:#f4f3fa;--line:#dad8e8;--bad:#9b1c31}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:#fff}
+  .board{max-width:1000px;margin:0 auto;padding:48px 40px}
+  .top{border-bottom:3px solid var(--accent);padding-bottom:24px;margin-bottom:36px}
+  .brandline{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--mute);margin:44px 0 14px}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .markcard{border:2px solid var(--line);border-radius:10px;padding:24px;text-align:center}
+  .markcard.primary{border-color:var(--accent)}
+  .tag{display:inline-block;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#fff;background:var(--accent);border-radius:99px;padding:2px 10px;margin-bottom:16px}
+  .tag.dark{background:var(--ink)}
+  .markcard h3{margin:0 0 6px;font-size:1rem}
+  .markcard p{color:var(--mute);font-size:.82rem;line-height:1.5;margin:0 0 14px}
+  .uses{font-size:.72rem;color:var(--mute)}
+  .sizes{display:flex;justify-content:center;gap:12px;align-items:flex-end;padding:8px 0}
+  table.roles{width:100%;border-collapse:collapse;font-size:.85rem;background:#fff}
+  table.roles th{text-align:left;color:var(--mute);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:2px solid var(--line)}
+  table.roles td{padding:10px;border-bottom:1px solid var(--line)}
+  table.roles td:first-child{font-weight:600}
+  .rule{font-size:1.05rem;max-width:70ch}
+  .rule b{color:var(--accent)}
+  .sw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .sw{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .chip{height:56px}
+  .sw b{display:block;padding:8px 12px 0;font-family:"IBM Plex Mono",monospace;font-size:.78rem}
+  .sw span{display:block;padding:2px 12px;font-size:.74rem;font-weight:600}
+  .sw i{display:block;padding:0 12px 10px;font-size:.68rem;color:var(--mute);font-style:normal;line-height:1.4}
+  .typo{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .type-card{border:1px solid var(--line);border-radius:8px;padding:20px}
+  .type-card h3{margin:0 0 2px;font-size:1rem}
+  .meta{font-size:.75rem;color:var(--mute);margin-bottom:14px}
+  .sample-h{font-size:1.9rem;font-weight:700;letter-spacing:-.01em;margin:0 0 6px}
+  .sample-mono{font-family:"IBM Plex Mono",monospace;font-size:.85rem;background:var(--surface);padding:10px 12px;border-radius:6px;overflow:auto}
+  .donts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  .dont{border-left:3px solid var(--bad);background:#fde7ea;color:#6e1022;padding:12px 16px;border-radius:0 6px 6px 0;font-size:.85rem}
+  footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:.75rem}
+</style></head><body>
+<div class="board">
+
+<div class="top">
+  <div class="brandline"><span style="font-size:38px;font-weight:700;letter-spacing:-.01em;color:var(--accent);display:inline-flex;align-items:center">datapr<svg style="width:.83em;height:.83em;margin:0;transform:translateY(.02em)" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.7"/><path d="M12.4 10 8 7.4v5.2Z" fill="currentColor"/></svg>dex</span><span style="color:var(--mute)">Brand system · v2</span></div>
+  <p style="font-size:1.05rem;max-width:70ch;margin:14px 0 0">For data teams dealing with undocumented pipelines, <b style="color:var(--accent)">dataprodex</b> builds the data product catalog straight from your ODCS contracts. Lineage is what the contracts declare, not what someone remembers.</p>
+</div>
+
+<h2>Two marks, one grammar</h2>
+<p class="rule">The rule: <b>the sign lives in the interface, the emblem lives on stage.</b> Under 32px or next to text, the "o" sign. At 32px and up, alone on a big surface, "One".</p>
+<div class="duo" style="margin-top:18px">
+  <div class="markcard primary">
+    <span class="tag">Everyday</span>
+    <div style="padding:4px 0 12px"><span style="font-size:30px;font-weight:700;letter-spacing:-.01em;color:var(--accent);display:inline-flex;align-items:center">datapr<svg style="width:.83em;height:.83em;margin:0;transform:translateY(.02em)" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.7"/><path d="M12.4 10 8 7.4v5.2Z" fill="currentColor"/></svg>dex</span></div>
+    <h3>The wordmark and its "o" sign</h3>
+    <p>A ring with an arrow moving through it: data in motion, and the letter it replaces. Enlarged, the same construction becomes the favicon and the lockup icon — an echo of the word it sits in.</p>
+    <div class="sizes"><svg width="32" height="32" viewBox="0 0 64 64" style="color:#fff"><rect width="64" height="64" rx="15" fill="#4b2fbf"/><circle cx="32" cy="32" r="11.5" fill="none" stroke="currentColor" stroke-width="7"/><path d="M38.8 32 29.8 26.6v10.8Z" fill="currentColor"/></svg><svg width="24" height="24" viewBox="0 0 64 64" style="color:#fff"><rect width="64" height="64" rx="15" fill="#4b2fbf"/><circle cx="32" cy="32" r="11.5" fill="none" stroke="currentColor" stroke-width="7"/><path d="M38.8 32 29.8 26.6v10.8Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 64 64" style="color:#fff"><rect width="64" height="64" rx="15" fill="#4b2fbf"/><circle cx="32" cy="32" r="11.5" fill="none" stroke="currentColor" stroke-width="7"/><path d="M38.8 32 29.8 26.6v10.8Z" fill="currentColor"/></svg></div>
+    <div class="uses">favicon 16px · site header · 404 · inline UI</div>
+  </div>
+  <div class="markcard">
+    <span class="tag dark">Emblem</span>
+    <div style="padding:4px 0 12px"><svg width="76" height="76" viewBox="0 0 64 64" style="color:#fff"><rect width="64" height="64" rx="15" fill="#4b2fbf"/><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="37" cy="32" r="8"/><path d="M9 32H28.5"/><path d="M9 18 29.4 28.2"/><path d="M9 46 29.4 35.8"/></g><path d="M57 32 47 26.5v11Z" fill="currentColor"/></svg></div>
+    <h3>"One" — the product story</h3>
+    <p>Three sources in, one product out. Same grammar, told in full: the ring, the arrow, and the streams that feed it. It speaks where there is room to speak.</p>
+    <div class="sizes"><svg width="48" height="48" viewBox="0 0 64 64" style="color:#fff"><rect width="64" height="64" rx="32" fill="#4b2fbf"/><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="37" cy="32" r="8"/><path d="M9 32H28.5"/><path d="M9 18 29.4 28.2"/><path d="M9 46 29.4 35.8"/></g><path d="M57 32 47 26.5v11Z" fill="currentColor"/></svg><svg width="48" height="48" viewBox="0 0 64 64" style="color:#4b2fbf"><rect width="64" height="64" rx="15" fill="#fff"/><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="37" cy="32" r="8"/><path d="M9 32H28.5"/><path d="M9 18 29.4 28.2"/><path d="M9 46 29.4 35.8"/></g><path d="M57 32 47 26.5v11Z" fill="currentColor"/></svg><svg width="48" height="48" viewBox="0 0 64 64" style="color:#111"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="37" cy="32" r="8"/><path d="M9 32H28.5"/><path d="M9 18 29.4 28.2"/><path d="M9 46 29.4 35.8"/></g><path d="M57 32 47 26.5v11Z" fill="currentColor"/></svg></div>
+    <div class="uses">README banner · app icon · social avatar · og-image · business card</div>
+  </div>
+</div>
+
+<h2>When to use which</h2>
+<table class="roles">
+  <tr><th>Surface</th><th>Mark</th><th>Why</th></tr>
+  <tr><td>Favicon, browser tab</td><td>Sign</td><td>At 16px "One" turns to mush; the sign stays a letter</td></tr>
+  <tr><td>Site header, 404 lockups</td><td>Sign + wordmark</td><td>The icon is the "o" enlarged beside the word that carries it</td></tr>
+  <tr><td>README banner, repo cover</td><td>"One"</td><td>First contact: the story, not just the name</td></tr>
+  <tr><td>App icon, social avatar, og-image</td><td>"One"</td><td>Big format, room for the three streams</td></tr>
+  <tr><td>Business card, slides, merch</td><td>"One"</td><td>Stage surfaces tell the story</td></tr>
+</table>
+<p style="font-size:.75rem;color:var(--mute);margin-top:10px">Never both marks on the same surface at similar sizes. Recognition at small sizes is carried by the color and the silhouette, not the detail — which is why both wear the same violet on the same squircle.</p>
+
+<h2>Colors — every value has a job</h2>
+<div class="sw-grid"><div class="sw"><div class="chip" style="background:#4b2fbf"></div><b>#4b2fbf</b><span>Primary accent</span><i>Actions, links, the brand. The only brand color.</i></div><div class="sw"><div class="chip" style="background:#3b0764"></div><b>#3b0764</b><span>Deep violet</span><i>Restricted badges, dark variant. Never as body text.</i></div><div class="sw"><div class="chip" style="background:#17212b"></div><b>#17212b</b><span>Ink</span><i>Body text. 16.3:1 on white.</i></div><div class="sw"><div class="chip" style="background:#4a5866"></div><b>#4a5866</b><span>Secondary ink</span><i>Labels, quiet text. 7.3:1 on white.</i></div><div class="sw"><div class="chip" style="background:#f4f3fa"></div><b>#f4f3fa</b><span>Surface</span><i>Panel backgrounds, table headers. The accent keeps 7.8:1 on it.</i></div><div class="sw"><div class="chip" style="background:#9b1c31"></div><b>#9b1c31</b><span>Alert</span><i>Contract and validation errors only. 8.1:1 on white.</i></div></div>
+<p style="font-size:.75rem;color:var(--mute);margin-top:10px">Contrast checked (WCAG): body text stays above 4.5:1 — ink 16.3:1, secondary 7.3:1, white on accent 8.5:1, alert on its background 10.1:1. Derived neutrals: #ffffff (background), #dad8e8 (borders), #ebe7fb (selection).</p>
+
+<h2>Typography — two families, free licenses</h2>
+<div class="typo">
+  <div class="type-card">
+    <h3>IBM Plex Sans</h3>
+    <div class="meta">Headlines and body · SIL OFL, free · fallback: system-ui, sans-serif</div>
+    <p class="sample-h">Where did this column come from?</p>
+    <p style="color:var(--mute);font-size:.85rem">The question dataprodex answers. Plex holds up at 12px in a dense table and at 44px on a slide.</p>
+    <p style="font-size:.72rem;color:var(--mute)">Scale ×1.25: 12 · 14 · 17.5 · 22 · 28 · 35 · 44</p>
+  </div>
+  <div class="type-card">
+    <h3>IBM Plex Mono</h3>
+    <div class="meta">Columns, contracts, code · SIL OFL, free · fallback: ui-monospace</div>
+    <div class="sample-mono">contract: orders.v3<br/>column: order_total_amount<br/>level: C2 · restricted: false</div>
+    <p style="color:var(--mute);font-size:.85rem;margin-top:12px">Data is technical; show it in mono. Never for headlines.</p>
+  </div>
+</div>
+
+<h2>Don'ts</h2>
+<div class="donts">
+  <div class="dont"><b>No third mark.</b> Two marks, documented roles. A new surface picks one, it never invents one.</div>
+  <div class="dont"><b>Never both on the same surface</b> at similar sizes — they would compete instead of echo.</div>
+  <div class="dont"><b>One brand color.</b> #4b2fbf, that's it. No "tech" blue, no gradients.</div>
+  <div class="dont"><b>Two typefaces, period.</b> Plex Sans and Plex Mono, nothing else.</div>
+  <div class="dont"><b>Stay flat.</b> 1px borders, small radii, no drop shadow on any mark.</div>
+</div>
+
+<footer>Assumptions to validate: target (EU mid-market data teams), attributes (precise, technical, calm). Sources: tools/catalog_v2/brand.html, favicon.svg, docs/brand/hero.svg.</footer>
+</div>
+</body></html>

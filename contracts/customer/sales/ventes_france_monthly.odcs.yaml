@@ -1,0 +1,157 @@
+# Contrat customer : ventes en magasin en France (cas fictif, avec une donnée soumise au contrôle export). Voir docs/use-cases/ventes_france_monthly.md.
+apiVersion: v3.2.0
+kind: DataContract
+id: ventes_france_monthly
+name: ventes_france_monthly
+version: 1.1.0
+status: active
+domain: customer
+tags: [customer]
+description:
+  purpose: "Chiffre d'affaires, objectif par magasin et nombre de ventes en magasin en France, par mois et par magasin."
+  usage: "Suivi commercial France. L'objectif par magasin porte le marquage EC_C3 (contrôle export, exemple fictif) : à ne pas diffuser hors des personnes habilitées. Le chiffre d'affaires réalisé n'est pas marqué."
+  limitations: "Ventes en magasin uniquement : le web n'a pas de magasin et n'est pas inclus. Montants en EUR TTC."
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: "Dataset BigQuery de la couche customer."
+    project: retail-data-prod
+    dataset: customer
+
+team:
+  name: team-customer
+  description: "Équipe propriétaire des contrats et des produits de données customer."
+  members:
+    - username: "@org/team-customer"
+      role: owner
+
+support:
+  - channel: data-customer
+    tool: email
+    scope: issues
+    url: mailto:data-customer@retail.example
+    description: "Questions et incidents."
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: customer_ventes_france_monthly
+    driver: analytics
+    description: "Une mise à jour complète par jour."
+  - property: retention
+    value: 3
+    unit: y
+    element: customer_ventes_france_monthly
+    description: "Historique mensuel conservé 3 ans."
+
+schema:
+  - name: customer_ventes_france_monthly
+    physicalName: customer_ventes_france_monthly
+    physicalType: table
+    description: "Une ligne par mois x magasin français."
+    dataGranularityDescription: "Une ligne par mois x magasin français."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: "La table ne doit jamais être vide après un calcul."
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    properties:
+      - name: month_date
+        physicalType: DATE
+        logicalType: date
+        description: "Premier jour du mois calendaire."
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: C1
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.event_date
+        transformDescription: "Mois de la date locale de la vente."
+        customProperties:
+          - property: transformExpression
+            value: "DATE_TRUNC(event_date, MONTH)"
+      - name: store_code
+        physicalType: STRING
+        logicalType: string
+        description: "Code du magasin."
+        primaryKey: true
+        primaryKeyPosition: 2
+        required: true
+        classification: C1
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.store_code
+        transformDescription: "Code du magasin de la vente."
+        customProperties:
+          - property: transformExpression
+            value: "store_code"
+      - name: store_country_code
+        physicalType: STRING
+        logicalType: string
+        description: "Pays du magasin, toujours FR."
+        required: true
+        classification: C1
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.store_country_code
+        transformDescription: "Seules les ventes dont le pays du magasin est FR sont gardees."
+        customProperties:
+          - property: transformExpression
+            value: "store_country_code"
+      - name: net_revenue_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Chiffre d'affaires net de retours, en EUR TTC."
+        required: true
+        classification: C1
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.amount_eur
+        transformDescription: "Somme des montants des ventes et des retours des magasins français."
+        customProperties:
+          - property: transformExpression
+            value: "SUM(amount_eur)"
+      - name: store_target_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Objectif de chiffre d'affaires en magasin du mois, total France (fictif), en EUR TTC. Porte le marquage EC_C3 transmis par la source finance."
+        required: true
+        classification: C2
+        tags: [ec_c3]
+        transformLogic: map
+        transformSourceObjects:
+          - core__targets#targets.store_target_amount
+        transformDescription: "Objectif de chiffre d'affaires en magasin du mois, recopie de core__targets."
+      - name: sales_orders_count
+        physicalType: INT64
+        logicalType: integer
+        description: "Nombre de ventes."
+        required: true
+        classification: C1
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.event_id
+        transformDescription: "Nombre de ventes distinctes, retours exclus."
+        customProperties:
+          - property: transformExpression
+            value: "COUNT(DISTINCT IF(event_type = 'sale', event_id, NULL))"
+      - name: meta_computed_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: "Date et heure du calcul de la ligne, en UTC."
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: "Horodatage du calcul de la ligne."
+        customProperties:
+          - property: transformExpression
+            value: "CURRENT_TIMESTAMP()"

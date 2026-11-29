@@ -1,0 +1,212 @@
+# Contrat raw googleads (voir docs/conventions.md).
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__ad_spend__googleads
+name: raw__ad_spend__googleads
+version: 1.0.0
+status: active
+domain: googleads
+tags: [raw, googleads]
+description:
+  purpose: Statistiques publicitaires Google Ads au grain jour par campagne (coût, impressions, clics, conversions), telles que livrées par l'export standard sans transformation métier.
+  usage: Source des contrats customer pour la dépense et la performance media Google Ads. Les conversions plateforme ne servent pas à l'attribution ; l'attribution se fait ailleurs. Ne pas exposer directement aux consommateurs métier.
+  limitations: Coût en micros dans la devise du compte, sans conversion. Conversions et valeur sont des mesures plateforme NON dédupliquées, ne servent pas à l'attribution. Jours passés recalculés par Google Ads. Aucun UTM ni mapping vers un canal.
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: Dataset BigQuery de la source Google Ads.
+    project: retail-data-prod
+    dataset: raw_googleads
+
+team:
+  name: team-googleads
+  description: Équipe propriétaire des contrats et de l'ingestion Google Ads.
+  members:
+    - username: "@org/team-googleads"
+      role: owner
+
+support:
+  - channel: data-googleads
+    tool: email
+    scope: issues
+    url: mailto:data-googleads@retail.example
+    description: Questions et incidents sur les données Google Ads.
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: ad_spend
+    driver: analytics
+    description: Une ingestion par jour.
+  - property: latency
+    value: 12
+    unit: h
+    element: ad_spend.segments_date
+    driver: analytics
+    description: Données disponibles au plus tard 12 heures après la fin de la journée de la plateforme.
+  - property: retention
+    value: 3
+    unit: y
+    element: ad_spend
+    description: Historique conservé 3 ans.
+
+schema:
+  - name: ad_spend
+    physicalName: ad_spend
+    physicalType: table
+    description: Objet logique ad_spend (référencé par raw__ad_spend__googleads#ad_spend.<property>). statistiques Google Ads par jour et par campagne.
+    dataGranularityDescription: Une ligne par jour (segments_date), campagne (campaign_id) et compte (customer_id). L'export du lot 1 n'est pas segmenté par réseau - segments_ad_network_type reste informatif.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: La table ne doit jamais être vide après une ingestion.
+      - type: sql
+        query: SELECT COUNT(*) FROM (SELECT segments_date, campaign_id, customer_id FROM ${table} GROUP BY 1, 2, 3 HAVING COUNT(*) > 1)
+        mustBe: 0
+        dimension: uniqueness
+        severity: error
+        description: Une seule ligne par jour, campagne et compte (clé primaire).
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE metrics_cost_micros < 0 OR metrics_clicks > metrics_impressions
+        mustBe: 0
+        dimension: accuracy
+        severity: error
+        description: Aucun coût négatif et jamais plus de clics que d'impressions.
+    properties:
+      - name: segments_date
+        physicalType: DATE
+        logicalType: date
+        description: Jour des statistiques, dans le fuseau horaire du compte Google Ads.
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: C1
+        examples: ['2026-03-15']
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.segments_date
+        transformDescription: Recopie du champ segments_date de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: campaign_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant de la campagne Google Ads (clé vers raw__campaigns__googleads#campaigns.campaign_id).
+        primaryKey: true
+        primaryKeyPosition: 2
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.campaign_id
+        transformDescription: Recopie du champ campaign_id de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: customer_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant du compte Google Ads, sans tirets.
+        primaryKey: true
+        primaryKeyPosition: 3
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.customer_id
+        transformDescription: Recopie du champ customer_id de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: segments_ad_network_type
+        physicalType: STRING
+        logicalType: string
+        description: Réseau publicitaire de diffusion (SEARCH, CONTENT, YOUTUBE_WATCH, MIXED, etc.). Vide si la ligne n'est pas segmentée par réseau.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.segments_ad_network_type
+        transformDescription: Recopie du champ segments_ad_network_type de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: metrics_cost_micros
+        physicalType: INT64
+        logicalType: integer
+        description: Coût du jour en micros de la devise du compte (1 000 000 micros = 1 unité de devise). À diviser par 1 000 000 pour obtenir le montant ; aucune conversion ici.
+        required: true
+        classification: C1
+        criticalDataElement: true
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.metrics_cost_micros
+        transformDescription: Recopie du champ metrics_cost_micros de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: currency_code
+        physicalType: STRING
+        logicalType: string
+        description: Code devise ISO 4217 du compte Google Ads (customer.currency_code), qui s'applique à metrics_cost_micros.
+        required: true
+        classification: C1
+        logicalTypeOptions:
+          minLength: 3
+          maxLength: 3
+        examples: [EUR]
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.currency_code
+        transformDescription: Recopie du champ currency_code de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: metrics_impressions
+        physicalType: INT64
+        logicalType: integer
+        description: Nombre d'impressions du jour.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.metrics_impressions
+        transformDescription: Recopie du champ metrics_impressions de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: metrics_clicks
+        physicalType: INT64
+        logicalType: integer
+        description: Nombre de clics du jour.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.metrics_clicks
+        transformDescription: Recopie du champ metrics_clicks de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: metrics_conversions
+        physicalType: FLOAT64
+        logicalType: number
+        description: Conversions du jour selon Google Ads (valeur fractionnaire possible avec l'attribution basée sur les données). Mesure plateforme NON dédupliquée entre canaux, ne sert pas à l'attribution.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.metrics_conversions
+        transformDescription: Recopie du champ metrics_conversions de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: metrics_conversions_value
+        physicalType: FLOAT64
+        logicalType: number
+        description: Valeur des conversions du jour selon Google Ads, dans la devise currency_code. Mesure plateforme NON dédupliquée entre canaux, ne sert pas à l'attribution.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - googleads_api#campaign.metrics_conversions_value
+        transformDescription: Recopie du champ metrics_conversions_value de l'objet campaign de l'API Google Ads, sans transformation.
+      - name: meta_loaded_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+      - name: meta_source_file
+        physicalType: STRING
+        logicalType: string
+        description: URI du fichier de dépôt dont la ligne est issue (champ technique, y compris pour une ingestion par API).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

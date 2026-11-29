@@ -1,0 +1,150 @@
+# Contrat raw : objectifs mensuels fictifs exportés par la direction financière. Voir docs/conventions.md.
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__targets__finance
+name: raw__targets__finance
+version: 1.0.0
+status: active
+domain: finance
+tags: [raw, finance]
+description:
+  purpose: "Objectifs mensuels de chiffre d'affaires fixés par la direction financière (données fictives), une ligne par mois, tels qu'exportés par l'outil budgétaire (aucune transformation métier)."
+  usage: "Source unique des objectifs de chiffre d'affaires (core__targets). Ne pas exposer directement aux consommateurs métier."
+  limitations: "Objet de schéma `targets`. Objectifs fictifs pour la démonstration : ils ne correspondent à aucun budget réel. Le montant par magasin vise le total France, pas un magasin donné."
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: "Dataset BigQuery des exports de la direction financière."
+    project: retail-data-prod
+    dataset: raw_finance
+
+team:
+  name: team-finance
+  description: "Équipe propriétaire des contrats et de l'ingestion des données financières."
+  members:
+    - username: "@org/team-finance"
+      role: owner
+
+support:
+  - channel: data-finance
+    tool: email
+    scope: issues
+    url: mailto:data-finance@retail.example
+    description: "Questions et incidents sur les données financières."
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: m
+    element: targets
+    driver: analytics
+    description: "Une ingestion complète par mois, après validation du budget par la direction financière."
+  - property: latency
+    value: 5
+    unit: d
+    element: targets.month_date
+    driver: analytics
+    description: "Données disponibles au plus tard 5 jours après le début du mois visé."
+  - property: retention
+    value: 3
+    unit: y
+    element: targets
+    description: "Historique conservé 3 ans."
+
+schema:
+  - name: targets
+    physicalName: targets
+    physicalType: table
+    description: "Objectifs mensuels de chiffre d'affaires, une ligne par mois."
+    dataGranularityDescription: "Une ligne par mois (objectifs France)."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: "La table ne doit jamais être vide après une ingestion."
+      - type: library
+        metric: duplicateValues
+        arguments:
+          validColumns: [month_date]
+        mustBe: 0
+        dimension: uniqueness
+        severity: error
+        description: "Un mois d'objectif n'est ingéré qu'une fois."
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE revenue_target_amount < 0 OR store_target_amount < 0
+        mustBe: 0
+        dimension: consistency
+        severity: warning
+        description: "Un objectif n'est jamais négatif."
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    properties:
+      - name: month_date
+        physicalType: DATE
+        logicalType: date
+        description: "Premier jour du mois visé par l'objectif."
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: C1
+        examples: ["2026-01-01"]
+        transformLogic: map
+        transformSourceObjects:
+          - finance_export#targets.month_date
+        transformDescription: "Recopie du champ month_date de l'objet targets de l'export financier, sans transformation."
+      - name: currency
+        physicalType: STRING
+        logicalType: string
+        description: "Code devise ISO 4217 des montants d'objectif (EUR)."
+        required: true
+        classification: C1
+        enum:
+          - value: EUR
+        transformLogic: map
+        transformSourceObjects:
+          - finance_export#targets.currency
+        transformDescription: "Recopie du champ currency de l'objet targets de l'export financier, sans transformation."
+      - name: revenue_target_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Objectif de chiffre d'affaires net du mois (fictif), en EUR TTC. Porte le marquage comex_only."
+        required: true
+        classification: C2
+        tags: [comex_only]
+        transformLogic: map
+        transformSourceObjects:
+          - finance_export#targets.revenue_target_amount
+        transformDescription: "Recopie du champ revenue_target_amount de l'objet targets de l'export financier, sans transformation."
+      - name: store_target_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Objectif de chiffre d'affaires en magasin du mois, total France (fictif), en EUR TTC. Porte le marquage ec_c3."
+        required: true
+        classification: C2
+        tags: [ec_c3]
+        transformLogic: map
+        transformSourceObjects:
+          - finance_export#targets.store_target_amount
+        transformDescription: "Recopie du champ store_target_amount de l'objet targets de l'export financier, sans transformation."
+      - name: meta_loaded_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: "Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique)."
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: "Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source)."
+      - name: meta_source_file
+        physicalType: STRING
+        logicalType: string
+        description: "URI du fichier de dépôt dont la ligne est issue (champ technique)."
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: "URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source)."

@@ -1,0 +1,14 @@
+# Flux métiers : un flux regroupe les produits customer (contracts/customer/<flux>/).
+# Lu par tools/build_index.py (contracts-index.yaml + vue ?group=flow du catalogue).
+# `reads` et `products` sont dérivés des contrats (L004/L009), jamais déclarés ici.
+# Tout dossier contracts/customer/<flux>/ doit être déclaré ci-dessous (règle L023).
+flows:
+  - id: acquisition
+    question: "Combien coûte un nouveau client par campagne, et que rapporte-t-il ?"
+    owner: team-acquisition
+  - id: audiences
+    question: "Qui cibler, exclure ou relancer, parmi les clients consentants ?"
+    owner: team-crm
+  - id: sales
+    question: "Comment évoluent la base clients et le chiffre d'affaires ?"
+    owner: team-finance

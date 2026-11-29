@@ -1,0 +1,499 @@
+# Objet de schéma : events (vue purchase_events, événements purchase). Clés : events.ecommerce.transaction_id (= id de commande Shopify), events.ecommerce.purchase_revenue, events.user_pseudo_id, events.event_timestamp, events.event_params.key (ga_session_id), events.collected_traffic_source.*.
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__purchases__ga4
+name: raw__purchases__ga4
+version: 1.0.1
+status: active
+domain: ga4
+tags:
+- raw
+- ga4
+description:
+  purpose: 'Événements d''achat (purchase) du site, extraits de l''export BigQuery GA4 et exposés par la vue purchase_events du dataset raw_ga4 (objet de schéma events). Le champ ecommerce.transaction_id est l''identifiant de commande Shopify : il constitue le pont entre la navigation web et l''achat.'
+  usage: Source des contrats customer (acquisition, attribution web des achats). Se rapproche de raw__orders__shopify via ecommerce.transaction_id. Ne pas exposer directement aux consommateurs métier.
+  limitations: 'Données incomplètes (Consent Mode : visiteurs sans consentement absents ou sans user_pseudo_id, bloqueurs de publicité). GA4 peut dupliquer un achat. Les colonnes meta_loaded_at et meta_source_file n''existent pas dans l''export natif : la vue ou la copie les ajoute.'
+servers:
+- server: bigquery_prod
+  type: bigquery
+  environment: prod
+  description: Dataset BigQuery de la source GA4.
+  project: retail-data-prod
+  dataset: raw_ga4
+team:
+  name: team-ga4
+  description: Équipe propriétaire des contrats et de l'ingestion GA4.
+  members:
+  - username: '@org/team-ga4'
+    role: owner
+support:
+- channel: data-ga4
+  tool: email
+  scope: issues
+  url: mailto:data-ga4@retail.example
+  description: Questions et incidents sur les données GA4.
+slaProperties:
+- property: frequency
+  value: 1
+  unit: d
+  element: purchase_events
+  driver: analytics
+  description: Une ingestion complète par jour.
+- property: latency
+  value: 24
+  unit: h
+  element: purchase_events.event_timestamp
+  driver: analytics
+  description: Tables quotidiennes de l'export BigQuery GA4 disponibles au plus tard 24 heures après la fin du jour.
+- property: retention
+  value: 3
+  unit: y
+  element: purchase_events
+  description: Historique conservé 3 ans.
+schema:
+- name: events
+  physicalName: purchase_events
+  physicalType: view
+  description: Événements purchase de l'export BigQuery GA4, exposes par la vue purchase_events (filtre event_name = 'purchase' sur l'export natif events_*), une ligne par événement.
+  dataGranularityDescription: Une ligne par événement GA4.
+  quality:
+  - type: library
+    metric: rowCount
+    mustBeGreaterThan: 0
+    dimension: completeness
+    severity: error
+    description: La table ne doit jamais être vide après une ingestion.
+  - type: sql
+    query: SELECT COUNT(*) FROM ${table} WHERE ecommerce.transaction_id IS NULL
+    mustBe: 0
+    dimension: completeness
+    severity: error
+    description: Chaque achat porte un transaction_id (identifiant de commande Shopify).
+  customProperties:
+    - property: loadStrategy
+      value: full_refresh
+  properties:
+  - name: event_date
+    physicalType: STRING
+    logicalType: string
+    description: Date de l'événement au format AAAAMMJJ, dans le fuseau du compte GA4 (pas en UTC).
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.event_date
+    transformDescription: Recopie du champ event_date de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: event_timestamp
+    physicalType: INT64
+    logicalType: integer
+    description: Horodatage de l'événement en microsecondes depuis l'époque Unix, en UTC.
+    required: true
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.event_timestamp
+    transformDescription: Recopie du champ event_timestamp de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: event_name
+    physicalType: STRING
+    logicalType: string
+    description: 'Nom de l''événement GA4 : purchase.'
+    required: true
+    classification: C1
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - purchase
+      mustBe: 0
+      dimension: conformity
+      severity: error
+      description: La table ne contient que les événements attendus.
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.event_name
+    transformDescription: Recopie du champ event_name de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: event_params
+    physicalType: ARRAY<STRUCT<key STRING, value STRUCT<string_value STRING, int_value INT64, float_value FLOAT64, double_value FLOAT64>>>
+    logicalType: array
+    description: 'Paramètres de l''événement, liste clé/valeur (REPEATED RECORD). On y lit notamment ga_session_id (int_value), ga_session_number (int_value), page_location, page_referrer et page_title (string_value), session_engaged, engagement_time_msec. Attention : page_location et page_referrer (URL) peuvent contenir un e-mail ou un identifiant dans la query string, ces valeurs sont à traiter comme PII potentielle.'
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<key STRING, value STRUCT<string_value STRING, int_value INT64, float_value FLOAT64, double_value FLOAT64>>
+      properties:
+      - name: key
+        physicalType: STRING
+        logicalType: string
+        description: Nom du paramètre (ex. ga_session_id, page_location).
+        classification: C1
+      - name: value
+        physicalType: STRUCT<string_value STRING, int_value INT64, float_value FLOAT64, double_value FLOAT64>
+        logicalType: object
+        description: 'Valeur du paramètre : un seul des champs est renseigné selon le type.'
+        classification: C1
+        properties:
+        - name: string_value
+          physicalType: STRING
+          logicalType: string
+          description: Valeur texte du paramètre.
+          classification: C1
+        - name: int_value
+          physicalType: INT64
+          logicalType: integer
+          description: Valeur entière du paramètre.
+          classification: C1
+        - name: float_value
+          physicalType: FLOAT64
+          logicalType: number
+          description: Valeur décimale simple précision du paramètre.
+          classification: C1
+        - name: double_value
+          physicalType: FLOAT64
+          logicalType: number
+          description: Valeur décimale double précision du paramètre.
+          classification: C1
+    tags:
+    - pii_potential
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.event_params
+    transformDescription: Recopie du champ event_params de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: event_previous_timestamp
+    physicalType: INT64
+    logicalType: integer
+    description: Horodatage de l'événement précédent du même nom pour l'utilisateur, en microsecondes UTC.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.event_previous_timestamp
+    transformDescription: Recopie du champ event_previous_timestamp de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: event_bundle_sequence_id
+    physicalType: INT64
+    logicalType: integer
+    description: Numéro de séquence du lot d'événements envoyé avec cet événement.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.event_bundle_sequence_id
+    transformDescription: Recopie du champ event_bundle_sequence_id de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: user_pseudo_id
+    physicalType: STRING
+    logicalType: string
+    description: Identifiant pseudonyme de l'appareil ou du navigateur généré par GA4 (cookie). Peut être vide quand le consentement analytics est refusé.
+    classification: C2
+    tags:
+    - pseudonymized
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.user_pseudo_id
+    transformDescription: Recopie du champ user_pseudo_id de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: user_id
+    physicalType: STRING
+    logicalType: string
+    description: Identifiant utilisateur envoyé par le site après connexion. Vide pour un visiteur non connecté.
+    classification: C2
+    tags:
+    - pseudonymized
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.user_id
+    transformDescription: Recopie du champ user_id de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: user_first_touch_timestamp
+    physicalType: INT64
+    logicalType: integer
+    description: Date de première visite de l'utilisateur, en microsecondes UTC.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.user_first_touch_timestamp
+    transformDescription: Recopie du champ user_first_touch_timestamp de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: privacy_info
+    physicalType: STRUCT<analytics_storage STRING, ads_storage STRING, uses_transient_token STRING>
+    logicalType: object
+    description: État du consentement (Consent Mode) au moment de l'événement.
+    classification: C1
+    properties:
+    - name: analytics_storage
+      physicalType: STRING
+      logicalType: string
+      description: Consentement au stockage analytics (Yes, No).
+      classification: C1
+    - name: ads_storage
+      physicalType: STRING
+      logicalType: string
+      description: Consentement au stockage publicitaire (Yes, No).
+      classification: C1
+    - name: uses_transient_token
+      physicalType: STRING
+      logicalType: string
+      description: Indique l'usage d'un jeton transitoire quand le consentement est refusé (Yes, No).
+      classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.privacy_info
+    transformDescription: Recopie du champ privacy_info de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: device
+    physicalType: STRUCT<category STRING, mobile_brand_name STRING, operating_system STRING, browser STRING, language STRING>
+    logicalType: object
+    description: Appareil du visiteur.
+    classification: C1
+    properties:
+    - name: category
+      physicalType: STRING
+      logicalType: string
+      description: Catégorie d'appareil (desktop, mobile, tablet).
+      classification: C1
+    - name: mobile_brand_name
+      physicalType: STRING
+      logicalType: string
+      description: Marque de l'appareil mobile.
+      classification: C1
+    - name: operating_system
+      physicalType: STRING
+      logicalType: string
+      description: Système d'exploitation.
+      classification: C1
+    - name: browser
+      physicalType: STRING
+      logicalType: string
+      description: Navigateur.
+      classification: C1
+    - name: language
+      physicalType: STRING
+      logicalType: string
+      description: Langue du navigateur.
+      classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.device
+    transformDescription: Recopie du champ device de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: geo
+    physicalType: STRUCT<continent STRING, country STRING, region STRING, city STRING>
+    logicalType: object
+    description: Localisation approximative déduite de l'adresse IP (non conservée).
+    classification: C1
+    properties:
+    - name: continent
+      physicalType: STRING
+      logicalType: string
+      description: Continent.
+      classification: C1
+    - name: country
+      physicalType: STRING
+      logicalType: string
+      description: Pays, en nom anglais.
+      classification: C1
+    - name: region
+      physicalType: STRING
+      logicalType: string
+      description: Région.
+      classification: C1
+    - name: city
+      physicalType: STRING
+      logicalType: string
+      description: Ville approximative.
+      classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.geo
+    transformDescription: Recopie du champ geo de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: traffic_source
+    physicalType: STRUCT<name STRING, medium STRING, source STRING>
+    logicalType: object
+    description: Source de la première acquisition de l'utilisateur (first touch), pas de la session en cours.
+    classification: C1
+    properties:
+    - name: name
+      physicalType: STRING
+      logicalType: string
+      description: Nom de la campagne de première acquisition.
+      classification: C1
+    - name: medium
+      physicalType: STRING
+      logicalType: string
+      description: Canal de première acquisition (organic, cpc, email, referral).
+      classification: C1
+    - name: source
+      physicalType: STRING
+      logicalType: string
+      description: Source de première acquisition (google, facebook).
+      classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.traffic_source
+    transformDescription: Recopie du champ traffic_source de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: collected_traffic_source
+    physicalType: STRUCT<manual_source STRING, manual_medium STRING, manual_campaign_name STRING, gclid STRING>
+    logicalType: object
+    description: Source de trafic collectée avec l'événement (paramètres UTM et identifiants publicitaires).
+    classification: C1
+    properties:
+    - name: manual_source
+      physicalType: STRING
+      logicalType: string
+      description: Source manuelle (utm_source).
+      classification: C1
+    - name: manual_medium
+      physicalType: STRING
+      logicalType: string
+      description: Canal manuel (utm_medium).
+      classification: C1
+    - name: manual_campaign_name
+      physicalType: STRING
+      logicalType: string
+      description: Nom de campagne manuel (utm_campaign).
+      classification: C1
+    - name: gclid
+      physicalType: STRING
+      logicalType: string
+      description: Identifiant de clic Google Ads.
+      classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.collected_traffic_source
+    transformDescription: Recopie du champ collected_traffic_source de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: ecommerce
+    physicalType: STRUCT<transaction_id STRING, purchase_revenue FLOAT64, purchase_revenue_in_usd FLOAT64, total_item_quantity INT64, unique_items INT64>
+    logicalType: object
+    description: Données e-commerce de l'événement.
+    classification: C1
+    properties:
+    - name: transaction_id
+      physicalType: STRING
+      logicalType: string
+      description: 'Identifiant de transaction envoyé par le site : c''est l''identifiant de commande Shopify (pont entre navigation web et achat, à rapprocher de raw__orders__shopify#orders.id ou orders.name selon le format envoyé par le site). '
+      classification: C1
+      quality:
+      - type: sql
+        query: SELECT COUNT(*) FROM (SELECT ecommerce.transaction_id FROM ${table} GROUP BY 1 HAVING COUNT(*) > 1)
+        mustBe: 0
+        dimension: uniqueness
+        severity: warning
+        description: Un identifiant de transaction ne doit apparaître qu'une fois (GA4 peut dupliquer un achat rechargé).
+    - name: purchase_revenue
+      physicalType: FLOAT64
+      logicalType: number
+      description: Revenu de l'achat, dans la devise du site (EUR).
+      classification: C1
+    - name: purchase_revenue_in_usd
+      physicalType: FLOAT64
+      logicalType: number
+      description: Revenu de l'achat converti en dollars par GA4.
+      classification: C1
+    - name: total_item_quantity
+      physicalType: INT64
+      logicalType: integer
+      description: Nombre total d'articles de l'événement.
+      classification: C1
+    - name: unique_items
+      physicalType: INT64
+      logicalType: integer
+      description: Nombre d'articles distincts de l'événement.
+      classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.ecommerce
+    transformDescription: Recopie du champ ecommerce de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: items
+    physicalType: ARRAY<STRUCT<item_id STRING, item_name STRING, item_brand STRING, item_variant STRING, item_category STRING, item_category2 STRING, price FLOAT64, quantity INT64, item_revenue FLOAT64, coupon STRING, index INT64>>
+    logicalType: array
+    description: Articles liés à l'événement (REPEATED RECORD), renseignés pour view_item et purchase.
+    classification: C1
+    items:
+      logicalType: object
+      physicalType: STRUCT<item_id STRING, item_name STRING, item_brand STRING, item_variant STRING, item_category STRING, item_category2 STRING, price FLOAT64, quantity INT64, item_revenue FLOAT64, coupon STRING, index INT64>
+      properties:
+      - name: item_id
+        physicalType: STRING
+        logicalType: string
+        description: Identifiant de l'article envoyé par le site (en pratique le SKU ou l'identifiant produit).
+        classification: C1
+      - name: item_name
+        physicalType: STRING
+        logicalType: string
+        description: Nom de l'article.
+        classification: C1
+      - name: item_brand
+        physicalType: STRING
+        logicalType: string
+        description: Marque de l'article.
+        classification: C1
+      - name: item_variant
+        physicalType: STRING
+        logicalType: string
+        description: Variante de l'article.
+        classification: C1
+      - name: item_category
+        physicalType: STRING
+        logicalType: string
+        description: Catégorie principale de l'article.
+        classification: C1
+      - name: item_category2
+        physicalType: STRING
+        logicalType: string
+        description: Deuxième niveau de catégorie.
+        classification: C1
+      - name: price
+        physicalType: FLOAT64
+        logicalType: number
+        description: Prix unitaire de l'article, dans la devise ecommerce.
+        classification: C1
+      - name: quantity
+        physicalType: INT64
+        logicalType: integer
+        description: Quantité de l'article.
+        classification: C1
+      - name: item_revenue
+        physicalType: FLOAT64
+        logicalType: number
+        description: Revenu de l'article (renseigné pour les achats).
+        classification: C1
+      - name: coupon
+        physicalType: STRING
+        logicalType: string
+        description: Code promotionnel appliqué à l'article.
+        classification: C1
+      - name: index
+        physicalType: INT64
+        logicalType: integer
+        description: Position de l'article dans la liste.
+        classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.items
+    transformDescription: Recopie du champ items de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: stream_id
+    physicalType: STRING
+    logicalType: string
+    description: Identifiant du flux de données GA4.
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.stream_id
+    transformDescription: Recopie du champ stream_id de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: platform
+    physicalType: STRING
+    logicalType: string
+    description: Plateforme du flux (WEB, IOS, ANDROID).
+    classification: C1
+    transformLogic: map
+    transformSourceObjects:
+    - ga4_bigquery_export#events.platform
+    transformDescription: Recopie du champ platform de l'objet events de l'export BigQuery GA4, sans transformation.
+  - name: meta_loaded_at
+    physicalType: TIMESTAMP
+    logicalType: timestamp
+    description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+    required: true
+    classification: C1
+    transformLogic: create
+    transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+  - name: meta_source_file
+    physicalType: STRING
+    logicalType: string
+    description: URI du fichier de dépôt dont la ligne est issue (champ technique).
+    required: true
+    classification: C1
+    transformLogic: create
+    transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

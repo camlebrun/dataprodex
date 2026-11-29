@@ -1,0 +1,130 @@
+# Contrat core : objectifs mensuels de chiffre d'affaires harmonisés pour les produits customer. Voir docs/conventions.md.
+apiVersion: v3.2.0
+kind: DataContract
+id: core__targets
+name: core__targets
+version: 1.0.0
+status: active
+domain: core
+tags: [core]
+description:
+  purpose: "Objectifs mensuels de chiffre d'affaires (données fictives) dans un format unique, une ligne par mois, pour les produits customer."
+  usage: "Source unique des objectifs de chiffre d'affaires pour les contrats customer (comex_monthly, ventes_france_monthly)."
+  limitations: "Objectifs fictifs pour la démonstration. Le montant par magasin vise le total France, pas un magasin donné. Les marquages de diffusion (comex_only, ec_c3) sont recopiés de la source."
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: "Dataset BigQuery de la couche core."
+    project: retail-data-prod
+    dataset: core
+
+team:
+  name: team-core
+  description: "Équipe propriétaire de la couche core."
+  members:
+    - username: "@org/team-core"
+      role: owner
+
+support:
+  - channel: data-core
+    tool: email
+    scope: issues
+    url: mailto:data-core@retail.example
+    description: "Questions et incidents sur la couche core."
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: targets
+    driver: analytics
+    description: "Un recalcul complet par jour."
+  - property: latency
+    value: 12
+    unit: h
+    element: targets.meta_computed_at
+    driver: analytics
+    description: "Données disponibles au plus tard 12 h après la source la plus lente."
+  - property: retention
+    value: 3
+    unit: y
+    element: targets
+    description: "Historique conservé 3 ans."
+
+schema:
+  - name: targets
+    physicalName: targets
+    physicalType: table
+    description: "Objectifs mensuels de chiffre d'affaires, une ligne par mois."
+    dataGranularityDescription: "Une ligne par mois (objectifs France)."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: "La table n'est jamais vide après un calcul."
+      - type: sql
+        query: SELECT COUNT(*) FROM (SELECT month_date FROM ${table} GROUP BY month_date HAVING COUNT(*) > 1)
+        mustBe: 0
+        dimension: uniqueness
+        severity: error
+        description: "La clé primaire (month_date) est unique."
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE month_date IS NULL
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        description: "La clé primaire (month_date) n'est jamais nulle."
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    properties:
+      - name: month_date
+        physicalType: DATE
+        logicalType: date
+        description: "Premier jour du mois visé par l'objectif."
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: C1
+        examples: ["2026-01-01"]
+        transformLogic: map
+        transformSourceObjects:
+          - raw__targets__finance#targets.month_date
+        transformDescription: "Mois de l'objectif, recopie de la source finance."
+      - name: revenue_target_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Objectif de chiffre d'affaires net du mois (fictif), en EUR TTC. Porte le marquage comex_only transmis par la source."
+        required: true
+        classification: C2
+        tags: [comex_only]
+        transformLogic: map
+        transformSourceObjects:
+          - raw__targets__finance#targets.revenue_target_amount
+        transformDescription: "Objectif de chiffre d'affaires du mois, recopie de la source finance."
+      - name: store_target_amount
+        physicalType: NUMERIC
+        logicalType: number
+        description: "Objectif de chiffre d'affaires en magasin du mois, total France (fictif), en EUR TTC. Porte le marquage ec_c3 transmis par la source."
+        required: true
+        classification: C2
+        tags: [ec_c3]
+        transformLogic: map
+        transformSourceObjects:
+          - raw__targets__finance#targets.store_target_amount
+        transformDescription: "Objectif de chiffre d'affaires en magasin du mois, recopie de la source finance."
+      - name: meta_computed_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: "Date et heure du calcul de la ligne, en UTC."
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: "Horodatage ajouté au calcul."
+        customProperties:
+          - property: transformExpression
+            value: "CURRENT_TIMESTAMP()"

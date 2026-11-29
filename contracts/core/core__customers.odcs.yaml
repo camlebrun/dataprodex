@@ -1,0 +1,208 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: core__customers
+name: core__customers
+version: 1.1.0
+status: active
+domain: core
+tags:
+  - core
+description:
+  purpose: La liste des clients identifiés, avec leur consentement marketing et leurs premières dates d'achat. La règle du consentement le plus récent est écrite ici.
+  usage: Source unique du consentement et de l'ancienneté client. first_sale_date couvre tous les canaux, first_web_order_at les commandes Shopify seules.
+  limitations: Identité fondée sur l'e-mail seul. Consentement Shopify et caisse uniquement, sans CRM ni ESP.
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: Dataset BigQuery de la couche core.
+    project: retail-data-prod
+    dataset: core
+team:
+  name: team-core
+  description: Equipe propriétaire de la couche core.
+  members:
+    - username: '@org/team-core'
+      role: owner
+support:
+  - channel: data-core
+    tool: email
+    scope: issues
+    url: mailto:data-core@retail.example
+    description: Questions et incidents sur la couche core.
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: customers
+    driver: analytics
+    description: Un recalcul complet par jour.
+  - property: latency
+    value: 12
+    unit: h
+    element: customers.meta_computed_at
+    driver: analytics
+    description: Données disponibles au plus tard 12 h après la fin du jour, comme la source la plus lente.
+  - property: retention
+    value: 3
+    unit: y
+    element: customers
+    description: Historique conservé 3 ans.
+schema:
+  - name: customers
+    physicalName: customers
+    physicalType: table
+    description: Une ligne par client identifié.
+    dataGranularityDescription: Une ligne par client identifié.
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: La table n'est jamais vide après un calcul.
+      - type: sql
+        query: SELECT COUNT(*) FROM (SELECT customer_key FROM ${table} GROUP BY customer_key HAVING COUNT(*) > 1)
+        mustBe: 0
+        dimension: uniqueness
+        severity: error
+        description: La clé primaire (customer_key) est unique.
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE customer_key IS NULL
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        description: La clé primaire (customer_key) n'est jamais nulle.
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE (is_marketing_consented IS NULL) != (consent_source IS NULL)
+        mustBe: 0
+        dimension: consistency
+        severity: error
+        description: Un consentement connu a toujours une origine, et inversement.
+    properties:
+      - name: customer_key
+        physicalType: STRING
+        logicalType: string
+        description: Clé client pseudonymisée.
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: C2
+        tags:
+          - pseudonymized
+        transformLogic: transform
+        transformSourceObjects:
+          - raw__customers__shopify#customers.email
+          - raw__loyalty_members__pos#loyalty_members.email
+          - core__sales_events#sales_events.customer_key
+        transformDescription: Hachage des e-mails Shopify et fidélité, complété par les clés déjà présentes dans les ventes.
+        customProperties:
+          - property: transformExpression
+            value: IF(NULLIF(TRIM(email), '') IS NULL, NULL, TO_HEX(SHA256(LOWER(TRIM(email)))))
+      - name: is_marketing_consented
+        physicalType: BOOL
+        logicalType: boolean
+        description: Vrai si le client accepte le marketing ; vide sans aucun signal.
+        classification: C2
+        tags:
+          - pseudonymized
+        transformLogic: transform
+        transformSourceObjects:
+          - raw__customers__shopify#customers.accepts_marketing
+          - raw__loyalty_members__pos#loyalty_members.marketing_opt_in
+        transformDescription: >-
+          Valeur du signal de consentement le plus récent, rapproché par la clé client (e-mail haché). Les
+          signaux sans valeur sont ignorés.
+        customProperties:
+          - property: transformExpression
+            value: is_marketing_consented
+      - name: consent_source
+        physicalType: STRING
+        logicalType: string
+        description: 'Origine du signal retenu : shopify ou pos.'
+        classification: C2
+        tags:
+          - pseudonymized
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues:
+                - shopify
+                - pos
+            mustBe: 0
+            dimension: conformity
+            severity: error
+            description: 'Valeurs autorisées : shopify, pos.'
+        transformLogic: transform
+        transformSourceObjects:
+          - raw__customers__shopify#customers.accepts_marketing
+          - raw__loyalty_members__pos#loyalty_members.marketing_opt_in
+        transformDescription: >-
+          shopify ou pos, selon le système du signal de consentement le plus récent (d'après sa date),
+          rapproché par la clé client.
+        customProperties:
+          - property: transformExpression
+            value: consent_source
+      - name: consent_updated_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date du signal de consentement retenu, en UTC.
+        classification: C2
+        tags:
+          - pseudonymized
+        transformLogic: transform
+        transformSourceObjects:
+          - raw__customers__shopify#customers.accepts_marketing_updated_at
+          - raw__loyalty_members__pos#loyalty_members.marketing_opt_in_at
+        transformDescription: >-
+          Date du signal de consentement le plus récent, rapproché par la clé client. Les signaux sans valeur
+          sont ignorés.
+        customProperties:
+          - property: transformExpression
+            value: consent_updated_at
+      - name: first_sale_date
+        physicalType: DATE
+        logicalType: date
+        description: Date du premier achat, tous canaux confondus.
+        classification: C2
+        tags:
+          - pseudonymized
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.event_date
+        transformDescription: >-
+          Plus ancienne date des ventes (type sale) du client, rapprochées par sa clé.
+        customProperties:
+          - property: transformExpression
+            value: first_sale_date
+      - name: first_web_order_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure de la première commande Shopify, en UTC.
+        classification: C2
+        tags:
+          - pseudonymized
+        transformLogic: transform
+        transformSourceObjects:
+          - core__sales_events#sales_events.event_at
+        transformDescription: >-
+          Plus ancienne commande Shopify du client : ventes (type sale) de source shopify, rapprochées par sa
+          clé.
+        customProperties:
+          - property: transformExpression
+            value: first_web_order_at
+      - name: meta_computed_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure du calcul de la ligne, en UTC.
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: Horodatage ajouté au calcul.
+        customProperties:
+          - property: transformExpression
+            value: CURRENT_TIMESTAMP()

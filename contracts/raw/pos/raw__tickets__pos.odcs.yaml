@@ -1,0 +1,317 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__tickets__pos
+name: raw__tickets__pos
+version: 1.0.0
+status: active
+domain: pos
+tags: [raw, pos]
+description:
+  purpose: Tickets de caisse des 40 magasins (France et Belgique), une ligne par ticket, tels qu'exportés par le logiciel de caisse (aucune transformation métier).
+  usage: Source des contrats customer (indicateurs clients omnicanaux, audiences). Ne pas exposer directement aux consommateurs métier.
+  limitations: Objet `tickets`. Montants en centimes TTC, heures locales du magasin (fuseau dans stores.timezone). Environ 50 % de tickets anonymes (loyalty_card_id vide), aucun e-mail ici. Retours en type return, montants négatifs, un seul moyen de paiement par ticket (mixed si plusieurs).
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: Dataset BigQuery de la source caisse (POS).
+    project: retail-data-prod
+    dataset: raw_pos
+
+team:
+  name: team-pos
+  description: Équipe propriétaire des contrats et de l'ingestion de la caisse.
+  members:
+    - username: "@org/team-pos"
+      role: owner
+
+support:
+  - channel: data-pos
+    tool: email
+    scope: issues
+    url: mailto:data-pos@retail.example
+    description: Questions et incidents sur les données de caisse.
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: tickets
+    driver: analytics
+    description: Une ingestion complète par jour (export de fin de journée des caisses).
+  - property: latency
+    value: 12
+    unit: h
+    element: tickets.updated_at_local
+    driver: analytics
+    description: Données disponibles au plus tard 12 heures après la modification en caisse.
+  - property: retention
+    value: 3
+    unit: y
+    element: tickets
+    description: Historique conservé 3 ans.
+
+schema:
+  - name: tickets
+    physicalName: tickets
+    physicalType: table
+    description: Objet `tickets` - tickets de caisse (ventes et retours), une ligne par ticket.
+    dataGranularityDescription: Une ligne par ticket de caisse.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: La table ne doit jamais être vide après une ingestion.
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE ticket_type = 'sale' AND total_amount_cents < 0
+        mustBe: 0
+        dimension: accuracy
+        severity: error
+        description: Aucune vente avec un total négatif (les retours sont de type return).
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    properties:
+      - name: ticket_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant technique du ticket dans la caisse (unique tous magasins confondus).
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: C1
+        examples: [9000123456]
+        quality:
+          - type: library
+            metric: duplicateValues
+            mustBe: 0
+            dimension: uniqueness
+            severity: error
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.ticket_id
+        transformDescription: Recopie du champ ticket_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: ticket_number
+        physicalType: STRING
+        logicalType: string
+        description: Numéro de ticket imprimé, propre à la caisse et au magasin.
+        required: true
+        classification: C1
+        examples: ["0042-000187"]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.ticket_number
+        transformDescription: Recopie du champ ticket_number de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: store_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant du magasin (clé vers raw__stores__pos, objet stores).
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.store_id
+        transformDescription: Recopie du champ store_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: register_id
+        physicalType: STRING
+        logicalType: string
+        description: Identifiant de la caisse physique dans le magasin.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.register_id
+        transformDescription: Recopie du champ register_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: cashier_id
+        physicalType: STRING
+        logicalType: string
+        description: Identifiant interne du vendeur ou de la vendeuse en caisse (donnée RH, pas un client).
+        classification: C2
+        tags: [pseudonymized]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.cashier_id
+        transformDescription: Recopie du champ cashier_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: ticket_type
+        physicalType: STRING
+        logicalType: string
+        description: Type de ticket - sale (vente) ou return (retour ou avoir, montants négatifs).
+        required: true
+        classification: C1
+        enum:
+          - value: sale
+          - value: return
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [sale, return]
+            mustBe: 0
+            dimension: conformity
+            severity: warning
+            description: Détecte l'apparition d'une nouvelle valeur côté caisse.
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.ticket_type
+        transformDescription: Recopie du champ ticket_type de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: ticket_datetime_local
+        physicalType: DATETIME
+        logicalType: timestamp
+        description: Date et heure d'encaissement du ticket, en heure LOCALE du magasin (sans fuseau, pas en UTC).
+        required: true
+        classification: C1
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.ticket_datetime_local
+        transformDescription: Recopie du champ ticket_datetime_local de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: updated_at_local
+        physicalType: DATETIME
+        logicalType: timestamp
+        description: Date et heure de dernière modification du ticket en caisse, en heure LOCALE du magasin.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.updated_at_local
+        transformDescription: Recopie du champ updated_at_local de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: loyalty_card_id
+        physicalType: STRING
+        logicalType: string
+        description: Identifiant de la carte fidélité présentée (clé vers raw__loyalty_members__pos, objet loyalty_members). Vide pour un ticket anonyme (environ 50 % des tickets).
+        classification: C2
+        tags: [pseudonymized]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.loyalty_card_id
+        transformDescription: Recopie du champ loyalty_card_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: original_ticket_id
+        physicalType: INT64
+        logicalType: integer
+        description: Pour un retour - identifiant du ticket de vente d'origine (clé vers tickets.ticket_id) quand l'achat a eu lieu en magasin. Vide pour une vente ou un retour sans ticket.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.original_ticket_id
+        transformDescription: Recopie du champ original_ticket_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: original_web_order_id
+        physicalType: INT64
+        logicalType: integer
+        description: Pour un retour cross-canal (achat web rendu en magasin) - identifiant de la commande Shopify d'origine (raw__orders__shopify, objet orders, id). Vide sinon.
+        classification: C2
+        tags: [pseudonymized]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.original_web_order_id
+        transformDescription: Recopie du champ original_web_order_id de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: payment_method
+        physicalType: STRING
+        logicalType: string
+        description: Moyen de paiement du ticket.
+        required: true
+        classification: C1
+        enum:
+          - value: card
+          - value: cash
+          - value: voucher
+          - value: gift_card
+          - value: cheque
+          - value: mixed
+          - value: other
+        quality:
+          - type: library
+            metric: invalidValues
+            arguments:
+              validValues: [card, cash, voucher, gift_card, cheque, mixed, other]
+            mustBe: 0
+            dimension: conformity
+            severity: warning
+            description: Détecte l'apparition d'une nouvelle valeur côté caisse.
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.payment_method
+        transformDescription: Recopie du champ payment_method de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: currency
+        physicalType: STRING
+        logicalType: string
+        description: Code devise ISO 4217 du ticket (EUR), qui s'applique à tous les montants.
+        required: true
+        classification: C1
+        examples: [EUR]
+        logicalTypeOptions:
+          minLength: 3
+          maxLength: 3
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.currency
+        transformDescription: Recopie du champ currency de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: total_amount_cents
+        physicalType: INT64
+        logicalType: integer
+        description: Montant total TTC du ticket après remises, en centimes d'euro (entier). Négatif pour un retour.
+        required: true
+        classification: C1
+        criticalDataElement: true
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.total_amount_cents
+        transformDescription: Recopie du champ total_amount_cents de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: total_tax_cents
+        physicalType: INT64
+        logicalType: integer
+        description: Montant total de TVA contenu dans le total TTC, en centimes d'euro (entier).
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.total_tax_cents
+        transformDescription: Recopie du champ total_tax_cents de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: total_discount_cents
+        physicalType: INT64
+        logicalType: integer
+        description: Somme des remises accordées sur le ticket, en centimes d'euro (entier, positif). 0 si aucune remise.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.total_discount_cents
+        transformDescription: Recopie du champ total_discount_cents de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: items_count
+        physicalType: INT64
+        logicalType: integer
+        description: Nombre total d'articles (somme des quantités) du ticket.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#tickets.items_count
+        transformDescription: Recopie du champ items_count de l'objet tickets de l'export de la caisse (POS), sans transformation.
+      - name: meta_loaded_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+      - name: meta_source_file
+        physicalType: STRING
+        logicalType: string
+        description: URI du fichier de dépôt dont la ligne est issue (champ technique).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

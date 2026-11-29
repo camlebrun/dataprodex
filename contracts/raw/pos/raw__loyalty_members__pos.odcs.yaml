@@ -1,0 +1,260 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: raw__loyalty_members__pos
+name: raw__loyalty_members__pos
+version: 1.0.0
+status: active
+domain: pos
+tags: [raw, pos]
+description:
+  purpose: Membres du programme de fidélité enregistrés en caisse, une ligne par carte fidélité, tels qu'exportés par le logiciel de caisse (aucune transformation métier).
+  usage: Source des contrats customer (indicateurs clients omnicanaux, audiences). Ne pas exposer directement aux consommateurs métier.
+  limitations: Objet `loyalty_members`. Seule table caisse avec des données personnelles directes (e-mail, téléphone, nom, adresse). E-mail facultatif et non vérifié. Le consentement marketing est celui recueilli en caisse et ne couvre pas les autres canaux. Dates en UTC.
+
+servers:
+  - server: bigquery_prod
+    type: bigquery
+    environment: prod
+    description: Dataset BigQuery de la source caisse (POS).
+    project: retail-data-prod
+    dataset: raw_pos
+
+team:
+  name: team-pos
+  description: Équipe propriétaire des contrats et de l'ingestion de la caisse.
+  members:
+    - username: "@org/team-pos"
+      role: owner
+
+support:
+  - channel: data-pos
+    tool: email
+    scope: issues
+    url: mailto:data-pos@retail.example
+    description: Questions et incidents sur les données de caisse.
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+    element: loyalty_members
+    driver: analytics
+    description: Une ingestion complète par jour (export de fin de journée des caisses).
+  - property: latency
+    value: 12
+    unit: h
+    element: loyalty_members.updated_at
+    driver: analytics
+    description: Données disponibles au plus tard 12 heures après la modification en caisse.
+  - property: retention
+    value: 3
+    unit: y
+    element: loyalty_members
+    description: Historique conservé 3 ans.
+
+schema:
+  - name: loyalty_members
+    physicalName: loyalty_members
+    physicalType: table
+    description: Objet `loyalty_members` - membres du programme fidélité, une ligne par carte fidélité.
+    dataGranularityDescription: Une ligne par carte fidélité (un membre).
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+        dimension: completeness
+        severity: error
+        description: La table ne doit jamais être vide après une ingestion.
+      - type: sql
+        query: SELECT COUNT(*) FROM ${table} WHERE email IS NOT NULL AND NOT REGEXP_CONTAINS(email, r'^[^@\s]+@[^@\s]+$')
+        mustBe: 0
+        dimension: accuracy
+        severity: error
+        description: Les e-mails renseignés ont un format valide.
+    customProperties:
+      - property: loadStrategy
+        value: full_refresh
+    properties:
+      - name: loyalty_card_id
+        physicalType: STRING
+        logicalType: string
+        description: Identifiant de la carte fidélité (clé vers raw__tickets__pos, tickets.loyalty_card_id). Identifiant rattachable à une personne.
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: C2
+        tags: [pseudonymized]
+        quality:
+          - type: library
+            metric: duplicateValues
+            mustBe: 0
+            dimension: uniqueness
+            severity: error
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.loyalty_card_id
+        transformDescription: Recopie du champ loyalty_card_id de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: email
+        physicalType: STRING
+        logicalType: string
+        description: Adresse e-mail saisie en caisse lors de l'adhésion. Peut être vide. Seule source d'e-mail côté caisse.
+        classification: C3
+        tags: [pii]
+        logicalTypeOptions:
+          format: email
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.email
+        transformDescription: Recopie du champ email de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: phone
+        physicalType: STRING
+        logicalType: string
+        description: Numéro de téléphone saisi en caisse, au format fourni par le client.
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.phone
+        transformDescription: Recopie du champ phone de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: last_name
+        physicalType: STRING
+        logicalType: string
+        description: Nom de famille du membre.
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.last_name
+        transformDescription: Recopie du champ last_name de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: first_name
+        physicalType: STRING
+        logicalType: string
+        description: Prénom du membre.
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.first_name
+        transformDescription: Recopie du champ first_name de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: birth_date
+        physicalType: DATE
+        logicalType: date
+        description: Date de naissance du membre. Peut être vide.
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.birth_date
+        transformDescription: Recopie du champ birth_date de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: address_line
+        physicalType: STRING
+        logicalType: string
+        description: Adresse postale du membre (numéro et rue).
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.address_line
+        transformDescription: Recopie du champ address_line de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: postal_code
+        physicalType: STRING
+        logicalType: string
+        description: Code postal de l'adresse du membre.
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.postal_code
+        transformDescription: Recopie du champ postal_code de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: city
+        physicalType: STRING
+        logicalType: string
+        description: Ville de l'adresse du membre.
+        classification: C3
+        tags: [pii]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.city
+        transformDescription: Recopie du champ city de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: country_code
+        physicalType: STRING
+        logicalType: string
+        description: Code pays ISO 3166-1 alpha-2 de l'adresse du membre (FR, BE).
+        classification: C3
+        tags: [pii]
+        examples: [FR]
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.country_code
+        transformDescription: Recopie du champ country_code de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: marketing_opt_in
+        physicalType: BOOL
+        logicalType: boolean
+        description: Vrai si le membre a consenti en caisse à recevoir des communications marketing du programme fidélité.
+        required: true
+        classification: C1
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.marketing_opt_in
+        transformDescription: Recopie du champ marketing_opt_in de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: marketing_opt_in_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure du dernier recueil ou changement du consentement marketing, en UTC. Vide si jamais recueilli.
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.marketing_opt_in_at
+        transformDescription: Recopie du champ marketing_opt_in_at de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: enrolled_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure d'adhésion au programme fidélité, en UTC.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.enrolled_at
+        transformDescription: Recopie du champ enrolled_at de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: enrollment_store_id
+        physicalType: INT64
+        logicalType: integer
+        description: Identifiant du magasin où le membre a adhéré (clé vers raw__stores__pos, objet stores).
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.enrollment_store_id
+        transformDescription: Recopie du champ enrollment_store_id de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: updated_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure de dernière modification de la fiche membre, en UTC.
+        required: true
+        classification: C1
+        transformLogic: map
+        transformSourceObjects:
+          - pos_export#loyalty_members.updated_at
+        transformDescription: Recopie du champ updated_at de l'objet loyalty_members de l'export de la caisse (POS), sans transformation.
+      - name: meta_loaded_at
+        physicalType: TIMESTAMP
+        logicalType: timestamp
+        description: Date et heure de chargement de la ligne dans BigQuery, en UTC (champ technique).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: Horodatage de chargement de la ligne dans BigQuery, renseigné par l'ingestion (aucune source).
+      - name: meta_source_file
+        physicalType: STRING
+        logicalType: string
+        description: URI du fichier de dépôt dont la ligne est issue (champ technique).
+        required: true
+        classification: C1
+        transformLogic: create
+        transformDescription: URI du fichier de dépôt d'origine, renseignée par l'ingestion (aucune source).

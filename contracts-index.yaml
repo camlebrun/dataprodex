@@ -1,0 +1,185 @@
+# contracts-index.yaml — index pré-rempli de tous les contrats (généré, jamais édité à la main).
+# Source de vérité : contracts/**/*.odcs.yaml. Régénérer avec `make index` (tools/build_index.py) ;
+# la règle L023 de tools/validate_lineage.py bloque la CI si ce fichier n'est pas à jour.
+# Le catalogue lit la section flows pour la vue ?group=flow (lecture seule).
+apiVersion: dataprodex/v1
+kind: CatalogIndex
+layers:
+- raw
+- core
+- customer
+contracts:
+- id: core__ad_spend
+  name: core__ad_spend
+  domain: core
+  layer: core
+  path: contracts/core/core__ad_spend.odcs.yaml
+- id: core__campaigns
+  name: core__campaigns
+  domain: core
+  layer: core
+  path: contracts/core/core__campaigns.odcs.yaml
+- id: core__customers
+  name: core__customers
+  domain: core
+  layer: core
+  path: contracts/core/core__customers.odcs.yaml
+- id: core__sales_events
+  name: core__sales_events
+  domain: core
+  layer: core
+  path: contracts/core/core__sales_events.odcs.yaml
+- id: core__targets
+  name: core__targets
+  domain: core
+  layer: core
+  path: contracts/core/core__targets.odcs.yaml
+- id: core__web_events
+  name: core__web_events
+  domain: core
+  layer: core
+  path: contracts/core/core__web_events.odcs.yaml
+- id: acquisition_monthly
+  name: acquisition_monthly
+  domain: customer
+  layer: customer
+  path: contracts/customer/acquisition/acquisition_monthly.odcs.yaml
+  flow: acquisition
+- id: audiences
+  name: audiences
+  domain: customer
+  layer: customer
+  path: contracts/customer/audiences/audiences.odcs.yaml
+  flow: audiences
+- id: comex_monthly
+  name: comex_monthly
+  domain: customer
+  layer: customer
+  path: contracts/customer/sales/comex_monthly.odcs.yaml
+  flow: sales
+- id: kpis_monthly
+  name: kpis_monthly
+  domain: customer
+  layer: customer
+  path: contracts/customer/sales/kpis_monthly.odcs.yaml
+  flow: sales
+- id: ventes_france_monthly
+  name: ventes_france_monthly
+  domain: customer
+  layer: customer
+  path: contracts/customer/sales/ventes_france_monthly.odcs.yaml
+  flow: sales
+- id: raw__targets__finance
+  name: raw__targets__finance
+  domain: finance
+  layer: raw
+  path: contracts/raw/finance/raw__targets__finance.odcs.yaml
+  source: finance
+- id: raw__pages_views__ga4
+  name: raw__pages_views__ga4
+  domain: ga4
+  layer: raw
+  path: contracts/raw/ga4/raw__pages_views__ga4.odcs.yaml
+  source: ga4
+- id: raw__purchases__ga4
+  name: raw__purchases__ga4
+  domain: ga4
+  layer: raw
+  path: contracts/raw/ga4/raw__purchases__ga4.odcs.yaml
+  source: ga4
+- id: raw__ad_spend__googleads
+  name: raw__ad_spend__googleads
+  domain: googleads
+  layer: raw
+  path: contracts/raw/googleads/raw__ad_spend__googleads.odcs.yaml
+  source: googleads
+- id: raw__campaigns__googleads
+  name: raw__campaigns__googleads
+  domain: googleads
+  layer: raw
+  path: contracts/raw/googleads/raw__campaigns__googleads.odcs.yaml
+  source: googleads
+- id: raw__ad_spend__metaads
+  name: raw__ad_spend__metaads
+  domain: metaads
+  layer: raw
+  path: contracts/raw/metaads/raw__ad_spend__metaads.odcs.yaml
+  source: metaads
+- id: raw__campaigns__metaads
+  name: raw__campaigns__metaads
+  domain: metaads
+  layer: raw
+  path: contracts/raw/metaads/raw__campaigns__metaads.odcs.yaml
+  source: metaads
+- id: raw__loyalty_members__pos
+  name: raw__loyalty_members__pos
+  domain: pos
+  layer: raw
+  path: contracts/raw/pos/raw__loyalty_members__pos.odcs.yaml
+  source: pos
+- id: raw__stores__pos
+  name: raw__stores__pos
+  domain: pos
+  layer: raw
+  path: contracts/raw/pos/raw__stores__pos.odcs.yaml
+  source: pos
+- id: raw__ticket_lines__pos
+  name: raw__ticket_lines__pos
+  domain: pos
+  layer: raw
+  path: contracts/raw/pos/raw__ticket_lines__pos.odcs.yaml
+  source: pos
+- id: raw__tickets__pos
+  name: raw__tickets__pos
+  domain: pos
+  layer: raw
+  path: contracts/raw/pos/raw__tickets__pos.odcs.yaml
+  source: pos
+- id: raw__customers__shopify
+  name: raw__customers__shopify
+  domain: shopify
+  layer: raw
+  path: contracts/raw/shopify/raw__customers__shopify.odcs.yaml
+  source: shopify
+- id: raw__order_lines__shopify
+  name: raw__order_lines__shopify
+  domain: shopify
+  layer: raw
+  path: contracts/raw/shopify/raw__order_lines__shopify.odcs.yaml
+  source: shopify
+- id: raw__orders__shopify
+  name: raw__orders__shopify
+  domain: shopify
+  layer: raw
+  path: contracts/raw/shopify/raw__orders__shopify.odcs.yaml
+  source: shopify
+- id: raw__refunds__shopify
+  name: raw__refunds__shopify
+  domain: shopify
+  layer: raw
+  path: contracts/raw/shopify/raw__refunds__shopify.odcs.yaml
+  source: shopify
+flows:
+- id: acquisition
+  question: Combien coûte un nouveau client par campagne, et que rapporte-t-il ?
+  owner: team-acquisition
+  reads:
+  - core
+  products:
+  - acquisition_monthly
+- id: audiences
+  question: Qui cibler, exclure ou relancer, parmi les clients consentants ?
+  owner: team-crm
+  reads:
+  - core
+  products:
+  - audiences
+- id: sales
+  question: Comment évoluent la base clients et le chiffre d'affaires ?
+  owner: team-finance
+  reads:
+  - core
+  products:
+  - comex_monthly
+  - kpis_monthly
+  - ventes_france_monthly
