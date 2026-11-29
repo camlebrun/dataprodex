@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 from tools.common import REPO_ROOT, flows_file, load_flows
-from tools.validate_lineage import READS, load_contracts
+from tools.validate_lineage import READS, REF_RE, all_props, load_contracts, sources_of
 
 LAYERS = ("raw", "core", "customer")  # ordre de priorite des couches connues ; les autres suivent, triees
 
@@ -25,17 +25,34 @@ HEADER = """\
 # Source de vérité : le dossier des contrats (paths.contracts, défaut contracts/) et le
 # fichier des flux (paths.flows). Régénérer avec `make index` (tools/build_index.py) ;
 # la règle L023 de tools/validate_lineage.py bloque la CI si ce fichier n'est pas à jour.
-# Le catalogue lit la section flows pour la vue ?group=flow (lecture seule).
+# `reads` = lineage au niveau contrat (ids lus directement) ; les flux et couches nourrissent
+# la vue ?group=flow du catalogue (lecture seule).
 """
+
+
+def _reads(c, known: set[str]) -> list[str]:
+    """Lineage au niveau contrat : ids des contrats lus directement (transformSourceObjects),
+    tries. Un raw ne lit rien (systeme externe only) ; l'ensemble vide est omis."""
+    out = set()
+    for prop in all_props(c):
+        for ref in sources_of(prop.node) or []:
+            m = REF_RE.match(str(ref))
+            if m and m["contract"] in known:
+                out.add(m["contract"])
+    return sorted(out)
 
 
 def build_index(root: Path) -> dict:
     """Index dérivé des contrats + de docs/flows.yaml : une entrée par contrat + la section flows."""
     contracts, _ = load_contracts(root)
     flow_meta = load_flows(root)
+    known = {c.cid for c in contracts if isinstance(c.cid, str)}
     entries = []
     for c in sorted(contracts, key=lambda c: c.rel):
         entry = {"id": c.cid, "name": c.data.get("name"), "domain": c.data.get("domain"), "layer": c.layer, "path": c.rel}
+        reads = _reads(c, known)  # lineage au niveau contrat (ids lus directement)
+        if reads:
+            entry["reads"] = reads
         if c.layer == "raw":
             entry["source"] = c.folder
         elif c.layer == "customer":

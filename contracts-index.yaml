@@ -2,7 +2,8 @@
 # Source de vérité : le dossier des contrats (paths.contracts, défaut contracts/) et le
 # fichier des flux (paths.flows). Régénérer avec `make index` (tools/build_index.py) ;
 # la règle L023 de tools/validate_lineage.py bloque la CI si ce fichier n'est pas à jour.
-# Le catalogue lit la section flows pour la vue ?group=flow (lecture seule).
+# `reads` = lineage au niveau contrat (ids lus directement) ; les flux et couches nourrissent
+# la vue ?group=flow du catalogue (lecture seule).
 apiVersion: dataprodex/v1
 kind: CatalogIndex
 layers:
@@ -15,60 +16,103 @@ contracts:
   domain: core
   layer: core
   path: contracts/core/core__ad_spend.odcs.yaml
+  reads:
+  - raw__ad_spend__googleads
+  - raw__ad_spend__metaads
 - id: core__campaigns
   name: core__campaigns
   domain: core
   layer: core
   path: contracts/core/core__campaigns.odcs.yaml
+  reads:
+  - raw__campaigns__googleads
+  - raw__campaigns__metaads
 - id: core__customers
   name: core__customers
   domain: core
   layer: core
   path: contracts/core/core__customers.odcs.yaml
+  reads:
+  - core__sales_events
+  - raw__customers__shopify
+  - raw__loyalty_members__pos
 - id: core__sales_events
   name: core__sales_events
   domain: core
   layer: core
   path: contracts/core/core__sales_events.odcs.yaml
+  reads:
+  - raw__customers__shopify
+  - raw__loyalty_members__pos
+  - raw__orders__shopify
+  - raw__refunds__shopify
+  - raw__stores__pos
+  - raw__tickets__pos
 - id: core__targets
   name: core__targets
   domain: core
   layer: core
   path: contracts/core/core__targets.odcs.yaml
+  reads:
+  - raw__targets__finance
 - id: core__web_events
   name: core__web_events
   domain: core
   layer: core
   path: contracts/core/core__web_events.odcs.yaml
+  reads:
+  - raw__customers__shopify
+  - raw__orders__shopify
+  - raw__pages_views__ga4
+  - raw__purchases__ga4
 - id: acquisition_monthly
   name: acquisition_monthly
   domain: customer
   layer: customer
   path: contracts/customer/acquisition/acquisition_monthly.odcs.yaml
+  reads:
+  - core__ad_spend
+  - core__campaigns
+  - core__customers
+  - core__sales_events
+  - core__web_events
   flow: acquisition
 - id: audiences
   name: audiences
   domain: customer
   layer: customer
   path: contracts/customer/audiences/audiences.odcs.yaml
+  reads:
+  - core__customers
+  - core__sales_events
+  - core__web_events
   flow: audiences
 - id: comex_monthly
   name: comex_monthly
   domain: customer
   layer: customer
   path: contracts/customer/sales/comex_monthly.odcs.yaml
+  reads:
+  - core__ad_spend
+  - core__sales_events
+  - core__targets
   flow: sales
 - id: kpis_monthly
   name: kpis_monthly
   domain: customer
   layer: customer
   path: contracts/customer/sales/kpis_monthly.odcs.yaml
+  reads:
+  - core__sales_events
   flow: sales
 - id: ventes_france_monthly
   name: ventes_france_monthly
   domain: customer
   layer: customer
   path: contracts/customer/sales/ventes_france_monthly.odcs.yaml
+  reads:
+  - core__sales_events
+  - core__targets
   flow: sales
 - id: raw__targets__finance
   name: raw__targets__finance

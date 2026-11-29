@@ -10,6 +10,20 @@ from tools.validate_lineage import run
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_index_lineage_reads():
+    idx = build_index(ROOT)
+    by_id = {e["id"]: e for e in idx["contracts"]}
+    assert by_id["comex_monthly"]["reads"] == ["core__ad_spend", "core__sales_events", "core__targets"]
+    assert by_id["core__sales_events"]["reads"] == [
+        "raw__customers__shopify", "raw__loyalty_members__pos", "raw__orders__shopify",
+        "raw__refunds__shopify", "raw__stores__pos", "raw__tickets__pos"]
+    assert "reads" not in by_id["raw__orders__shopify"]  # un raw ne lit que des systèmes externes
+    # impact : qui lit core__sales_events (directement) se calcule depuis reads
+    direct = {e["id"] for e in idx["contracts"] if "core__sales_events" in (e.get("reads") or [])}
+    assert direct == {"core__customers", "acquisition_monthly", "audiences", "comex_monthly",
+                      "kpis_monthly", "ventes_france_monthly"}
+
+
 def test_index_counts_and_shape():
     idx = build_index(ROOT)
     assert idx["layers"] == ["raw", "core", "customer"]  # ordre pilote par les donnees, extensible
