@@ -713,7 +713,9 @@
         /* Reglage Settings : si treeRaw est off, le groupe Sources (raw) est masque dans l'arbre. */
         treeBody = layerIds.map(function (_, layer) { return layer; }).filter(function (layer) { return layer !== rawIndex || ui.treeRaw; }).map(layerDetails).join("");
       }
-      tree.innerHTML = groupSeg() + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
+      /* Sur le registre, le seg du contenu pilote deja le groupement : pas de doublon dans l'arbre. */
+      var treeSeg = state.view === "contracts" ? "" : groupSeg();
+      tree.innerHTML = treeSeg + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
       tree.scrollTop = treeScroll;
     }
 
