@@ -12,10 +12,21 @@ def upstream_closure(index: dict, flow: str) -> set[str]:
     known = [f["id"] for f in index["flows"]]
     if flow not in known:
         raise SystemExit(f"--flow inconnu : {flow!r} (flux disponibles : {', '.join(known)})")
-    by_id = {c["id"]: c for c in index["contracts"]}
     todo = [c["id"] for c in index["contracts"] if c.get("flow") == flow]
     if not todo:
         raise SystemExit(f"--flow {flow} : aucun contrat dans ce flux")
+    return _closure(index, todo)
+
+
+def contract_closure(index: dict, contract: str) -> set[str]:
+    """Le contrat et tout son amont (fermeture transitive sur `reads`, le `+modele` de dbt)."""
+    if contract not in {c["id"] for c in index["contracts"]}:
+        raise SystemExit(f"--contract inconnu : {contract!r} (ids dans contracts-index.yaml)")
+    return _closure(index, [contract])
+
+
+def _closure(index: dict, todo: list[str]) -> set[str]:
+    by_id = {c["id"]: c for c in index["contracts"]}
     keep: set[str] = set()
     while todo:
         cid = todo.pop()
@@ -25,14 +36,21 @@ def upstream_closure(index: dict, flow: str) -> set[str]:
     return keep
 
 
-def filter_index(index: dict, keep: set[str], flow: str) -> dict:
-    contracts = [c for c in index["contracts"] if c["id"] in keep]
+def _kept_flows(flows: list[dict], keep: set[str]) -> list[dict]:
+    """Flux ayant au moins un produit garde, limites a ces produits."""
+    kept = [dict(f, products=[p for p in f["products"] if p in keep]) for f in flows]
+    return [f for f in kept if f["products"]]
+
+
+def filter_index(index: dict, keep: set[str]) -> dict:
+    contracts = [dict(c, reads=[r for r in c["reads"] if r in keep]) if "reads" in c else c
+                 for c in index["contracts"] if c["id"] in keep]
     found = {c["layer"] for c in contracts}
     return dict(index, contracts=contracts, layers=[layer for layer in index["layers"] if layer in found],
-                flows=[f for f in index["flows"] if f["id"] == flow])
+                flows=_kept_flows(index["flows"], keep))
 
 
-def filter_data(data: dict, keep: set[str], flow: str) -> dict:
+def filter_data(data: dict, keep: set[str], flow: str = "", contract: str = "") -> dict:
     """Donnees du catalogue reduites au sous-corpus, sans modifier `data`."""
     tables = {tid: table for tid, table in data["tables"].items() if tid in keep}
     used = {mark for table in tables.values() for column in table["cols"]
@@ -41,11 +59,12 @@ def filter_data(data: dict, keep: set[str], flow: str) -> dict:
     return dict(
         data,
         tables=tables,
-        edges=[edge for edge in data["edges"] if edge[2] in keep],
-        flows=[f for f in data["flows"] if f["id"] == flow],
+        edges=[edge for edge in data["edges"]
+               if edge[2] in keep and (edge[0] in keep or edge[0] not in data["tables"])],
+        flows=_kept_flows(data["flows"], keep),
         layers=[layer for layer in data["layers"] if layer in found],
         markings=[m for m in data["markings"] if m["tag"] in used],
         # Le contexte metier decrit tous les flux : il sort du sous-corpus.
         business="",
-        corpus={"flow": flow, "included": len(tables), "total": len(data["tables"])},
+        corpus={**({"contract": contract} if contract else {"flow": flow}), "included": len(tables), "total": len(data["tables"])},
     )

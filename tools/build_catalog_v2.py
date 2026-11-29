@@ -23,7 +23,7 @@ from urllib.parse import quote
 from tools.manifest import build_manifest
 from tools.build_config import load_config
 from tools.build_index import build_index, render_index
-from tools.build_corpus import filter_data, filter_index, upstream_closure
+from tools.build_corpus import contract_closure, filter_data, filter_index, upstream_closure
 from tools.common import REPO_ROOT, load_markings, load_yaml
 from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts, schema_objects
 
@@ -352,8 +352,10 @@ def write_single(out: Path, payload: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=Path, default=REPO_ROOT)
-    ap.add_argument("--out", type=Path, help="dossier de sortie (defaut : dist/catalog-v2, ou dist/corpus-<flux>)")
-    ap.add_argument("--flow", help="sous-corpus d'un flux metier : ses produits et tous les contrats qui les alimentent")
+    ap.add_argument("--out", type=Path, help="dossier de sortie (defaut : dist/catalog-v2, ou dist/corpus-<flux|contrat>)")
+    subset = ap.add_mutually_exclusive_group()
+    subset.add_argument("--flow", help="sous-corpus d'un flux metier : ses produits et tous les contrats qui les alimentent")
+    subset.add_argument("--contract", help="sous-corpus d'un contrat : lui et tous les contrats qui l'alimentent")
     ap.add_argument("--open", action="store_true", help="ouvre le catalogue dans le navigateur")
     ap.add_argument("--profile", help="profil de vue unique (analyst ou steward) ; sans l'option, le site porte les deux")
     ap.add_argument("--single", action="store_true", help="emet en plus le mono-fichier dataprodex.html (CSS, JS et donnees inlines)")
@@ -362,10 +364,12 @@ def main(argv: list[str] | None = None) -> int:
     data = build_data(args.root, os.environ.get("CATALOG_DB_TYPE") or "bigquery",
                       os.environ.get("CATALOG_DB_CONSOLE_URL") or "", args.profile or "")
     index = build_index(args.root)
-    if args.flow:
-        keep = upstream_closure(index, args.flow)
-        data, index = filter_data(data, keep, args.flow), filter_index(index, keep, args.flow)
-    args.out = args.out or (REPO_ROOT / "dist" / f"corpus-{args.flow}" if args.flow else DEFAULT_OUT)
+    subset_id = args.flow or args.contract
+    if subset_id:
+        keep = upstream_closure(index, args.flow) if args.flow else contract_closure(index, args.contract)
+        data = filter_data(data, keep, flow=args.flow, contract=args.contract)
+        index = filter_index(index, keep)
+    args.out = args.out or (REPO_ROOT / "dist" / f"corpus-{subset_id}" if subset_id else DEFAULT_OUT)
     args.out.mkdir(parents=True, exist_ok=True)
     for name in STATIC:
         shutil.copyfile(ASSETS / name, args.out / name)

@@ -43,10 +43,10 @@
 
   function $(id) { return document.getElementById(id); }
   function narrow() { return window.matchMedia("(max-width:900px)").matches; }
-  /* Sous-corpus (make corpus FLOW=...) : dire ce qui manque, et retirer le contexte metier absent. */
+  /* Sous-corpus (make corpus FLOW=... ou CONTRACT=...) : dire ce qui manque, et retirer le contexte metier absent. */
   if (data.corpus) {
-    $("corpus").textContent = "Subset: " + data.corpus.flow + ", " + data.corpus.included + " of " + data.corpus.total +
-      " contracts. Consumers outside this flow are not shown.";
+    $("corpus").textContent = "Subset: " + (data.corpus.contract || data.corpus.flow) + ", " + data.corpus.included + " of " + data.corpus.total +
+      " contracts. Consumers outside this subset are not shown.";
     $("corpus").hidden = false;
     document.querySelector('header [data-do="business"]').hidden = true;
   }

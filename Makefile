@@ -61,11 +61,12 @@ catalog: venv
 	$(MAKE) check
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py $(OPEN) $(ARGS)
 
-# Sous-corpus d'un flux metier (dist/corpus-<flux>/) : make corpus FLOW=acquisition
+# Sous-corpus (dist/corpus-<id>/) : make corpus FLOW=acquisition (un flux metier)
+# ou make corpus CONTRACT=ventes_france_monthly (un contrat et tout son amont).
 corpus: venv
-	@test -n "$(FLOW)" || { echo "Usage : make corpus FLOW=<flux> (voir docs/flows.yaml)"; exit 2; }
+	@test -n "$(FLOW)$(CONTRACT)" || { echo "Usage : make corpus FLOW=<flux> | CONTRACT=<id>"; exit 2; }
 	$(MAKE) check
-	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py --flow $(FLOW) $(ARGS)
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py $(if $(FLOW),--flow $(FLOW)) $(if $(CONTRACT),--contract $(CONTRACT)) $(ARGS)
 
 # Genere et ouvre le catalogue dans le navigateur (OPEN= pour desactiver : make catalog-open OPEN=).
 catalog-open: OPEN = --open
