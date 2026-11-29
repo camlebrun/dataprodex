@@ -491,7 +491,7 @@
     var profiles = data.profiles && data.profiles.length > 1 ? data.profiles : [];
     return '<div class="row spread"><h2>Settings</h2>' + button("secondary", "settings", "Close") + "</div><p></p>" +
       setting("ai", "AI powered view", "Adds an AI view tab.") + setting("classFilter", "Data filter", "Personal data, C3, markings.") + setting("sql", "Show SQL", "For data engineers.") +
-      setting("treeRaw", "Raw sources in tree", "Show the Sources (raw__) contracts in the left bar, layer and flow views.") +
+      setting("treeRaw", "Raw sources in tree", "Show the Sources (raw__) contracts in the left bar, business flow view only.") +
       '<h3>Group contracts by</h3>' + '<div class="themes">' + L.GROUPS.map(function (g) {
         return button("", "setgroupdefault", g === "layer" ? "Layers (Sources / Core / Customer)" : "Business flows", attr("group", g) + ' aria-pressed="' + (ui.groupDefault === g) + '"');
       }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The switcher on the page and the ?group= URL parameter override it.</p>' +
@@ -730,8 +730,8 @@
             group.map(function (id) { return button("", "open", esc(id), attr("model", id) + ' aria-current="' + (id === state.model) + '"'); }).join("") + "</details>";
         }).join("");
       } else {
-        /* Reglage Settings : si treeRaw est off, le groupe Sources (raw) est masque dans l'arbre. */
-        treeBody = layerIds.map(function (_, layer) { return layer; }).filter(function (layer) { return layer !== rawIndex || ui.treeRaw; }).map(layerDetails).join("");
+        /* Vue par couche : toutes les couches, toujours — le reglage treeRaw ne porte que sur la vue flux. */
+        treeBody = layerIds.map(function (_, layer) { return layer; }).map(layerDetails).join("");
       }
       /* Sur le registre, le seg du contenu pilote deja le groupement : pas de doublon dans l'arbre. */
       var treeSeg = state.view === "contracts" ? "" : groupSeg();
