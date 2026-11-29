@@ -21,12 +21,17 @@
   }
 
   var state = L.parseUrl(data, location.search);
+  /* Defauts des reglages Settings : dataprodex.config.yaml (payload config), puis localStorage. */
+  var cfg = (data.config && data.config.settings && data.config.settings.default) || {};
+  if (data.config && data.config.brand && data.config.brand.accent) {
+    document.documentElement.style.setProperty("--accent", data.config.brand.accent);
+  }
   var ui = {
     filter: "", limit: PAGE, groups: {}, palette: null, choice: 0, moved: false, side: null, open: {}, rows: {}, ask: "",
     answer: null, sources: null, asking: false, aiError: null,
     focus: true, zoom: 0, expanded: {},
-    ai: stored("ai", false), classFilter: stored("classFilter", true), sql: stored("sql", false),
-    treeRaw: stored("treeRaw", true), groupDefault: stored("group", "layer"),
+    ai: stored("ai", !!cfg.ai), classFilter: stored("classFilter", cfg.classFilter !== false), sql: stored("sql", !!cfg.sql),
+    treeRaw: stored("treeRaw", cfg.treeRaw !== false), groupDefault: stored("group", cfg.group || "layer"),
     profile: L.resolveProfile(data, location.search, stored("profile", null)), recent: stored("recent", [])
   };
   /* Un lien ?as= impose son profil a l'arrivee : ce choix devient aussi le choix memoire. */
@@ -126,7 +131,7 @@
       " quality checks declared. Declared in the contracts, nothing here is measured.</p>" +
       (reduced ? '<p>Layer: ' + esc(state.layer.join(", ")) + ". " + button("link", "alllayers", "Show all layers") + "</p>" : "") +
       (sourced ? '<p>Source: ' + esc(state.source.join(", ")) + ". " + button("link", "nosource", "Show all sources") + "</p>" : "") +
-      "</div>" + groupSeg() + alertHtml("alert");
+      "</div>" + groupSeg() + sourceFilter() + alertHtml("alert");
     if (!list.length) return html + '<p>No contract matches. ' + button("link", "clear", "Clear filters") + "</p></div>";
     /* ?view=contracts&layer=Core : le registre se reduit aux couches demandees. */
     var layerIds = L.layersOf(data);
@@ -178,8 +183,22 @@
       (flagged(id).length ? '<br><span class="mark bad">Forbidden</span>' : "") + (tableMarks(id).length ? "<br>" + marks(tableMarks(id)) : "") + "</td><td>" + t.checks.length + "</td></tr>";
   }
 
+  /* Filtre par source systeme (raw__<table>__<source>) : cases a cocher, comme les facettes de recherche. */
+  function sourceFilter() {
+    var sources = L.sourcesOf(data);
+    if (!sources.length) return "";
+    var counts = {};
+    ids.forEach(function (id) { var s = L.sourceOf(data, id); if (s) counts[s] = (counts[s] || 0) + 1; });
+    return '<details class="sourcebox"' + attr("key", "regsource") + (ui.open.regsource ? " open" : "") + '><summary>Filter by source' +
+      (state.source && state.source.length ? " (" + state.source.length + ")" : "") + "</summary>" +
+      facetBox("source", "Sources", sources.map(function (s) { return [s, s]; }), counts) +
+      (state.source && state.source.length ? '<p class="row" style="padding:0 12px 10px">' + button("link", "nosource", "Show all sources") + "</p>" : "") +
+      "</details>";
+  }
+
+  /* Colonnes de largeur fixe : les sections du registre s'alignent entre elles. */
   function contractTable(label, rows) {
-    return scroller(label, '<table><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Owner</th><th scope="col">Columns</th><th scope="col">Sensitivity</th><th scope="col">Checks declared</th></tr></thead><tbody>' +
+    return scroller(label, '<table class="regtable"><colgroup><col style="width:18%"><col style="width:30%"><col style="width:12%"><col style="width:7%"><col style="width:18%"><col style="width:15%"></colgroup><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Owner</th><th scope="col">Columns</th><th scope="col">Sensitivity</th><th scope="col">Checks declared</th></tr></thead><tbody>' +
       rows.map(contractRow).join("") + "</tbody></table>");
   }
 
@@ -195,12 +214,13 @@
   }
 
   function layerStrip() {
-    var hints = { raw: "source tables", core: "shared business rules", customer: "ready for analysis" };
+    var fromConfig = (data.config && data.config.layers) || {};
     return '<div class="cols3 homestats">' + L.layersOf(data).map(function (lid, layer) {
       var label = L.layerLabel(data, layer);
+      var hint = (fromConfig[lid] && fromConfig[lid].hint) || lid;
       return button("step", "layercontracts",
         "<strong>" + esc(label) + '</strong><span class="big">' + inLayer(ids, layer).length + "</span>contracts" +
-        '<div class="mute">' + esc(hints[lid] || lid) + "</div>", attr("layer", label));
+        '<div class="mute">' + esc(hint) + "</div>", attr("layer", label));
     }).join("") + "</div>";
   }
 

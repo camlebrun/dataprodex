@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from tools.manifest import build_manifest
+from tools.build_config import load_config
 from tools.build_index import build_index, render_index
 from tools.common import REPO_ROOT, load_yaml
 from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts, schema_objects
@@ -327,6 +328,7 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         "edges": edges,
         "layers": index["layers"],
         "flows": index["flows"],
+        "config": load_config(root),  # dataprodex.config.yaml : marque, habillage des couches, défauts Settings
         "business": markdown(context.read_text(encoding="utf-8")) if context.is_file() else "",
     }
 

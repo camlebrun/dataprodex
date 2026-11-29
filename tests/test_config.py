@@ -1,0 +1,44 @@
+"""Tests de la configuration du catalogue (dataprodex.config.yaml, tools/build_config.py)."""
+from pathlib import Path
+
+import pytest
+
+from tools.build_config import CONFIG_FILE, load_config
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_config_chargee_et_valide():
+    cfg = load_config(ROOT)
+    assert cfg["brand"]["accent"] == "#4b2fbf"
+    assert cfg["layers"]["customer"]["label"] == "Customer"
+    assert cfg["layers"]["raw"]["hint"] == "source tables"
+    assert cfg["settings"]["default"]["group"] == "layer"
+    assert cfg["settings"]["default"]["treeRaw"] is True
+
+
+def test_config_absente_valeurs_par_defaut(tmp_path):
+    cfg = load_config(tmp_path)
+    assert cfg["settings"]["default"]["group"] == "layer"
+    assert cfg["settings"]["default"]["treeRaw"] is True
+    assert cfg["settings"]["default"]["ai"] is False
+    assert cfg["brand"]["accent"] == "#4b2fbf"
+    assert cfg["layers"] == {}
+
+
+def test_config_invalide_rejetee(tmp_path):
+    (tmp_path / CONFIG_FILE).write_text("settings:\n  default:\n    group: nope\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_config(tmp_path)
+
+
+def test_config_accent_invalide_rejetee(tmp_path):
+    (tmp_path / CONFIG_FILE).write_text('brand:\n  accent: "violet"\n', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_config(tmp_path)
+
+
+def test_booleens_type_invalide_rejete(tmp_path):
+    (tmp_path / CONFIG_FILE).write_text("settings:\n  default:\n    treeRaw: oui\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_config(tmp_path)

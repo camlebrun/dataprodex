@@ -69,6 +69,8 @@ Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camilleleb
 
 `make index` regenerates `contracts-index.yaml` at the repo root — a pre-filled summary of every contract (`id`, `name`, `domain`, `layer`, `source`/`flow`, `path`) plus the `flows:` section. It is embedded in the catalog and copied to `dist/catalog-v2/contracts-index.yaml`; rule **L023** fails `make check` if the committed file is stale.
 
+Site options live in **`dataprodex.config.yaml`** (brand accent, layer labels and hints, Settings defaults such as the layer/flow grouping). It is read and validated by `tools/build_config.py` and injected into `catalog.js` at build time; a missing file falls back to the built-in defaults. `python tools/build_config.py` prints the resolved configuration.
+
 The build reads two optional environment variables:
 
 | Variable | Role |

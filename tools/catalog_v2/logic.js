@@ -13,7 +13,12 @@
   /* Les couches sont pilotees par les donnees (data.layers, alimente par contracts-index.yaml) :
      un projet peut avoir plus de couches que le triptyque, ou pas de core. Repli : prefixes raw__/core__. */
   function layersOf(data) { return data.layers && data.layers.length ? data.layers : LAYER_IDS; }
-  function layerLabel(data, i) { var id = layersOf(data)[i]; return LAYER_LABELS[id] || id; }
+  /* Libelle d'une couche : dataprodex.config.yaml (data.config.layers) d'abord, repli sur les connues. */
+  function layerLabel(data, i) {
+    var id = layersOf(data)[i];
+    var meta = data.config && data.config.layers && data.config.layers[id];
+    return (meta && meta.label) || LAYER_LABELS[id] || id;
+  }
   function layerOf(data, id) {
     var t = data.tables[id];
     var lid = t && t.layer ? t.layer : (id.indexOf("raw__") === 0 ? "raw" : id.indexOf("core__") === 0 ? "core" : "customer");
