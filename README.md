@@ -71,7 +71,7 @@ Every configuration file is **created by code** and validated at build time. `ma
 
 | Target | File | Nature | Edited by hand? |
 |---|---|---|---|
-| `make config` | `dataprodex.config.yaml` | site options: brand accent, layer labels/hints, Settings defaults (`group: layer\|flow`, `treeRaw`…), configurable paths | yes, after creation |
+| `make config` | `dataprodex.config.yaml` | site options: brand accent, layer labels/hints, Settings defaults (`group: layer\|flow`, `treeRaw`…), `demo` (labels classification alerts as intentional; off by default), configurable paths | yes, after creation |
 | `make flows` | `docs/flows.yaml` (`paths.flows`) | business flows: id, question, owner. Rule L009 fails if a `customer/<flow>/` folder is not declared here | yes, after creation |
 | `make markings` | `docs/markings.yaml` (`paths.markings`) | diffusion markings (tag, label, short), closed vocabulary checked by L021 | yes, after creation |
 | `make index` | `contracts-index.yaml` | pre-filled summary of every contract (`id`, `name`, `domain`, `layer`, `source`/`flow`, `path`, `reads` = contract-level lineage, `sources` = transitive source systems) + `flows:` section | **never** — regenerate it; rule L023 fails `make check` if stale |

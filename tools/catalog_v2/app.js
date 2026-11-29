@@ -69,6 +69,8 @@
     var t = data.tables[id];
     return t.queries.length ? t.queries.map(function (q) { return q.fqn; }) : t.fqn ? [t.fqn] : [];
   }
+  var demo = !!(data.config && data.config.demo);
+  function demoNote() { return demo ? " (intentional, for the demo)" : ""; }
   function filterSelect() {
     var options = [["", "All data"], ["personal", "Personal data"], ["c3", "Classified (C3 and above)"]]
       .concat(data.markings.map(function (m) { return [m.tag, m.label]; }));
@@ -124,7 +126,7 @@
     var total = bad.reduce(function (n, id) { return n + flagged(id).length; }, 0);
     if (!total) return "";
     return '<details class="alert"' + attr("key", key) + (ui.open[key] ? " open" : "") + "><summary>Forbidden classification: " +
-      plural(total, "column") + " in " + plural(bad.length, "contract") + " (intentional, for the demo)</summary><ul>" + bad.map(function (id) {
+      plural(total, "column") + " in " + plural(bad.length, "contract") + demoNote() + "</summary><ul>" + bad.map(function (id) {
         return "<li>" + button("link", "open", esc(id + ": " + flagged(id).map(function (c) { return c.n; }).join(", ")), attr("model", id)) + "</li>";
       }).join("") + "</ul></details>";
   }
@@ -326,7 +328,7 @@
       [["One row is", t.grain], ["Owner", t.team], ["Status", t.status], ["Version", t.version], ["Highest level", maxLevel(id)]]
         .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="mute">' + x[0] + ":</span> <strong>" + esc(x[1]) + "</strong></span>"; }).join("") + "</div>" + (tableMarks(id).length ? "<div>" + marks(tableMarks(id)) + "</div>" : "") + "</div>";
     if (bad.length) {
-      html += '<details class="alert" open><summary>Forbidden classification: ' + plural(bad.length, "column") + " below the data it comes from (intentional, for the demo)</summary><ul>" +
+      html += '<details class="alert" open><summary>Forbidden classification: ' + plural(bad.length, "column") + " below the data " + (bad.length === 1 ? "it comes" : "they come") + " from" + demoNote() + "</summary><ul>" +
         bad.map(function (c) {
           var text = esc(c.n + " is " + c.c + " but comes from " + c.below + " data.");
           return "<li>" + (ui.profile === "steward" ? button("link", "trace", text + " Open its trace.", attr("column", c.n)) : text) + "</li>";
@@ -534,8 +536,8 @@
     $("query").innerHTML = '<div class="row spread"><h2>Query ' + esc(state.model) + "</h2>" + button("secondary", "closequery", "Close") + "</div>" +
       (queries.length > 1 ? '<p><label>Table <select id="querytable">' + queries.map(function (x, i) { return '<option value="' + i + '"' + (x === q ? " selected" : "") + ">" + esc(x.table) + "</option>"; }).join("") + "</select></label></p>" : "") +
       "<p><strong>" + esc(data.db) + "</strong> " + esc(q.fqn) + "</p>" +
-      (flagged(state.model).length ? '<div class="alert" role="status"><strong>Demo.</strong> ' + plural(flagged(state.model).length, "column") +
-        " of this contract is intentionally classified below its source; the starting query serves them as they are. Fix the contract before trusting a real result.</div>" : "") +
+      (flagged(state.model).length ? '<div class="alert" role="status"><strong>' + (demo ? "Demo." : "Forbidden classification.") + "</strong> " + plural(flagged(state.model).length, "column") +
+        " of this contract " + (flagged(state.model).length === 1 ? "is " : "are ") + (demo ? "intentionally " : "") + "classified below the source; the starting query serves the data as it is. Fix the contract before trusting " + (demo ? "a real" : "the") + " result.</div>" : "") +
       (q.sql ? '<pre id="sql">' + esc(q.sql) + "</pre>" : '<div class="alert">No query is proposed: every column of this table is restricted.</div>') +
       (q.excluded.length ? "<p>Left out of the query: " + esc(q.excluded.map(function (e) { return e.col + " (" + e.why + ")"; }).join(", ")) + ".</p>" : "") +
       '<p class="row">' + (q.sql ? button("primary", "copysql", "Copy query") : "") + (q.url ? '<a class="secondary" href="' + esc(q.url) + '" target="_blank" rel="noopener">Open in ' + esc(data.db) + "</a>" : "") + '<span id="sqlcopied" aria-live="polite"></span></p>';

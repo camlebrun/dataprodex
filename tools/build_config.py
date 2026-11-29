@@ -40,6 +40,9 @@ layers:
     label: Customer
     hint: ready for analysis
 
+# Mention « demo » a cote des alertes de classification : reservee a un catalogue de demonstration.
+demo: false
+
 # Chemins configurables : dossier des data contracts et fichiers de gouvernance.
 # Relatifs a la racine du projet, sans '..'.
 paths:
