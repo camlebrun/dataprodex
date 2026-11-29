@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ADR-0001 — maquette front : avec couches / sans couches</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--accent:#4b2fbf;--surface:#f4f3fa;--sel:#ebe7fb;--line:#dad8e8;--ink:#17212b;--mute:#4a5866;--edge:#c9c6e0}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+  .board{max-width:1180px;margin:0 auto;padding:28px 32px 64px}
+  h1{font-size:1.3rem;margin:0 0 4px}
+  .sub{color:var(--mute);font-size:.85rem;margin:0 0 28px}
+  section{border:1px solid var(--line);border-radius:8px;padding:20px 22px 26px;margin-bottom:36px}
+  section>h2{font-size:.95rem;margin:0 0 4px}
+  .cap{color:var(--mute);font-size:.8rem;margin:0 0 14px}
+  pre.cfg{font:12px/1.5 "IBM Plex Mono",monospace;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:0 0 16px;overflow:auto}
+  .appbar{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:0 2px 10px;margin-bottom:14px}
+  .brand{display:flex;align-items:center;gap:6px;font-weight:700;font-size:16px;color:var(--accent)}
+  #tabs{display:flex;gap:2px}
+  #tabs span{padding:6px 10px;font-size:.85rem;color:var(--mute);border-bottom:2px solid transparent}
+  #tabs span[aria-current=page]{color:var(--ink);font-weight:700;border-bottom-color:var(--accent)}
+  .spacer{flex:1}
+  .pill{border:1px solid var(--line);border-radius:4px;padding:4px 10px;font-size:.8rem;color:var(--ink);background:#fff}
+  .count{color:var(--mute);font-size:.8rem}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-bottom:14px}
+  .seg span{padding:5px 12px;font-size:.8rem;color:var(--mute)}
+  .seg span.on{background:var(--accent);color:#fff;font-weight:700}
+  .chips{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;padding:3px 10px;font-size:.78rem;background:#fff}
+  .chip i{width:9px;height:9px;border:1px solid var(--field,#7a8794);border-radius:2px;display:inline-block}
+  .chip.on i{background:var(--accent);border-color:var(--accent)}
+  .graph{position:relative;border:1px solid var(--line);border-radius:6px;background:#fff;overflow:auto}
+  .colhead{position:absolute;top:10px;font-weight:700;font-size:.9rem}
+  .node{position:absolute;width:260px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:8px 12px}
+  .node b{display:block;font:600 12px/1.3 "IBM Plex Mono",monospace}
+  .node small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+  .node .plus{position:absolute;right:10px;top:8px;color:var(--mute);font-weight:600}
+  .notechip{position:absolute;left:12px;top:10px;background:var(--sel);border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:.75rem;color:var(--ink)}
+  svg.edges{position:absolute;inset:0;width:100%;height:100%}
+  svg.edges path{fill:none;stroke:var(--edge);stroke-width:1.2}
+  .legend{display:flex;justify-content:space-between;color:var(--mute);font-size:.78rem;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+  .zoom{display:inline-flex;gap:6px}
+  .zoom span{display:inline-flex;width:26px;height:26px;border:1px solid var(--line);border-radius:4px;align-items:center;justify-content:center;font-weight:600}
+  .flows{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .fpanel{border:1px solid var(--line);border-radius:6px}
+  .fpanel header{padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:.88rem}
+  .fpanel header small{display:block;font-weight:400;color:var(--mute);font-size:.75rem;margin-top:2px}
+  .frow{padding:10px 14px;border-bottom:1px solid var(--line);font:600 12px "IBM Plex Mono",monospace}
+  .frow:last-child{border-bottom:0}
+  .frow small{display:block;font:400 11px "IBM Plex Sans";color:var(--mute);margin-top:2px}
+  h3.blk{font-size:.85rem;margin:22px 0 10px;color:var(--ink)}
+</style></head><body><div class="board">
+
+<h1>ADR-0001 — maquette front</h1>
+<p class="sub">Deux modes d'affichage du catalogue selon la config <code>layers:</code> — voir <code>docs/adr/0001-layers-configurables-yaml.md</code>. Données : les 26 contrats de la démo.</p>
+
+<!-- ================= MAQUETTE A ================= -->
+<section>
+  <h2>Maquette A — 3 couches déclarées, vue Lineage, « By layer »</h2>
+  <p class="cap">C'est la vue d'aujourd'hui, avec les ids/labels lus dans le YAML au lieu de « raw/core/customer » en dur.</p>
+  <pre class="cfg">layers:
+  - { id: raw,      label: Sources  }
+  - { id: core,     label: Core, noPii: true }
+  - { id: customer, label: Customer }</pre>
+  <div class="appbar">
+    <span class="brand">datapr<svg width="15" height="15" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2.7"/><path d="M12.4 10 8 7.4v5.2Z" fill="currentColor"/></svg>dex</span>
+    <span id="tabs"><span>All contracts</span><span aria-current="page">Lineage</span></span>
+    <span class="spacer"></span>
+    <span class="pill">Source: All ▾</span><span class="pill">Data: All ▾</span><span class="count">26 of 26 contracts</span>
+  </div>
+  <div class="seg"><span class="on">By layer</span><span>By business flow</span></div>
+  <div class="chips">
+    <span class="chip on"><i></i>Sources</span><span class="chip on"><i></i>Core</span><span class="chip on"><i></i>Customer</span>
+  </div>
+  <div class="graph" style="height:380px">
+    <svg class="edges" viewBox="0 0 1120 380" preserveAspectRatio="none">
+      <path d="M280 68 C 330 68, 330 68, 380 68"/><path d="M280 144 C 330 144, 330 96, 380 96"/>
+      <path d="M280 220 C 330 220, 330 220, 380 220"/><path d="M280 296 C 330 296, 330 296, 380 296"/>
+      <path d="M640 68 C 690 68, 690 68, 740 68"/><path d="M640 144 C 690 144, 690 68, 740 68"/>
+      <path d="M640 220 C 690 220, 690 144, 740 144"/><path d="M640 220 C 690 220, 690 220, 740 220"/>
+      <path d="M640 296 C 690 296, 690 68, 740 68"/>
+    </svg>
+    <span class="colhead" style="left:20px">Sources</span>
+    <span class="colhead" style="left:380px">Core</span>
+    <span class="colhead" style="left:740px">Customer</span>
+    <div class="node" style="left:20px;top:40px"><span class="plus">+</span><b>raw__ad_spend__googleads</b><small>12 columns, C1</small></div>
+    <div class="node" style="left:20px;top:116px"><span class="plus">+</span><b>raw__campaigns__googleads</b><small>14 columns, C1</small></div>
+    <div class="node" style="left:20px;top:192px"><span class="plus">+</span><b>raw__orders__shopify</b><small>27 columns, C3, 3 personal</small></div>
+    <div class="node" style="left:20px;top:268px"><span class="plus">+</span><b>raw__pages_views__ga4</b><small>61 columns, C2, 3 personal</small></div>
+    <div class="node" style="left:380px;top:40px"><span class="plus">+</span><b>core__ad_spend</b><small>6 columns, C1</small></div>
+    <div class="node" style="left:380px;top:116px"><span class="plus">+</span><b>core__campaigns</b><small>4 columns, C1</small></div>
+    <div class="node" style="left:380px;top:192px"><span class="plus">+</span><b>core__sales_events</b><small>14 columns, C2, 2 personal</small></div>
+    <div class="node" style="left:380px;top:268px"><span class="plus">+</span><b>core__web_events</b><small>10 columns, C2, 4 personal</small></div>
+    <div class="node" style="left:740px;top:40px"><span class="plus">+</span><b>acquisition_monthly</b><small>13 columns, C2, flow acquisition</small></div>
+    <div class="node" style="left:740px;top:116px"><span class="plus">+</span><b>kpis_monthly</b><small>18 columns, C1, flow sales</small></div>
+    <div class="node" style="left:740px;top:192px"><span class="plus">+</span><b>ventes_france_monthly</b><small>7 columns, C2, EC_C3, flow sales</small></div>
+  </div>
+  <div class="legend"><span>T transformation · R rename · P pass-through · C created here</span><span class="zoom"><span>−</span><span>+</span><span>⟳</span></span></div>
+</section>
+
+<!-- ================= MAQUETTE B ================= -->
+<section>
+  <h2>Maquette B — « sans couches » : 1 couche déclarée, group=flow par défaut</h2>
+  <p class="cap">Règle front (ADR) : <code>layers.length &lt;= 1 → mode sans couches</code> — plus de colonnes de couches, plus de barre de filtres layer, lineage en DAG par profondeur topologique.</p>
+  <pre class="cfg">layers:
+  - { id: all, label: All }
+settings: { default: { group: flow } }   # group=flow devient le défaut</pre>
+  <div class="appbar">
+    <span class="brand">datapr<svg width="15" height="15" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2.7"/><path d="M12.4 10 8 7.4v5.2Z" fill="currentColor"/></svg>dex</span>
+    <span id="tabs"><span>All contracts</span><span aria-current="page">Lineage</span></span>
+    <span class="spacer"></span>
+    <span class="pill">Data: All ▾</span><span class="count">26 of 26 contracts</span>
+  </div>
+  <div class="seg"><span>By layer</span><span class="on">By business flow</span></div>
+
+  <h3 class="blk">B1 — Lineage : DAG, X = profondeur topologique (aucun header de couche)</h3>
+  <div class="graph" style="height:380px">
+    <svg class="edges" viewBox="0 0 1120 380" preserveAspectRatio="none">
+      <path d="M280 68 C 330 68, 330 68, 380 68"/><path d="M280 144 C 330 144, 330 96, 380 96"/>
+      <path d="M280 220 C 330 220, 330 220, 380 220"/><path d="M280 296 C 330 296, 330 296, 380 296"/>
+      <path d="M640 68 C 690 68, 690 68, 740 68"/><path d="M640 144 C 690 144, 690 68, 740 68"/>
+      <path d="M640 220 C 690 220, 690 144, 740 144"/><path d="M640 220 C 690 220, 690 220, 740 220"/>
+      <path d="M640 296 C 690 296, 690 68, 740 68"/>
+    </svg>
+    <span class="notechip">1 layer declared — topological view, no layer chrome</span>
+    <div class="node" style="left:20px;top:40px"><span class="plus">+</span><b>raw__ad_spend__googleads</b><small>12 columns, C1</small></div>
+    <div class="node" style="left:20px;top:116px"><span class="plus">+</span><b>raw__campaigns__googleads</b><small>14 columns, C1</small></div>
+    <div class="node" style="left:20px;top:192px"><span class="plus">+</span><b>raw__orders__shopify</b><small>27 columns, C3, 3 personal</small></div>
+    <div class="node" style="left:20px;top:268px"><span class="plus">+</span><b>raw__pages_views__ga4</b><small>61 columns, C2, 3 personal</small></div>
+    <div class="node" style="left:380px;top:40px"><span class="plus">+</span><b>core__ad_spend</b><small>6 columns, C1</small></div>
+    <div class="node" style="left:380px;top:116px"><span class="plus">+</span><b>core__campaigns</b><small>4 columns, C1</small></div>
+    <div class="node" style="left:380px;top:192px"><span class="plus">+</span><b>core__sales_events</b><small>14 columns, C2, 2 personal</small></div>
+    <div class="node" style="left:380px;top:268px"><span class="plus">+</span><b>core__web_events</b><small>10 columns, C2, 4 personal</small></div>
+    <div class="node" style="left:740px;top:40px"><span class="plus">+</span><b>acquisition_monthly</b><small>13 columns, C2 · flow acquisition</small></div>
+    <div class="node" style="left:740px;top:116px"><span class="plus">+</span><b>kpis_monthly</b><small>18 columns, C1 · flow sales</small></div>
+    <div class="node" style="left:740px;top:192px"><span class="plus">+</span><b>ventes_france_monthly</b><small>7 columns, C2, EC_C3 · flow sales</small></div>
+  </div>
+  <div class="legend"><span>T transformation · R rename · P pass-through · C created here</span><span class="zoom"><span>−</span><span>+</span><span>⟳</span></span></div>
+
+  <h3 class="blk">B2 — All contracts en group=flow : panneaux par flux métier (les contrats sources n'apparaissent qu'en vue Lineage)</h3>
+  <div class="appbar">
+    <span class="brand">datapr<svg width="15" height="15" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2.7"/><path d="M12.4 10 8 7.4v5.2Z" fill="currentColor"/></svg>dex</span>
+    <span id="tabs"><span aria-current="page">All contracts</span><span>Lineage</span></span>
+    <span class="spacer"></span>
+    <span class="pill">Data: All ▾</span><span class="count">26 of 26 contracts</span>
+  </div>
+  <div class="flows">
+    <div class="fpanel"><header>acquisition <span style="float:right;color:var(--mute);font-weight:400">1 contract</span><small>Combien coûte un nouveau client par campagne ?</small></header>
+      <div class="frow">acquisition_monthly<small>13 columns, C2</small></div></div>
+    <div class="fpanel"><header>audiences <span style="float:right;color:var(--mute);font-weight:400">1 contract</span><small>Qui cibler parmi les clients ?</small></header>
+      <div class="frow">audiences<small>11 columns, C2, 11 personal</small></div></div>
+    <div class="fpanel"><header>sales <span style="float:right;color:var(--mute);font-weight:400">3 contracts</span><small>Quelles ventes, où, à qui ?</small></header>
+      <div class="frow">comex_monthly<small>5 columns, C2, COMEX only</small></div>
+      <div class="frow">kpis_monthly<small>18 columns, C1</small></div>
+      <div class="frow">ventes_france_monthly<small>7 columns, C2, EC_C3</small></div></div>
+  </div>
+</section>
+
+</div></body></html>
