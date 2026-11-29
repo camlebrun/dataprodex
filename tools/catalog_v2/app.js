@@ -390,7 +390,7 @@
   }
 
   /* ---------- Lineage ---------- */
-  /* Aretes du dernier lineage rendu : le survol s'en sert pour remonter l'amont d'un noeud. */
+  /* Aretes du dernier lineage rendu : le survol s'en sert pour explorer l'amont et l'aval d'un noeud. */
   var hoverLinks = [];
   function lineageView() {
     var graph = L.lineage(data, state.model, state.column, ui.focus);
@@ -502,22 +502,27 @@
       zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
 
-  /* Survol (ou focus clavier) d'un noeud du lineage global : le noeud et tout son amont
-     jusqu'aux sources passent en avant, le reste s'efface — le +model de dbt. */
+  /* Survol (ou focus clavier) d'un noeud du lineage global : le noeud, tout son amont
+     jusqu'aux sources et tout son aval jusqu'aux produits passent en avant,
+     le reste s'efface — le +model+ de dbt. */
   function lineageHover(graph) {
-    var feed = {};
-    hoverLinks.forEach(function (l) { (feed[l[1]] = feed[l[1]] || []).push(l[0]); });
-    function upstream(id) {
+    var feed = {}, fed = {};
+    hoverLinks.forEach(function (l) {
+      (feed[l[1]] = feed[l[1]] || []).push(l[0]);
+      (fed[l[0]] = fed[l[0]] || []).push(l[1]);
+    });
+    function connected(id) {
       var seen = new Set([id]), queue = [id];
       while (queue.length) {
         var cur = queue.pop();
         (feed[cur] || []).forEach(function (f) { if (!seen.has(f)) { seen.add(f); queue.push(f); } });
+        (fed[cur] || []).forEach(function (t) { if (!seen.has(t)) { seen.add(t); queue.push(t); } });
       }
       return seen;
     }
     function each(selector, fn) { Array.prototype.forEach.call(graph.querySelectorAll(selector), fn); }
     function apply(id) {
-      var path = upstream(id);
+      var path = connected(id);
       graph.classList.add("hover");
       each(".node", function (n) { n.classList.toggle("hl", path.has(n.dataset.id)); });
       each("path.lk", function (p) { p.classList.toggle("hl", path.has(p.dataset.f) && path.has(p.dataset.t)); });
