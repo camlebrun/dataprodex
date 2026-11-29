@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
-from tools.common import REPO_ROOT, find_contracts, load_flows, load_yaml
+from tools.common import CONTRACT_GLOB, REPO_ROOT, contracts_dir, find_contracts, load_flows, load_yaml
 
 RAW_COUNTS = {"shopify": 4, "pos": 4, "ga4": 2, "googleads": 2, "metaads": 2, "finance": 1}
 CORE_COUNT = 6
@@ -126,9 +126,10 @@ class Prop:
 
 def load_contracts(root: Path) -> tuple[list[Contract], list[Err]]:
     contracts, errors = [], []
+    base = contracts_dir(root)  # dossier configurable (paths.contracts)
     for p in find_contracts(root):
         rel = p.relative_to(root).as_posix()
-        parts = p.relative_to(root / "contracts").parts
+        parts = p.relative_to(base).parts
         if len(parts) == 3 and parts[0] == "raw":
             layer, folder = "raw", parts[1]
         elif len(parts) == 3 and parts[0] == "customer":
@@ -537,7 +538,7 @@ def check_flow_folder(c: Contract, root: Path) -> list[Err]:
     allowed = tuple(load_flows(root))
     if c.folder in allowed:
         return []
-    return [Err("L009", c.rel, f"flux '{c.folder}' non declare dans docs/flows.yaml (attendu parmi {', '.join(allowed)})")]
+    return [Err("L009", c.rel, f"flux '{c.folder}' non declare dans le fichier des flux (paths.flows ; attendu parmi {', '.join(allowed)})")]
 
 
 def check_index(root: Path) -> list[Err]:
@@ -685,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not find_contracts(args.root):
-        print(f"ERREUR: aucun contrat *.odcs.yaml sous {args.root / 'contracts'}", file=sys.stderr)
+        print(f"ERREUR: aucun contrat {CONTRACT_GLOB} sous {contracts_dir(args.root)}", file=sys.stderr)
         return 1
     errors = run(args.root, count=not args.no_count)
     for e in sorted(errors, key=lambda e: (e.code, e.where, e.message)):

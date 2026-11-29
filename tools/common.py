@@ -1,4 +1,9 @@
-"""Utilitaires partages par les outils de validation."""
+"""Utilitaires partages par les outils de validation.
+
+Porte aussi la configuration du site (dataprodex.config.yaml) : chargement, validation
+des sections (brand, layers, settings, paths) et resolution des chemins configurables
+(dossier des contrats, fichier des flux) avec valeurs par defaut.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,6 +12,11 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONTRACT_GLOB = "*.odcs.yaml"
+CONFIG_FILE = "dataprodex.config.yaml"
+GROUPS = ("layer", "flow")
+
+DEFAULT_PATHS = {"contracts": "contracts", "flows": "docs/flows.yaml"}
+DEFAULT_SETTINGS = {"group": "layer", "treeRaw": True, "classFilter": True, "sql": False, "ai": False}
 
 
 class _Loader(yaml.SafeLoader):
@@ -24,21 +34,98 @@ def load_yaml(path: Path):
         return yaml.load(fh, Loader=_Loader)  # noqa: S506 - loader derive de SafeLoader
 
 
+def _fail(message: str) -> None:
+    raise SystemExit(f"ERREUR: {CONFIG_FILE}: {message}")
+
+
+def _validate_paths(data: dict) -> dict:
+    paths = data.get("paths", {})
+    if not isinstance(paths, dict):
+        _fail("paths doit être un objet {contracts: <dossier>, flows: <fichier>}")
+    for key in ("contracts", "flows"):
+        if key not in paths:
+            continue
+        value = paths[key]
+        if not isinstance(value, str) or not value.strip():
+            _fail(f"paths.{key} doit être un chemin relatif non vide")
+        p = Path(value)
+        if p.is_absolute() or ".." in p.parts:
+            _fail(f"paths.{key} doit être relatif à la racine du projet, sans '..' (pas {value!r})")
+    merged = dict(DEFAULT_PATHS)
+    merged.update({k: v for k, v in paths.items() if k in DEFAULT_PATHS})
+    return merged
+
+
+def _validate(data: dict) -> dict:
+    if not isinstance(data, dict):
+        _fail("le document doit être un objet YAML")
+    if data.get("apiVersion") not in (None, "dataprodex/v1") or data.get("kind") not in (None, "CatalogConfig"):
+        _fail("apiVersion doit valoir dataprodex/v1 et kind CatalogConfig")
+
+    brand = data.get("brand", {})
+    if not isinstance(brand, dict):
+        _fail("brand doit être un objet")
+    accent = brand.get("accent", "#4b2fbf")
+    if not isinstance(accent, str) or not (accent.startswith("#") and len(accent) in (4, 7)):
+        _fail(f"brand.accent doit être une couleur hexadécimale (#rgb ou #rrggbb), pas {accent!r}")
+    brand["accent"] = accent
+
+    layers = data.get("layers", {})
+    if not isinstance(layers, dict):
+        _fail("layers doit être un objet {<id>: {label, hint}}")
+    for lid, meta in layers.items():
+        if not isinstance(meta, dict) or not isinstance(meta.get("label"), str):
+            _fail(f"layers.{lid} doit être un objet avec un `label` texte")
+
+    settings = data.get("settings", {})
+    defaults = settings.get("default", {}) if isinstance(settings, dict) else {}
+    if not isinstance(defaults, dict):
+        _fail("settings.default doit être un objet")
+    if defaults.get("group", DEFAULT_SETTINGS["group"]) not in GROUPS:
+        _fail(f"settings.default.group doit valoir {' ou '.join(GROUPS)}")
+    for key in ("treeRaw", "classFilter", "sql", "ai"):
+        if key in defaults and not isinstance(defaults[key], bool):
+            _fail(f"settings.default.{key} doit être un booléen")
+    for key, value in DEFAULT_SETTINGS.items():
+        defaults.setdefault(key, value)
+    settings["default"] = defaults
+
+    paths = _validate_paths(data)
+    return {"brand": brand, "layers": layers, "settings": settings, "paths": paths}
+
+
+def load_config(root: Path) -> dict:
+    """Charge dataprodex.config.yaml (ou les défauts) puis valide sa structure."""
+    path = root / CONFIG_FILE
+    data = load_yaml(path) if path.is_file() else {}
+    return _validate(data or {})
+
+
+def paths_of(root: Path) -> dict:
+    """Chemins configurables : dossier des contrats et fichier des flux métiers."""
+    return load_config(root)["paths"]
+
+
+def contracts_dir(root: Path) -> Path:
+    return root / paths_of(root)["contracts"]
+
+
 def find_contracts(root: Path) -> list[Path]:
-    """Tous les contrats sous <root>/contracts, tries."""
-    return sorted((root / "contracts").rglob(CONTRACT_GLOB))
+    """Tous les contrats sous le dossier configuré (paths.contracts, défaut contracts/), triés."""
+    return sorted(contracts_dir(root).rglob(CONTRACT_GLOB))
 
 
-FLOWS_FILE = "docs/flows.yaml"
+def flows_file(root: Path) -> Path:
+    return root / paths_of(root)["flows"]
 
 
 def load_flows(root: Path) -> dict[str, dict]:
-    """Flux métiers déclarés dans docs/flows.yaml : {id: {question, owner}}."""
-    path = root / FLOWS_FILE
+    """Flux métiers déclarés dans le fichier configuré (paths.flows) : {id: {question, owner}}."""
+    path = flows_file(root)
     if not path.is_file():
-        raise SystemExit(f"ERREUR: {FLOWS_FILE} absent — déclarez-y au moins les flux de contracts/customer/")
+        raise SystemExit(f"ERREUR: {path} absent — déclarez-y au moins les flux de la couche customer")
     data = load_yaml(path) or {}
     flows = data.get("flows") if isinstance(data, dict) else None
     if not isinstance(flows, list) or not all(isinstance(f, dict) and isinstance(f.get("id"), str) for f in flows):
-        raise SystemExit(f"ERREUR: {FLOWS_FILE} doit contenir une liste `flows:` d'objets avec un `id`")
+        raise SystemExit(f"ERREUR: {path} doit contenir une liste `flows:` d'objets avec un `id`")
     return {f["id"]: {"question": str(f.get("question") or ""), "owner": str(f.get("owner") or "")} for f in flows}

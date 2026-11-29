@@ -1,9 +1,11 @@
 """Index du catalogue : contracts-index.yaml, resume pre-rempli de tous les contrats.
 
-Genere depuis contracts/** (source de verite, inchignee) : id, name, domain, layer, path,
-plus source (raw) ou flow (customer). Le fichier commite a la racine du depot est verifie
-par la regle L023 de tools/validate_lineage.py : le regenerer doit produire le meme contenu
-(`make index`). Le catalogue embarque aussi la section flows dans catalog.js (vue par flux).
+Genere depuis le dossier des data contracts (configurable : paths.contracts, defaut
+contracts/) — source de verite, inchangee par l'index — et le fichier des flux
+(paths.flows, defaut docs/flows.yaml) : id, name, domain, layer, path, plus source
+(raw) ou flow (customer). Le fichier commite a la racine du depot est verifie par la
+regle L023 de tools/validate_lineage.py : le regenerer doit produire le meme contenu
+(`make index`). Le catalogue embarque aussi la section flows dans catalog.js.
 """
 from __future__ import annotations
 
@@ -13,14 +15,15 @@ from pathlib import Path
 
 import yaml
 
-from tools.common import FLOWS_FILE, REPO_ROOT, load_flows
+from tools.common import REPO_ROOT, flows_file, load_flows
 from tools.validate_lineage import READS, load_contracts
 
 LAYERS = ("raw", "core", "customer")  # ordre de priorite des couches connues ; les autres suivent, triees
 
 HEADER = """\
 # contracts-index.yaml — index pré-rempli de tous les contrats (généré, jamais édité à la main).
-# Source de vérité : contracts/**/*.odcs.yaml. Régénérer avec `make index` (tools/build_index.py) ;
+# Source de vérité : le dossier des contrats (paths.contracts, défaut contracts/) et le
+# fichier des flux (paths.flows). Régénérer avec `make index` (tools/build_index.py) ;
 # la règle L023 de tools/validate_lineage.py bloque la CI si ce fichier n'est pas à jour.
 # Le catalogue lit la section flows pour la vue ?group=flow (lecture seule).
 """
@@ -37,7 +40,7 @@ def build_index(root: Path) -> dict:
             entry["source"] = c.folder
         elif c.layer == "customer":
             if c.folder not in flow_meta:
-                raise SystemExit(f"ERREUR: flux '{c.folder}' ({c.rel}) non déclaré dans {FLOWS_FILE}")
+                raise SystemExit(f"ERREUR: flux '{c.folder}' ({c.rel}) non déclaré dans {flows_file(root)}")
             entry["flow"] = c.folder
         entries.append(entry)
     flows = []

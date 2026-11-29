@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from tools.build_config import CONFIG_FILE, TEMPLATE, load_config, main
+from tools.build_config import CONFIG_FILE, TEMPLATE, main
+from tools.build_index import build_index
+from tools.common import load_config
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,6 +17,7 @@ def test_config_chargee_et_valide():
     assert cfg["layers"]["raw"]["hint"] == "source tables"
     assert cfg["settings"]["default"]["group"] == "layer"
     assert cfg["settings"]["default"]["treeRaw"] is True
+    assert cfg["paths"] == {"contracts": "contracts", "flows": "docs/flows.yaml"}
 
 
 def test_config_absente_valeurs_par_defaut(tmp_path):
@@ -62,5 +65,52 @@ def test_config_accent_invalide_rejetee(tmp_path):
 
 def test_booleens_type_invalide_rejete(tmp_path):
     (tmp_path / CONFIG_FILE).write_text("settings:\n  default:\n    treeRaw: oui\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_config(tmp_path)
+
+
+MINIMAL_CONTRACT = """\
+apiVersion: v3.2.0
+kind: DataContract
+id: {id}
+name: {id}
+domain: {domain}
+"""
+
+
+def _projet_avec_dossier_custom(tmp_path, contracts="odcs", flows="gouvernance/flux.yaml"):
+    (tmp_path / CONFIG_FILE).write_text(
+        f"paths:\n  contracts: {contracts}\n  flows: {flows}\n", encoding="utf-8")
+    raw = tmp_path / contracts / "raw" / "shopify"
+    raw.mkdir(parents=True)
+    (raw / "raw__orders__shopify.odcs.yaml").write_text(
+        MINIMAL_CONTRACT.format(id="raw__orders__shopify", domain="shopify"), encoding="utf-8")
+    cust = tmp_path / contracts / "customer" / "sales"
+    cust.mkdir(parents=True)
+    (cust / "kpis_monthly.odcs.yaml").write_text(
+        MINIMAL_CONTRACT.format(id="kpis_monthly", domain="customer"), encoding="utf-8")
+    flows_dir = (tmp_path / flows).parent
+    flows_dir.mkdir(parents=True, exist_ok=True)
+    (tmp_path / flows).write_text(
+        "flows:\n  - id: sales\n    question: Q\n    owner: team-finance\n", encoding="utf-8")
+
+
+def test_chemin_des_contrats_configurable(tmp_path):
+    _projet_avec_dossier_custom(tmp_path)
+    idx = build_index(tmp_path)
+    assert [e["id"] for e in idx["contracts"]] == ["kpis_monthly", "raw__orders__shopify"]
+    assert all(e["path"].startswith("odcs/") for e in idx["contracts"])          # le path indexe suit le dossier
+    assert idx["layers"] == ["raw", "customer"]
+    assert idx["flows"][0]["products"] == ["kpis_monthly"]                        # flux lu depuis gouvernance/flux.yaml
+
+
+def test_chemin_absolu_rejete(tmp_path):
+    (tmp_path / CONFIG_FILE).write_text("paths:\n  contracts: /data/contracts\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_config(tmp_path)
+
+
+def test_chemin_avec_points_rejete(tmp_path):
+    (tmp_path / CONFIG_FILE).write_text("paths:\n  contracts: ../contrats\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         load_config(tmp_path)

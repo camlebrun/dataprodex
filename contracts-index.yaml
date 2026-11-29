@@ -1,5 +1,6 @@
 # contracts-index.yaml — index pré-rempli de tous les contrats (généré, jamais édité à la main).
-# Source de vérité : contracts/**/*.odcs.yaml. Régénérer avec `make index` (tools/build_index.py) ;
+# Source de vérité : le dossier des contrats (paths.contracts, défaut contracts/) et le
+# fichier des flux (paths.flows). Régénérer avec `make index` (tools/build_index.py) ;
 # la règle L023 de tools/validate_lineage.py bloque la CI si ce fichier n'est pas à jour.
 # Le catalogue lit la section flows pour la vue ?group=flow (lecture seule).
 apiVersion: dataprodex/v1
