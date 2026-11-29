@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-0001 — du YAML au front (démo interactive)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--accent:#4b2fbf;--surface:#f4f3fa;--sel:#ebe7fb;--line:#dad8e8;--ink:#17212b;--mute:#4a5866}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;display:flex;flex-direction:column;background:#fff;color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+  header.top{border-bottom:1px solid var(--line);padding:10px 18px;display:flex;align-items:baseline;gap:14px}
+  header.top h1{font-size:1rem;margin:0}
+  header.top .note{color:var(--mute);font-size:.78rem}
+  .presets{display:flex;gap:8px;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .presets button{font:500 .82rem "IBM Plex Sans";padding:7px 14px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);cursor:pointer}
+  .presets button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .duo{flex:1;display:flex;min-height:0}
+  aside{width:400px;flex:none;border-right:1px solid var(--line);overflow:auto;padding:14px 16px}
+  aside h2{font-size:.85rem;margin:0 0 8px}
+  aside pre{font:12px/1.55 "IBM Plex Mono",monospace;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}
+  aside ul{margin:0;padding-left:18px;color:var(--mute);font-size:.8rem}
+  aside ul b{color:var(--ink);font-weight:600}
+  aside .method{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;color:var(--mute);font-size:.72rem}
+  iframe{flex:1;border:0;width:100%;min-height:0}
+  @media (max-width:900px){.duo{flex-direction:column}aside{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:40%}}
+</style></head><body>
+
+<header class="top">
+  <h1>ADR-0001 — du YAML au front</h1>
+  <span class="note">À droite, le vrai catalogue (build actuel), cliquable : onglets, arbre, Settings. À gauche, le YAML qui produit ce que tu vois. Seules les données changent — zéro code produit modifié.</span>
+</header>
+
+<div class="presets" id="presets"></div>
+
+<div class="duo">
+  <aside>
+    <h2 id="ptitle"></h2>
+    <pre id="pyaml"></pre>
+    <ul id="pnotes"></ul>
+    <p class="method">Méthode : le vrai <code>app.js</code>/<code>logic.js</code> du build, données <code>catalog.js</code> mutées (couches renommées, profondeur topologique, sous-graphe du flux). Les placements « sans couches » et « par flux » émulent le layout du lot 3 (DAG par profondeur). Spéc : <code>docs/adr/0001-layers-configurables-yaml.md</code> · captures statiques : <code>docs/adr/0001-maquette.html</code></p>
+  </aside>
+  <iframe id="frame" title="Catalogue dataprodex" src="app-3l.html?view=lineage"></iframe>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    {
+      id: "3l", label: "3 couches — aujourd'hui", src: "app-3l.html?view=lineage",
+      title: "dataprodex.config.yaml (format actuel)",
+      yaml: "layers:\n  raw:\n    label: Sources\n    hint: source tables\n  core:\n    label: Core\n    hint: shared business rules\n  customer:\n    label: Customer\n    hint: ready for analysis",
+      notes: ["<b>Rien ne change</b> : le format actuel reste supporté tel quel après migration.", "Les couches sources/core/customer sont les défauts — ce YAML ne fait que renommer l'affichage.", "La vue Lineage affiche les colonnes Sources → Core → Customer."]
+    },
+    {
+      id: "4l", label: "4 couches — noms libres", src: "app-4l.html?view=lineage",
+      title: "dataprodex.config.yaml (liste ordonnée, lot 1)",
+      yaml: "layers:\n  - { id: bronze, label: Bronze, hint: ingested as-is }\n  - { id: silver, label: Silver, hint: cleaned marketing spend }\n  - { id: gold,   label: Gold,   hint: shared business rules, noPii: true }\n  - { id: marts,  label: Marts,  hint: ready for analysis }",
+      notes: ["<b>Ordre = tout</b> : affichage, et qui lit qui (une couche lit les précédentes).", "Ids renommés en conséquence : <code>raw__ad_spend__googleads</code> → <code>bronze__ad_spend__googleads</code>, core scindé en silver/gold.", "Le validateur, l'index et l'UI suivent — aucun code à patcher."]
+    },
+    {
+      id: "topo", label: "Sans couches — 1 couche", src: "app-topo.html?view=lineage&group=flow",
+      title: "dataprodex.config.yaml (mode sans couches)",
+      yaml: "layers:\n  - { id: all, label: All }\n\nsettings:\n  default:\n    group: flow   # groupement par flux par défaut",
+      notes: ["<b>Règle front</b> : une seule couche → pas de colonnes de couches ; le lineage se range par profondeur topologique (calculée des flèches, jamais déclarée).", "Lectures libres dans la couche — restent : ODCS, C0-C3, hachage customer_key, marquages, pas de cycle.", "Ici l'émulation montre « depth 0..3 » en titres ; le rendu final (lot 3) n'aura pas de titres."]
+    },
+    {
+      id: "flow", label: "Vue flux — acquisition", src: "app-flow.html?view=lineage&model=acquisition_monthly&group=flow",
+      title: "docs/flows.yaml (inchangé) + règle d'affichage",
+      yaml: "flows:\n  - id: acquisition\n    question: Combien coûte un nouveau client par campagne ?\n    owner: team-acquisition\n\n# group=flow : le lineage d'un flux = son sous-graphe\n# (produits + fermeture amont), DAG par profondeur,\n# zéro colonne de couche — un seul axe à la fois",
+      notes: ["<b>Un seul axe à la fois</b> : en group=flow, ni Sources ni Core ni Customer en colonnes — le DAG du flux, de gauche (sources) à droite (produit).", "18 contrats : la fermeture amont réelle d'acquisition_monthly (le calcul de <code>make corpus</code>).", "Le flow devient une entrée de navigation, indépendante des couches."]
+    }
+  ];
+  var bar = document.getElementById("presets");
+  var frame = document.getElementById("frame");
+  PRESETS.forEach(function (p, i) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = p.label;
+    b.addEventListener("click", function () { select(p); });
+    bar.appendChild(b);
+    p.btn = b;
+  });
+  function select(p) {
+    PRESETS.forEach(function (q) { q.btn.classList.toggle("on", q === p); });
+    document.getElementById("ptitle").textContent = p.title;
+    document.getElementById("pyaml").textContent = p.yaml;
+    document.getElementById("pnotes").innerHTML = p.notes.map(function (n) { return "<li>" + n + "</li>"; }).join("");
+    frame.src = p.src;
+  }
+  select(PRESETS[0]);
+})();
+</script>
+</body></html>
