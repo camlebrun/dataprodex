@@ -40,6 +40,7 @@
   state.group = L.resolveGroup(location.search, ui.groupDefault);
 
   function $(id) { return document.getElementById(id); }
+  function narrow() { return window.matchMedia("(max-width:900px)").matches; }
   /* Sous-corpus (make corpus FLOW=...) : dire ce qui manque, et retirer le contexte metier absent. */
   if (data.corpus) {
     $("corpus").textContent = "Subset: " + data.corpus.flow + ", " + data.corpus.included + " of " + data.corpus.total +
@@ -187,9 +188,9 @@
     var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
     var pseudo = t.cols.some(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; });
     return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' + button("link", "open", esc(id), attr("model", id)) +
-      '</td><td lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) + "</td><td>" + esc(t.team) + "</td><td>" + t.cols.length +
-      "</td><td>" + level(maxLevel(id)) + ' <span class="mute">' + (direct ? direct + " direct PII" : pseudo ? "pseudonymised" : "") + "</span>" +
-      (flagged(id).length ? '<br><span class="mark bad">Forbidden</span>' : "") + (tableMarks(id).length ? "<br>" + marks(tableMarks(id)) : "") + "</td><td>" + t.checks.length + "</td></tr>";
+      '</td><td data-l="What it holds" lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) + '</td><td data-l="Owner">' + esc(t.team) + '</td><td data-l="Columns">' + t.cols.length +
+      '</td><td data-l="Sensitivity">' + level(maxLevel(id)) + ' <span class="mute">' + (direct ? direct + " direct PII" : pseudo ? "pseudonymised" : "") + "</span>" +
+      (flagged(id).length ? '<br><span class="mark bad">Forbidden</span>' : "") + (tableMarks(id).length ? "<br>" + marks(tableMarks(id)) : "") + '</td><td data-l="Checks declared">' + t.checks.length + "</td></tr>";
   }
 
   /* Filtre par source systeme (raw__<table>__<source>) : cases a cocher, comme les facettes de recherche. */
@@ -209,7 +210,7 @@
 
   /* Colonnes de largeur fixe : les sections du registre s'alignent entre elles. */
   function contractTable(label, rows) {
-    return scroller(label, '<table class="regtable"><colgroup><col style="width:18%"><col style="width:30%"><col style="width:12%"><col style="width:7%"><col style="width:18%"><col style="width:15%"></colgroup><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Owner</th><th scope="col">Columns</th><th scope="col">Sensitivity</th><th scope="col">Checks declared</th></tr></thead><tbody>' +
+    return scroller(label, '<table class="regtable"><colgroup><col style="width:18%"><col style="width:26%"><col style="width:16%"><col style="width:10%"><col style="width:17%"><col style="width:13%"></colgroup><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Owner</th><th scope="col">Columns</th><th scope="col">Sensitivity</th><th scope="col">Checks declared</th></tr></thead><tbody>' +
       rows.map(contractRow).join("") + "</tbody></table>");
   }
 
@@ -469,7 +470,7 @@
         }).join("") + "</div>";
     }).join("");
     var room = $("main").clientWidth || width;
-    var zoom = ui.zoom || Math.max(0.6, Math.min(1, (room - 16) / width));
+    var zoom = ui.zoom || Math.max(narrow() ? 1 : 0.6, Math.min(1, (room - 16) / width));
     ui.shownZoom = zoom;
     var tool = function (action, label, on) { return button("pill", action, label, on === undefined ? "" : ' aria-pressed="' + on + '"'); };
     var focused = ui.focus && !!state.model;
@@ -502,7 +503,7 @@
           return "<tr" + (r.selected ? ' class="selected"' : "") + ' id="t-' + esc(r.table + "." + r.col) + '" tabindex="-1"><td class="name">' + esc(r.col) + '<div class="mute" style="font-weight:400">' + esc(r.table) + (r.selected ? " (selected column)" : "") + "</div>" +
             (data.tables[r.table] ? tableIds(r.table).map(function (fqn) { return '<code class="tid">' + esc(fqn).replace(/\./g, ".<wbr>") + "</code>"; }).join("") : "") + "</td>" +
             '<td style="overflow-wrap:anywhere">' + (from ? "<div>" + from + "</div>" : "") + '<div lang="fr">' + esc(r.how) + "</div>" + (L.showSql(data, { e: r.sql, n: r.col, logic: r.logic }, ui.sql) ? "<pre>" + esc(r.sql) + "</pre>" : "") + "</td>" +
-            '<td style="width:130px;text-align:right">' + (r.level ? level(r.level) : "") + marks(r.marks) + missing(r.missing) + "<div><small>" + esc(pii(r.pii)) + "</small></div><div><small>" + esc(LOGIC_TEXT[r.logic] || "") + "</small></div>" +
+            '<td class="meta">' + (r.level ? level(r.level) : "") + marks(r.marks) + missing(r.missing) + "<div><small>" + esc(pii(r.pii)) + "</small></div><div><small>" + esc(LOGIC_TEXT[r.logic] || "") + "</small></div>" +
             (tr.below && !r.selected && r.level > tr.declared ? '<span class="mark bad">Higher than selected</span>' : "") + "</td></tr>";
         }).join("") + "</tbody></table>", true);
     });
@@ -763,8 +764,9 @@
       }
       /* Sur le registre, le seg du contenu pilote deja le groupement : pas de doublon dans l'arbre. */
       var treeSeg = state.view === "contracts" ? "" : groupSeg();
-      tree.innerHTML = treeSeg + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
+      tree.innerHTML = button("secondary treetoggle", "tree", "Contracts", 'id="treetoggle" aria-expanded="' + !!ui.tree + '"') + treeSeg + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
       tree.scrollTop = treeScroll;
+      tree.classList.toggle("closed", !ui.tree);
     }
 
     var side = $("side");
@@ -798,10 +800,19 @@
     document.title = (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
+  function toggleSide(name) {
+    var opened = ui.side !== name;
+    ui.side = opened ? name : null;
+    render();
+    var next = opened ? $("side").querySelector("button") : document.querySelector('header [data-do="' + name + '"]');
+    if (next) next.focus();
+  }
+
   var actions = {
     home: function () { ui.filter = ""; $("search").value = ""; closePalette(); go({ model: null, column: null, view: "info" }); },
     view: function (el) { go({ view: el.dataset.view }); },
-    open: function (el) { if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
+    tree: function () { ui.tree = !ui.tree; render(); },
+    open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
     /* Une couche de l'accueil ouvre le registre reduit a elle. */
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
@@ -856,8 +867,8 @@
     zoomin: function () { ui.zoom = Math.min(1.3, ui.shownZoom + 0.15); render(); },
     zoomout: function () { ui.zoom = Math.max(0.45, ui.shownZoom - 0.15); render(); },
     reset: function () { ui.expanded = {}; ui.zoom = 0; go({ column: null }); },
-    settings: function () { ui.side = ui.side === "settings" ? null : "settings"; render(); },
-    business: function () { ui.side = ui.side === "business" ? null : "business"; render(); },
+    settings: function () { toggleSide("settings"); },
+    business: function () { toggleSide("business"); },
     toggle: function (el) {
       var key = el.dataset.key;
       ui[key] = !ui[key];
@@ -958,6 +969,9 @@
       var chosen = document.getElementById("opt-" + ui.choice);
       if (chosen) chosen.click();
     }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && ui.side && !$("query").open && event.target !== $("search")) { event.preventDefault(); toggleSide(ui.side); }
   });
   document.addEventListener("keydown", function (event) {
     var combo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";

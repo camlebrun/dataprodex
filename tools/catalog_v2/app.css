@@ -77,6 +77,8 @@ main.fill{display:flex;flex-direction:column;overflow:hidden}
 .page{padding:20px 24px;display:flex;flex-direction:column;gap:12px}
 .review td.go{text-align:right;white-space:nowrap}
 table.home td.name{width:210px}
+.trace .grow td.meta{width:130px;text-align:right}
+#tree .treetoggle{display:none}
 h1{margin:0;font-size:24px;overflow-wrap:anywhere}
 h2{margin:0;font-size:17px}
 h3{margin:12px 0 4px;font-size:15px}
@@ -165,20 +167,40 @@ pre{margin:8px 0;padding:10px;border-radius:4px;background:#101828;color:#e6edf7
 dialog{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:20px;border:0;border-radius:8px;color:var(--ink)}
 dialog::backdrop{background:rgba(23,33,43,.55)}
 select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);border-radius:4px}
+/* Trace : liste et preuve empilees avant que la colonne centrale ne s'ecrase. */
+@media (max-width:1100px){
+  .trace{flex-direction:column;align-items:stretch;overflow:auto}
+  .collist{width:auto;max-height:220px}
+}
+/* Registre : en dessous de cette largeur les six colonnes defilent au lieu de se chevaucher. */
+@media (min-width:901px){
+  .regtable{min-width:900px}
+  .regtable td{overflow-wrap:anywhere}
+}
 @media (max-width:900px){
   /* Cibles tactiles 44 px (WCAG 2.1 AAA 2.5.5) sur les controles de navigation. */
   #tree button,#tree summary,.seg button,#tree .seg button,.pill,#tabs button{min-height:44px}
   .body,.trace{flex-direction:column;overflow:auto}
-  #tree,#side,.collist{width:auto;max-height:220px;border:0;border-bottom:1px solid var(--line)}
+  #tree,.collist{width:auto;max-height:220px;border:0;border-bottom:1px solid var(--line)}
   main{overflow:visible;flex:none}
   main.fill{height:80vh}
   .search{flex-direction:column}
   .facets{width:auto}
   #palette{position:fixed;top:56px;left:8px;right:8px}
-  table.columns thead{display:none}
-  table.columns tr,table.columns td{display:block;width:auto}
-  table.columns td{border-top:0;padding-block:3px}
-  table.columns tr{border-top:1px solid var(--line);padding:6px 0}
+  table.columns thead,table.regtable thead,table.home thead{display:none}
+  table.columns tbody,table.columns tr,table.columns td,table.regtable,table.regtable tbody,table.regtable tr,table.regtable td,table.home,table.home tbody,table.home tr,table.home td,
+  table.review,table.review tbody,table.review tr,table.review td,.trace .grow table,.trace .grow tbody,.trace .grow tr,.trace .grow td{display:block;width:auto}
+  table.columns td,table.regtable td,table.home td,table.review td,.trace .grow td{border-top:0;padding-block:3px}
+  table.columns tr,table.regtable tr,table.home tr,table.review tr,.trace .grow tr{border-top:1px solid var(--line);padding:6px 0}
+  .regtable colgroup{display:none}
+  .regtable td:nth-child(3){white-space:normal}
+  td[data-l]::before{content:attr(data-l) ": ";color:var(--mute)}
+  table.review td.go,.trace .grow td.meta{width:auto;text-align:left}
+  /* Settings et contexte metier : tiroir par-dessus la page, pas sous elle. */
+  #side{position:fixed;top:0;right:0;bottom:0;z-index:10;width:min(360px,100%);max-height:none;border:0;border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(23,33,43,.18)}
+  #tree .treetoggle{display:inline-flex;width:auto;min-height:44px;padding:0 14px}
+  #tree.closed{max-height:none;flex:none}
+  #tree.closed>:not(.treetoggle){display:none}
   .cols3{grid-template-columns:1fr}
   .step{border-right:0;border-bottom:1px solid var(--line)}
   .step:last-child{border-bottom:0}
