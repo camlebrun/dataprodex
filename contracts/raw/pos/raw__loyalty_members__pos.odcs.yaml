@@ -4,6 +4,9 @@ id: raw__loyalty_members__pos
 name: raw__loyalty_members__pos
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: pos
 tags: [raw, pos]
 description:

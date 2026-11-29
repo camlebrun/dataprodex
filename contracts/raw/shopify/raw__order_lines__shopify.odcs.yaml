@@ -5,6 +5,9 @@ id: raw__order_lines__shopify
 name: raw__order_lines__shopify
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: shopify
 tags:
 - raw
@@ -24,7 +27,7 @@ team:
   name: team-shopify
   description: Équipe propriétaire des contrats et de l'ingestion Shopify.
   members:
-  - username: '@org/team-shopify'
+  - username: "@org/team-shopify"
     role: owner
 support:
 - channel: data-shopify

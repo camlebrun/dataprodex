@@ -27,7 +27,9 @@ def test_config_absente_valeurs_par_defaut(tmp_path):
     assert cfg["settings"]["default"]["treeRaw"] is True
     assert cfg["settings"]["default"]["ai"] is False
     assert cfg["brand"]["accent"] == "#4b2fbf"
-    assert cfg["layers"] == {}
+    assert [l["id"] for l in cfg["layers_list"]] == ["raw", "core", "customer"]  # triptyque par defaut
+    assert cfg["layers"]["customer"]["label"] == "Customer"  # habillage resolu
+    assert cfg["counts"] == {} and cfg["systems"] == {}  # regles L001/L006 eteintes par defaut
 
 
 def test_init_cree_le_fichier(tmp_path):
@@ -76,7 +78,9 @@ kind: DataContract
 id: {id}
 name: {id}
 domain: {domain}
-"""
+customProperties:
+  - {{ property: layer, value: {layer}, vendor: dataprodex }}
+{flows_line}"""
 
 
 def _projet_avec_dossier_custom(tmp_path, contracts="odcs", flows="gouvernance/flux.yaml"):
@@ -85,11 +89,14 @@ def _projet_avec_dossier_custom(tmp_path, contracts="odcs", flows="gouvernance/f
     raw = tmp_path / contracts / "raw" / "shopify"
     raw.mkdir(parents=True)
     (raw / "raw__orders__shopify.odcs.yaml").write_text(
-        MINIMAL_CONTRACT.format(id="raw__orders__shopify", domain="shopify"), encoding="utf-8")
+        MINIMAL_CONTRACT.format(id="raw__orders__shopify", domain="shopify", layer="raw", flows_line=""),
+        encoding="utf-8")
     cust = tmp_path / contracts / "customer" / "sales"
     cust.mkdir(parents=True)
     (cust / "kpis_monthly.odcs.yaml").write_text(
-        MINIMAL_CONTRACT.format(id="kpis_monthly", domain="customer"), encoding="utf-8")
+        MINIMAL_CONTRACT.format(id="kpis_monthly", domain="sales", layer="customer",
+                                flows_line="  - { property: flows, value: [sales], vendor: dataprodex }\n"),
+        encoding="utf-8")
     flows_dir = (tmp_path / flows).parent
     flows_dir.mkdir(parents=True, exist_ok=True)
     (tmp_path / flows).write_text(

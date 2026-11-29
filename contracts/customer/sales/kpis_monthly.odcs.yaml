@@ -5,7 +5,11 @@ id: kpis_monthly
 name: kpis_monthly
 version: 3.0.0
 status: active
-domain: customer
+
+customProperties:
+  - { property: layer, value: customer, vendor: dataprodex }
+  - { property: flows, value: [sales], vendor: dataprodex }
+domain: sales
 tags: [customer]
 description:
   purpose: Indicateurs clients et CA net de retours TTC par mois, canal (store ou web) et magasin (store_code, WEB pour le web), pour le contrôle de gestion et le comex. Une ligne par mois x canal x magasin.
@@ -21,10 +25,10 @@ servers:
     dataset: customer
 
 team:
-  name: team-customer
+  name: team-sales
   description: Équipe propriétaire des contrats et des produits de données customer.
   members:
-    - username: "@org/team-customer"
+    - username: "@org/team-sales"
       role: owner
 
 support:

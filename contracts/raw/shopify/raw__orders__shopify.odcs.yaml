@@ -5,6 +5,9 @@ id: raw__orders__shopify
 name: raw__orders__shopify
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: shopify
 tags: [raw, shopify]
 description:

@@ -27,18 +27,32 @@ kind: CatalogConfig
 brand:
   accent: "#4b2fbf"
 
-# Habillage des couches (contracts-index.yaml porte l'ordre et la liste ; ici le libelle
-# et l'astuce affiches). Une couche non listee affiche son id tel quel.
+# Couches structurelles (docs/conventions.md) : liste ordonnee, l'ordre porte la semantique —
+# index 0 = couche source (miroirs des systemes externes), derniere = produits. Chaque contrat
+# declare sa couche dans customProperties (property: layer, vendor dataprodex) ; les dossiers
+# ne sont jamais lus. Un champ derivable de la position n'existe pas ici. noPii : couche
+# intermediaire sans donnee personnelle directe (L020, ecriture du hachage L012).
 layers:
-  raw:
+  - id: raw
     label: Sources
     hint: source tables
-  core:
+  - id: core
     label: Core
     hint: shared business rules
-  customer:
+    noPii: true
+  - id: customer
     label: Customer
     hint: ready for analysis
+
+# Decomptes attendus (regle L001, facultatifs) ; section absente = regle eteinte.
+# Par couche : total, puis la repartition par source pour la couche source.
+# counts:
+#   raw: { total: 15, shopify: 4 }
+
+# Systemes sources externes (regle L006), cites dans les transformSourceObjects des
+# contrats de la couche source : <systeme>#<objet>.<champ>.
+# systems:
+#   shopify: shopify_admin_api
 
 # Mention « demo » a cote des alertes de classification : reservee a un catalogue de demonstration.
 demo: false
@@ -46,7 +60,7 @@ demo: false
 # Chemins configurables : dossier des data contracts et fichiers de gouvernance.
 # Relatifs a la racine du projet, sans '..'.
 paths:
-  contracts: contracts     # dossier racine des contrats (*.odcs.yaml)
+  contracts: contracts     # dossier des contrats (*.odcs.yaml) ; l'organisation interne est libre
   flows: docs/flows.yaml    # declaration des flux metiers
   markings: docs/markings.yaml  # marquages de diffusion
 

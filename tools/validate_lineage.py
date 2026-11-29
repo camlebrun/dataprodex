@@ -1,35 +1,38 @@
 #!/usr/bin/env python3
 """Valide le lineage et les conventions des data contracts (voir docs/conventions.md).
 
+Les couches sont declarees dans dataprodex.config.yaml (tools/common.resolve_layers) et chaque
+contrat porte sa couche dans customProperties (property: layer, vendor dataprodex) : les dossiers
+ne sont jamais lus. L'ordre des couches porte la semantique (index 0 = source, derniere = produits).
+
 Regles (code dans la sortie) :
-  L001 decompte (15 raw dont 4/4/2/2/2/1 par source, 6 core, 5 customer) ; desactivable avec --no-count
-  L002 nommage raw / core / customer, id == name == nom de fichier, dossier source == domaine (raw)
+  L001 decompte par couche depuis la config (`counts:`, facultatif ; absent = regle eteinte) ; desactivable avec --no-count
+  L002 champ layer (customProperties) present et declare dans la config, nommage par couche, id == name == nom de fichier
   L003 references transformSourceObjects (contrat, objet, property, chemins imbriques)
-  L004 couches : un core lit des raw ou des core ; un customer ne lit que des core (sources et SQL)
+  L004 couches : une couche ne reference que les couches autorisees (derivees des positions) ; le SQL aussi
   L005 cycle dans le graphe de references
-  L006 lineage raw : chaque champ de premier niveau est `map` depuis 1 champ de la source externe
+  L006 couche source : chaque champ de premier niveau est `map` depuis 1 champ de la source externe
        (<systeme>#<objet>.<champ>), sauf meta_loaded_at / meta_source_file en `create` sans source
   L007 coherence de transformLogic (map / transform / create) et des sources
-  L008 transformLogic et transformDescription presents sur tout champ core et customer
-  L009 un contrat customer vit dans contracts/customer/<flux>/ avec <flux> declare dans docs/flows.yaml
+  L008 transformLogic et transformDescription presents sur tout champ des couches calculees
+  L009 les flux declares par un contrat (customProperties.flows) existent dans le fichier des flux (paths.flows)
   L010 PII : tag `pii` ET classification `C3`
   L011 map : renommage ou cast trivial uniquement
-  L012 *customer_key : regle canonique en core ; un customer reprend la cle d'un core sans la recalculer
-  L013 metadonnees (apiVersion, status, version, domain, servers, team, support)
+  L012 *customer_key : regle canonique dans les couches noPii ; reprise sans recalcul dans les autres couches calculees
+  L013 metadonnees (apiVersion, status, version, domain metier libre, servers, team-<domain>, support)
   L014 documentation et classification des properties
   L015 nommage des properties (snake_case, suffixes _at/_date/_amount/_eur/is_/has_ vs type physique)
   L016 *customer_key : classification C2 et tag pseudonymized
   L017 description du contrat (purpose, usage, limitations) et des objets : 350 caracteres maximum (5 lignes)
   L018 objet de schema : physicalType table|view ; customProperties loadStrategy (full_refresh|incremental|append) facultatif,
        incrementalKey (property existante) obligatoire si incremental
-  L019 chaque objet d'un contrat core declare au moins une property primaryKey
-  L020 aucun e-mail en core : ni property `email`, ni tag pii, ni classification C3
-  L021 marquages de diffusion (docs/markings.yaml) : vocabulaire fermé (tout tag de colonne hors
+  L019 chaque objet d'une couche intermediaire declare au moins une property primaryKey
+  L020 aucune donnee personnelle directe dans les couches noPii (config layers, noPii: true)
+  L021 marquages de diffusion (docs/markings.yaml) : vocabulaire ferme (tout tag de colonne hors
        pii/pseudonymized/pii_potential doit y être déclaré) et transmission transitive : une colonne
        dérivée d'une colonne marquée porte le marquage
   L022 customProperties.snapshotColumn d'un objet : désigne une property primaryKey DATE de l'objet
-  L023 contracts-index.yaml (racine) a jour : rendu exact de tools/build_index.py (`make index`) ;
-       tout flux de contracts/customer/<flux>/ doit etre declare dans docs/flows.yaml
+  L023 contracts-index.yaml (racine) a jour : rendu exact de tools/build_index.py (`make index`)
 
 Code retour 1 s'il y a au moins une erreur.
 """
@@ -42,23 +45,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
-from tools.common import CONTRACT_GLOB, REPO_ROOT, contracts_dir, find_contracts, load_flows, load_yaml
+from tools.common import CONTRACT_GLOB, REPO_ROOT, Layers, contracts_dir, find_contracts, load_flows, load_yaml, resolve_layers
 
-RAW_COUNTS = {"shopify": 4, "pos": 4, "ga4": 2, "googleads": 2, "metaads": 2, "finance": 1}
-CORE_COUNT = 6
-CUSTOMER_COUNT = 5
-SOURCES = tuple(RAW_COUNTS)
 STATUSES = ("proposed", "draft", "active", "deprecated", "retired")
 CLASSIFICATIONS = ("C0", "C1", "C2", "C3")  # confidentialite : public, interne, confidentiel, restreint
 PII_TAG = "pii"
 PII_CLASSIFICATION = "C3"
 PII_TAGS = ("pii", "pseudonymized", "pii_potential")  # tags de colonne hors marquages de diffusion
 TECH_FIELDS = ("meta_loaded_at", "meta_source_file")
-# Systeme source externe cite dans transformSourceObjects d'un raw : <systeme>#<objet>.<champ>.
-RAW_SYSTEMS = {"shopify": "shopify_admin_api", "pos": "pos_export", "ga4": "ga4_bigquery_export", "googleads": "googleads_api", "metaads": "metaads_api", "finance": "finance_export"}
-DERIVED_LAYERS = ("core", "customer")  # couches calculees : lineage par colonne vers le depot
-READS = {"core": ("raw", "core"), "customer": ("core",)}  # L004 : couches lisibles par couche
-READS_LABEL = {"core": "des raw ou des core", "customer": "des core"}
+LAYER_PROP = "layer"  # customProperties racine : couche du contrat (vendor dataprodex)
+FLOWS_PROP = "flows"  # customProperties racine : flux metiers du contrat (liste)
 LOGICS = ("map", "transform", "create")
 OBJECT_TYPES = ("table", "view")
 LOAD_STRATEGIES = ("full_refresh", "incremental", "append")
@@ -66,9 +62,6 @@ API_VERSION = "v3.2.0"
 DESCRIPTION_MAX = 350  # caracteres : 5 lignes dans le catalogue
 
 SNAKE = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*"
-RAW_RE = re.compile(rf"^raw__(?P<table>{SNAKE})__(?P<source>[a-z0-9]+)$")
-CUSTOMER_RE = re.compile(rf"^{SNAKE}$")
-CORE_RE = re.compile(r"^core__[a-z0-9_]+$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 REF_RE = re.compile(r"^(?P<contract>[^#\s]+)#(?P<obj>[^.\s#]+)\.(?P<path>[^\s#]+)$")
 
@@ -84,9 +77,6 @@ CUSTOMER_KEY_SQL_RE = re.compile(  # la meme regle, cherchee dans un SQL complet
 )
 CUSTOMER_KEY_RE = re.compile(CUSTOMER_KEY_SQL_RE.pattern + "$")
 HASHED_KEY = "customer_key"  # suffixe : customer_key, user_id_customer_key
-# L004 : tables que le SQL d'une couche n'a pas le droit de lire (datasets raw_<source>, customer).
-FORBIDDEN_SQL = {"core": re.compile(r"\bcustomer\.[a-z_]"), "customer": re.compile(r"\braw_[a-z0-9]+\.[a-z_]")}
-
 # map : identifiant (renommage) ou [SAFE_]CAST(identifiant AS type), rien d'autre.
 TRIVIAL_MAP_RE = re.compile(
     r"^\s*(?:(?:SAFE_)?CAST\(\s*[A-Za-z_][\w.]*\s+AS\s+[A-Za-z0-9_]+\s*\)|[A-Za-z_][\w.]*)\s*$",
@@ -109,8 +99,9 @@ class Contract:
     path: Path
     rel: str
     data: dict
-    layer: str  # raw | core | customer | other
-    folder: str  # source pour raw, flux metier pour customer, vide pour core
+    layer: str | None  # couche declaree par le contrat (customProperties.layer) ; None = manquante/inconnue
+    flows: list[str]  # flux metiers declares par le contrat (customProperties.flows)
+    source: str  # systeme source (3e segment de l'id : raw__<table>__<source>), vide sinon
 
     @property
     def cid(self):
@@ -124,20 +115,11 @@ class Prop:
     top: bool  # property de premier niveau d'un objet
 
 
-def load_contracts(root: Path) -> tuple[list[Contract], list[Err]]:
+def load_contracts(root: Path, layers: Layers) -> tuple[list[Contract], list[Err]]:
+    """Charge les contrats ; la couche vient du champ customProperties.layer, jamais du dossier."""
     contracts, errors = [], []
-    base = contracts_dir(root)  # dossier configurable (paths.contracts)
     for p in find_contracts(root):
         rel = p.relative_to(root).as_posix()
-        parts = p.relative_to(base).parts
-        if len(parts) == 3 and parts[0] == "raw":
-            layer, folder = "raw", parts[1]
-        elif len(parts) == 3 and parts[0] == "customer":
-            layer, folder = "customer", parts[1]
-        elif len(parts) == 2 and parts[0] == "core":
-            layer, folder = "core", ""
-        else:
-            layer, folder = "other", ""
         try:
             data = load_yaml(p)
         except Exception as exc:  # noqa: BLE001
@@ -146,7 +128,24 @@ def load_contracts(root: Path) -> tuple[list[Contract], list[Err]]:
         if not isinstance(data, dict):
             errors.append(Err("L002", rel, "le contrat doit etre un objet YAML"))
             continue
-        contracts.append(Contract(p, rel, data, layer, folder))
+        layer = custom_prop(data, LAYER_PROP)
+        declared = ", ".join(layers.ids)
+        if not isinstance(layer, str) or not layer:
+            errors.append(Err("L002", rel, f"champ layer manquant (customProperties, vendor dataprodex ; couches declarees : {declared})"))
+            layer = None
+        elif layers.idx(layer) is None:
+            errors.append(Err("L002", rel, f"layer '{layer}' inconnue (couches declarees : {declared})"))
+            layer = None
+        flows = custom_prop(data, FLOWS_PROP)
+        if isinstance(flows, str):
+            flows = [flows]
+        if not isinstance(flows, list) or not all(isinstance(f, str) for f in flows):
+            if flows is not None:
+                errors.append(Err("L002", rel, "champ flows : liste de flux attendue (customProperties.flows)"))
+            flows = []
+        cid = data.get("id")
+        source = cid.split("__")[2] if isinstance(cid, str) and cid.count("__") >= 2 else ""
+        contracts.append(Contract(p, rel, data, layer, list(flows), source))
     return contracts, errors
 
 
@@ -210,58 +209,56 @@ def sources_of(node: dict) -> list:
 # ---------------------------------------------------------------- regles
 
 
-def check_count(contracts: list[Contract]) -> list[Err]:
+def check_count(contracts: list[Contract], layers: Layers) -> list[Err]:
+    """L001 : decomptes declares dans la config (`counts:`) ; section absente = regle eteinte."""
     errs = []
-    raw = [c for c in contracts if c.layer == "raw"]
-    cust = [c for c in contracts if c.layer == "customer"]
-    if len(raw) != sum(RAW_COUNTS.values()):
-        errs.append(Err("L001", "contracts/raw", f"{len(raw)} contrat(s) raw trouve(s), {sum(RAW_COUNTS.values())} attendus"))
-    for src, expected in RAW_COUNTS.items():
-        n = sum(1 for c in raw if c.folder == src)
+    for lid, spec in layers.counts.items():
+        expected = spec.get("total", 0)
+        n = sum(1 for c in contracts if c.layer == lid)
         if n != expected:
-            errs.append(Err("L001", f"contracts/raw/{src}", f"{n} contrat(s) trouve(s), {expected} attendus"))
-    core = [c for c in contracts if c.layer == "core"]
-    if len(core) != CORE_COUNT:
-        errs.append(Err("L001", "contracts/core", f"{len(core)} contrat(s) core trouve(s), {CORE_COUNT} attendus"))
-    if len(cust) != CUSTOMER_COUNT:
-        errs.append(Err("L001", "contracts/customer", f"{len(cust)} contrat(s) customer trouve(s), {CUSTOMER_COUNT} attendus"))
+            errs.append(Err("L001", f"layers:{lid}", f"{n} contrat(s) '{lid}' trouve(s), {expected} attendus (config counts:)"))
+        for key, want in spec.items():
+            if key == "total":
+                continue
+            n = sum(1 for c in contracts if c.layer == lid and c.source == key)
+            if n != want:
+                errs.append(Err("L001", f"layers:{lid}/{key}", f"{n} contrat(s) trouve(s), {want} attendus (config counts:)"))
     return errs
 
 
-def check_naming(c: Contract) -> list[Err]:
+def check_naming(c: Contract, layers: Layers) -> list[Err]:
     errs = []
+    if c.layer is None:
+        return errs  # erreur L002 deja emise au chargement ; pas de nommage a controler sans couche
     stem = c.path.name[: -len(".odcs.yaml")]
     cid, name = c.cid, c.data.get("name")
-    if c.layer == "other":
-        return [Err("L002", c.rel, "emplacement invalide: attendu contracts/raw/<source>/, contracts/core/ ou contracts/customer/<flux>/")]
+    lid = c.layer
     if cid != stem:
         errs.append(Err("L002", c.rel, f"id '{cid}' different du nom de fichier '{stem}'"))
     if name != cid:
         errs.append(Err("L002", c.rel, f"name '{name}' different de id '{cid}'"))
     if not isinstance(cid, str):
         return errs + [Err("L002", c.rel, "id manquant ou non texte")]
-    if c.layer == "raw":
-        if c.folder not in SOURCES:
-            errs.append(Err("L002", c.rel, f"dossier source '{c.folder}' inconnu (attendu: {', '.join(SOURCES)})"))
-        m = RAW_RE.match(cid)
+    if layers.is_source(lid):
+        m = re.fullmatch(rf"{re.escape(lid)}__(?P<table>{SNAKE})__(?P<source>[a-z0-9]+)", cid)
         if not m:
-            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas raw__<table>__<source>"))
-        elif m["source"] != c.folder:
-            errs.append(Err("L002", c.rel, f"source '{m['source']}' du nom differente du dossier '{c.folder}'"))
-    elif c.layer == "core":
-        if not CORE_RE.match(cid):
-            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas core__<nom>"))
+            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas {lid}__<table>__<source>"))
+    elif layers.is_last(lid):
+        others = [x for x in layers.ids if x != lid]
+        prefixed = next((x for x in others if cid.startswith(f"{x}__")), None)
+        if prefixed:
+            errs.append(Err("L002", c.rel, f"id '{cid}' ne peut pas porter le prefixe d'une autre couche ('{prefixed}__')"))
+        if not re.fullmatch(SNAKE, cid) or "__" in cid:
+            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas <nom> en snake_case, sans '__'"))
     else:
-        if cid.startswith("raw__"):
-            errs.append(Err("L002", c.rel, "un contrat customer ne peut pas porter le prefixe raw__"))
-        if not CUSTOMER_RE.match(cid) or "__" in cid:
-            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas <objet> en snake_case, sans '__'"))
+        if not re.fullmatch(rf"{re.escape(lid)}__(?P<name>{SNAKE})", cid):
+            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas {lid}__<nom>"))
     return errs
 
 
-def check_metadata(c: Contract) -> list[Err]:
+def check_metadata(c: Contract, layers: Layers) -> list[Err]:
     errs, d = [], c.data
-    if c.layer == "other":
+    if c.layer is None:
         return errs
     if d.get("apiVersion") != API_VERSION:
         errs.append(Err("L013", c.rel, f"apiVersion '{d.get('apiVersion')}' (attendu {API_VERSION})"))
@@ -271,17 +268,17 @@ def check_metadata(c: Contract) -> list[Err]:
         errs.append(Err("L013", c.rel, f"status '{d.get('status')}' hors de {', '.join(STATUSES)}"))
     if not isinstance(d.get("version"), str) or not SEMVER_RE.match(d["version"]):
         errs.append(Err("L013", c.rel, f"version '{d.get('version')}' n'est pas du semver MAJOR.MINOR.PATCH"))
-    expected_domain = c.folder if c.layer == "raw" else c.layer
-    if d.get("domain") != expected_domain:
-        errs.append(Err("L013", c.rel, f"domain '{d.get('domain')}' (attendu '{expected_domain}')"))
-    expected_dataset = f"raw_{c.folder}" if c.layer == "raw" else c.layer
+    domain = d.get("domain")  # champ metier libre (voir docs/conventions.md) : snake_case, plus d'echo de couche
+    if not isinstance(domain, str) or not re.fullmatch(SNAKE, domain):
+        errs.append(Err("L013", c.rel, f"domain '{domain}' : champ metier libre en snake_case requis"))
+    expected_dataset = layers.dataset(c.layer, c.source)
     servers = d.get("servers") if isinstance(d.get("servers"), list) else []
     bq = [s for s in servers if isinstance(s, dict) and s.get("type") == "bigquery"]
     if not bq or not any(s.get("dataset") == expected_dataset for s in bq):
         errs.append(Err("L013", c.rel, f"servers: serveur bigquery avec dataset '{expected_dataset}' attendu"))
     team = d.get("team")
-    if not isinstance(team, dict) or team.get("name") != f"team-{expected_domain}":
-        errs.append(Err("L013", c.rel, f"team.name doit valoir 'team-{expected_domain}' (objet Team ODCS)"))
+    if not isinstance(team, dict) or team.get("name") != f"team-{domain}":
+        errs.append(Err("L013", c.rel, f"team.name doit valoir 'team-{domain}' (objet Team ODCS)"))
     elif not any(isinstance(m, dict) and m.get("role") == "owner" for m in team.get("members") or []):
         errs.append(Err("L013", c.rel, "team.members doit contenir un membre avec role 'owner'"))
     if not isinstance(d.get("support"), list) or not d.get("support"):
@@ -313,7 +310,7 @@ def check_load_strategy(c: Contract) -> list[Err]:
 
 def check_docs(c: Contract) -> list[Err]:
     errs, d = [], c.data
-    if c.layer == "other":
+    if c.layer is None:
         return errs
     desc = d.get("description")
     if not isinstance(desc, dict) or not str(desc.get("purpose", "")).strip():
@@ -352,9 +349,9 @@ CUSTOMER_TYPE_RULES = (
 )
 
 
-def check_property_names(c: Contract) -> list[Err]:
+def check_property_names(c: Contract, layers: Layers) -> list[Err]:
     errs: list[Err] = []
-    if c.layer == "other":
+    if c.layer is None:
         return errs
     for p in all_props(c):
         name = str(p.node.get("name", ""))
@@ -362,7 +359,7 @@ def check_property_names(c: Contract) -> list[Err]:
         if not PROP_NAME_RE.match(name):
             errs.append(Err("L015", where, f"nom '{name}' : snake_case minuscule ASCII, commence par une lettre"))
             continue
-        if c.layer not in DERIVED_LAYERS or not p.top:
+        if not (c.layer and layers.derived(c.layer)) or not p.top:
             continue
         ptype = str(p.node.get("physicalType", "")).upper()
         for kind, token, types in CUSTOMER_TYPE_RULES:
@@ -374,9 +371,9 @@ def check_property_names(c: Contract) -> list[Err]:
     return errs
 
 
-def check_customer_key_class(c: Contract) -> list[Err]:
+def check_customer_key_class(c: Contract, layers: Layers) -> list[Err]:
     errs: list[Err] = []
-    if c.layer not in DERIVED_LAYERS:
+    if not (c.layer and layers.derived(c.layer)):
         return errs
     for p in all_props(c):
         if not str(p.node.get("name", "")).endswith(HASHED_KEY):
@@ -400,10 +397,12 @@ def check_pii(c: Contract) -> list[Err]:
     return errs
 
 
-def check_raw_transform(c: Contract) -> list[Err]:
-    """L006 : chaque champ de premier niveau d'un raw porte son lineage vers la source externe."""
+def check_raw_transform(c: Contract, layers: Layers) -> list[Err]:
+    """L006 : chaque champ de premier niveau d'un contrat de la couche source porte son lineage externe."""
     errs = []
-    system = RAW_SYSTEMS.get(c.folder)
+    system = layers.systems.get(c.source)
+    if system is None:
+        return [Err("L006", c.rel, f"source '{c.source}' absente de la section systems: du fichier de config")]
     for p in all_props(c):
         if not p.top:
             continue
@@ -433,20 +432,24 @@ def check_raw_transform(c: Contract) -> list[Err]:
 
 
 def check_primary_key(c: Contract) -> list[Err]:
-    """L019 : le grain d'un core est declare par une cle primaire."""
+    """L019 : le grain d'une couche intermediaire est declare par une cle primaire."""
     return [
-        Err("L019", f"{c.rel} {obj.get('name', '?')}", "un objet core a au moins une property primaryKey")
+        Err("L019", f"{c.rel} {obj.get('name', '?')}", "un objet de couche intermediaire a au moins une property primaryKey")
         for obj in schema_objects(c)
         if not any(isinstance(p, dict) and p.get("primaryKey") for p in obj.get("properties") or [])
     ]
 
 
-def reuses_core_key(expr: str, name: str, srcs: list, by_id: dict[str, Contract]) -> bool:
-    """L012 : un customer reprend la cle d'un core telle quelle, le hachage n'est ecrit qu'en core."""
+def reuses_hashed_key(expr: str, name: str, srcs: list, by_id: dict[str, Contract], layers: Layers) -> bool:
+    """L012 : la cle hachee est reprise telle quelle d'une couche noPii (le hachage n'y est ecrit qu'une fois)."""
     if not re.fullmatch(rf"(?:\w+\.)?{re.escape(name)}", expr):
         return False
     matches = [REF_RE.match(str(src)) for src in srcs]
-    return any(m and m["path"] == name and by_id.get(m["contract"]) and by_id[m["contract"]].layer == "core" for m in matches)
+    return any(
+        m and m["path"] == name and by_id.get(m["contract"])
+        and by_id[m["contract"]].layer in layers.no_pii_ids()
+        for m in matches
+    )
 
 
 def core_key_is_canonical(c: Contract, expr: str, name: str) -> bool:
@@ -457,9 +460,11 @@ def core_key_is_canonical(c: Contract, expr: str, name: str) -> bool:
     return expr == name and bool(CUSTOMER_KEY_SQL_RE.search(inputs))
 
 
-def check_layer_sql(c: Contract) -> list[Err]:
+def check_layer_sql(c: Contract, layers: Layers) -> list[Err]:
     """L004 : le SQL declare (transformInputs, transformExpression) respecte aussi les couches."""
-    forbidden = FORBIDDEN_SQL[c.layer]
+    forbidden = layers.forbidden_sql(c.layer)
+    if forbidden is None:
+        return []
     texts = [("transformInputs", custom_prop(c.data, "transformInputs"))]
     texts += [(p.path, custom_prop(p.node, "transformExpression")) for p in all_props(c)]
     return [
@@ -478,8 +483,8 @@ def check_no_email(c: Contract) -> list[Err]:
     ]
 
 
-def check_derived_fields(c: Contract, by_id: dict[str, Contract]) -> tuple[list[Err], set[str]]:
-    """L003, L004, L007, L008, L011, L012 pour un core ou un customer. Retourne aussi les ids references."""
+def check_derived_fields(c: Contract, by_id: dict[str, Contract], layers: Layers) -> tuple[list[Err], set[str]]:
+    """L003, L004, L007, L008, L011, L012 pour une couche calculee. Retourne aussi les ids references."""
     errs, referenced = [], set()
     for p in all_props(c):
         n, where = p.node, f"{c.rel} {p.path}"
@@ -510,10 +515,11 @@ def check_derived_fields(c: Contract, by_id: dict[str, Contract]) -> tuple[list[
         name = str(n.get("name", ""))
         if name.endswith(HASHED_KEY) and p.top:
             norm = re.sub(r"\s+", "", expr) if expr_ok else ""
-            if c.layer == "customer" and not reuses_core_key(norm, name, srcs, by_id):
-                errs.append(Err("L012", where, f"un customer reprend {name} d'un core sans le recalculer"))
-            if c.layer == "core" and not core_key_is_canonical(c, norm, name):
-                errs.append(Err("L012", where, f"{name} doit suivre la regle canonique: {CUSTOMER_KEY_CANONICAL}"))
+            if layers.no_pii(c.layer):
+                if not core_key_is_canonical(c, norm, name):
+                    errs.append(Err("L012", where, f"{name} doit suivre la regle canonique: {CUSTOMER_KEY_CANONICAL}"))
+            elif not reuses_hashed_key(norm, name, srcs, by_id, layers):
+                errs.append(Err("L012", where, f"{name} doit etre repris tel quel d'une couche noPii, sans le recalculer"))
         for ref in srcs:
             m = REF_RE.match(ref) if isinstance(ref, str) else None
             if not m:
@@ -524,8 +530,8 @@ def check_derived_fields(c: Contract, by_id: dict[str, Contract]) -> tuple[list[
                 errs.append(Err("L003", where, f"contrat '{m['contract']}' introuvable (reference '{ref}')"))
                 continue
             referenced.add(target.cid)
-            if target.layer not in READS[c.layer]:
-                errs.append(Err("L004", where, f"un {c.layer} ne reference que {READS_LABEL[c.layer]}, pas '{target.cid}'"))
+            if target.layer not in layers.reads(c.layer):
+                errs.append(Err("L004", where, f"un {c.layer} ne reference que {layers.reads_label(c.layer)}, pas '{target.cid}'"))
             obj = next((o for o in schema_objects(target) if o.get("name") == m["obj"]), None)
             if obj is None:
                 errs.append(Err("L003", where, f"objet de schema '{m['obj']}' introuvable dans '{target.cid}'"))
@@ -534,11 +540,14 @@ def check_derived_fields(c: Contract, by_id: dict[str, Contract]) -> tuple[list[
     return errs, referenced
 
 
-def check_flow_folder(c: Contract, root: Path) -> list[Err]:
+def check_flows(c: Contract, root: Path) -> list[Err]:
+    """L009 : les flux declares par le contrat (customProperties.flows) existent dans le fichier des flux."""
     allowed = tuple(load_flows(root))
-    if c.folder in allowed:
-        return []
-    return [Err("L009", c.rel, f"flux '{c.folder}' non declare dans le fichier des flux (paths.flows ; attendu parmi {', '.join(allowed)})")]
+    return [
+        Err("L009", c.rel, f"flux '{flow}' non declare dans le fichier des flux (paths.flows ; attendu parmi {', '.join(allowed)})")
+        for flow in c.flows
+        if flow not in allowed
+    ]
 
 
 def check_index(root: Path) -> list[Err]:
@@ -564,7 +573,7 @@ def marking_tags(root: Path) -> set[str]:
     return {m.get("tag") for m in load_yaml(path) or [] if isinstance(m, dict) and m.get("tag")}
 
 
-def check_markings(contracts: list[Contract], root: Path) -> list[Err]:
+def check_markings(contracts: list[Contract], root: Path, layers: Layers) -> list[Err]:
     """L021 : vocabulaire ferme et transmission transitive des marquages de diffusion."""
     errs: list[Err] = []
     vocabulary = marking_tags(root)
@@ -579,7 +588,7 @@ def check_markings(contracts: list[Contract], root: Path) -> list[Err]:
             declared[(c.cid, p.path)] = {t for t in tags if t in vocabulary}
     edges = []
     for c in contracts:
-        if c.layer not in DERIVED_LAYERS:
+        if not (c.layer and layers.derived(c.layer)):
             continue
         for p in all_props(c):
             # Y compris les properties imbriquees : un marquage ne doit pas pouvoir se perdre
@@ -648,31 +657,38 @@ def find_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
 
 
 def run(root: Path, count: bool = True) -> list[Err]:
-    contracts, errors = load_contracts(root)
+    layers = resolve_layers(root)
+    contracts, errors = load_contracts(root, layers)
     by_id = {c.cid: c for c in contracts if isinstance(c.cid, str)}
     if count:
-        errors += check_count(contracts)
+        errors += check_count(contracts, layers)
     graph: dict[str, set[str]] = {}
     for c in contracts:
-        errors += check_naming(c)
-        errors += check_metadata(c)
+        errors += check_naming(c, layers)
+        errors += check_metadata(c, layers)
         errors += check_docs(c)
         errors += check_load_strategy(c)
         errors += check_pii(c)
-        errors += check_property_names(c)
-        errors += check_customer_key_class(c)
-        if c.layer == "raw":
-            errors += check_raw_transform(c)
-        elif c.layer in DERIVED_LAYERS:
-            errs, referenced = check_derived_fields(c, by_id)
+        errors += check_property_names(c, layers)
+        errors += check_customer_key_class(c, layers)
+        errors += check_flows(c, root)
+        if c.layer is None:
+            continue  # L002 deja emis au chargement : aucune regle de couche ne peut s'appliquer
+        if layers.is_source(c.layer):
+            errors += check_raw_transform(c, layers)
+        elif layers.derived(c.layer):
+            errs, referenced = check_derived_fields(c, by_id, layers)
             errors += errs
-            errors += check_layer_sql(c)
-            errors += check_flow_folder(c, root) if c.layer == "customer" else check_primary_key(c) + check_no_email(c)
+            errors += check_layer_sql(c, layers)
+            if layers.is_intermediate(c.layer):
+                errors += check_primary_key(c)
+            if layers.no_pii(c.layer):
+                errors += check_no_email(c)
             if isinstance(c.cid, str):
                 graph[c.cid] = referenced
     for cycle in find_cycles(graph):
         errors.append(Err("L005", "contracts", f"cycle de references: {' -> '.join(cycle)}"))
-    errors += check_markings(contracts, root)
+    errors += check_markings(contracts, root, layers)
     for c in contracts:
         errors += check_snapshot_column(c)
     errors += check_index(root)

@@ -5,7 +5,11 @@ id: audiences
 name: audiences
 version: 3.0.0
 status: active
-domain: customer
+
+customProperties:
+  - { property: layer, value: customer, vendor: dataprodex }
+  - { property: flows, value: [audiences], vendor: dataprodex }
+domain: audiences
 tags: [customer]
 description:
   purpose: Audiences marketing à activer (exclusion acquisition, reactivation, retargeting, graine lookalike), uniquement pour des clients consentants. Une ligne par client (customer_key), segment et jour de calcul.
@@ -21,10 +25,10 @@ servers:
     dataset: customer
 
 team:
-  name: team-customer
+  name: team-audiences
   description: Équipe propriétaire des contrats et des produits de données customer.
   members:
-    - username: "@org/team-customer"
+    - username: "@org/team-audiences"
       role: owner
 
 support:

@@ -25,6 +25,7 @@ from tools.build_config import load_config
 from tools.build_index import build_index, render_index
 from tools.build_corpus import contract_closure, filter_data, filter_index, upstream_closure
 from tools.common import REPO_ROOT, load_markings, load_yaml
+from tools.common import resolve_layers
 from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts, schema_objects
 
 ASSETS = Path(__file__).parent / "catalog_v2"
@@ -266,7 +267,8 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         raise SystemExit(f"--profile inconnu : {profile!r} (attendu : {' ou '.join(PROFILES)})")
     profiles = (profile,) if profile else PROFILES
     manifest = build_manifest(root)
-    contracts = {c.cid: c for c in load_contracts(root)[0]}
+    layers = resolve_layers(root)
+    contracts = {c.cid: c for c in load_contracts(root, layers)[0]}
     index = build_index(root)  # section flows + flux de chaque produit customer (vue ?group=flow)
     edges = [[e["source"], e["sourceColumn"], e["target"], e["targetColumn"]] for e in manifest["lineage"]["edges"]]
 
@@ -297,9 +299,9 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         tables[tid] = {
             "path": node.get("path"), "fqn": node.get("relationName"), "version": meta.get("contractVersion"),
             "status": meta.get("contractStatus"), "team": meta.get("team"), "domain": meta.get("domain"),
-            "flow": contracts[tid].folder if contracts[tid].layer == "customer" else None,
+            "flow": contracts[tid].flows[0] if contracts[tid].flows else None,
             "layer": contracts[tid].layer,
-            "source": contracts[tid].folder if contracts[tid].layer == "raw" else None,
+            "source": contracts[tid].source if contracts[tid].layer and layers.is_source(contracts[tid].layer) else None,
             "load": meta.get("loadStrategy"), "type": meta.get("objectType"), "parts": parts,
             "grain": " / ".join(str(o["dataGranularityDescription"]) for o in objects[tid] if o.get("dataGranularityDescription")),
             "support": [[s.get("channel"), s.get("url")] for s in meta.get("support") or []],

@@ -52,7 +52,7 @@ flows: [sales]            # appartenance aux flux (décision 2)
 
 Règles de dérivation (un champ dérivable n'existe pas dans le YAML) :
 
-- `reads` implicite = couches d'index inférieur, plus elle-même si intermédiaire (reproduit exactement `READS` actuel : core lit raw+core, customer lit core, raw ne lit rien) ;
+- `reads` implicite = **la couche précédente, plus elle-même si intermédiaire** (reproduit exactement `READS` actuel : core lit raw+core, customer ne lit que core, raw ne lit rien — jamais « toutes les couches inférieures », un produit ne lit pas une source) ;
 - `naming` = préfixe `<id>__`, sauf la dernière couche (snake_case pur) ; la cohérence champ ↔ préfixe est contrôlée : un contrat `layer: gold` s'appelle `gold__<nom>`, divergence = L002 ;
 - pour la couche source, le système source = 3e segment de l'id (`raw__orders__shopify` → shopify), garanti par le pattern de nommage — pas de champ supplémentaire ;
 - `dataset` dérivé de la couche (`<id>_<source>` pour la source, `<id>` sinon) — c'est du physique (BigQuery), pas du métier ;
@@ -100,11 +100,10 @@ Preuves : `docs/adr/0001-maquette.html` (captures) et `docs/adr/0001-demo/demo.h
 
 ## Automatisation (golden standard, zéro étape manuelle)
 
-- `make check` = schéma + lineage strict + validation de la config layers ; `make test` = pytest (`tests/`, ajout `test_layers.py` + scénarios) + contrôles node + build catalogue ;
-- `make ci` = check + test + golden, point d'entrée unique d'une CI GitHub Actions (`.github/workflows/ci.yml`) ;
-- `make golden` = gate de rétrocompatibilité : `contracts-index.yaml` et `catalog.json` régénérés doivent être identiques octet pour octet (hors `generated_at`) ;
-- `make test-scenarios` = pytest sur copies temporaelles du repo (4e couche inconnue → L002 ; renommage core→silver + config adaptée → 0 erreur ; config invalide → invariants rejetés) ;
-- `make fixture-alt` = projet factice à 4 couches (bronze/silver/gold/marts) prouvant le support N couches sans toucher au code.
+- `make check` = schéma + lineage strict (la validation de la config `layers:` vit dans `load_config`, fail-fast) ; `make test` = pytest (`tests/test_layers.py` : résolution, invariants, mode sans couches, fermeture L002, scénario complet de renommage core→silver → 0 erreur) + contrôles node + build catalogue ;
+- `make ci` = check + test + golden, point d'entrée unique de la CI (`.github/workflows/ci.yml`) ;
+- `make golden` = gate de qualité du build (`tools/check_golden.py`) : build **déterministe** (deux passes produisent la même charge utile), dist cohérent avec le build courant, index commis à jour — `dist/` n'étant pas commis, la rétrocompatibilité octet pour octet se vérifie par le déterminisme ;
+- les scénarios (couche inconnue → L002, renommage → 0 erreur, N=4 au niveau des règles dérivées) vivent dans `tests/test_layers.py` plutôt qu'en cibles make séparées : un seul runner, `make ci` les couvre.
 
 ## Références
 

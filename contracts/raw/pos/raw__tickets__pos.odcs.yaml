@@ -4,6 +4,9 @@ id: raw__tickets__pos
 name: raw__tickets__pos
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: pos
 tags: [raw, pos]
 description:

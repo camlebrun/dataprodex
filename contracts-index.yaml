@@ -13,7 +13,7 @@ layers:
 contracts:
 - id: core__ad_spend
   name: core__ad_spend
-  domain: core
+  domain: marketing
   layer: core
   path: contracts/core/core__ad_spend.odcs.yaml
   reads:
@@ -24,7 +24,7 @@ contracts:
   - metaads
 - id: core__campaigns
   name: core__campaigns
-  domain: core
+  domain: marketing
   layer: core
   path: contracts/core/core__campaigns.odcs.yaml
   reads:
@@ -35,7 +35,7 @@ contracts:
   - metaads
 - id: core__customers
   name: core__customers
-  domain: core
+  domain: sales
   layer: core
   path: contracts/core/core__customers.odcs.yaml
   reads:
@@ -47,7 +47,7 @@ contracts:
   - shopify
 - id: core__sales_events
   name: core__sales_events
-  domain: core
+  domain: sales
   layer: core
   path: contracts/core/core__sales_events.odcs.yaml
   reads:
@@ -62,7 +62,7 @@ contracts:
   - shopify
 - id: core__targets
   name: core__targets
-  domain: core
+  domain: finance
   layer: core
   path: contracts/core/core__targets.odcs.yaml
   reads:
@@ -71,7 +71,7 @@ contracts:
   - finance
 - id: core__web_events
   name: core__web_events
-  domain: core
+  domain: web
   layer: core
   path: contracts/core/core__web_events.odcs.yaml
   reads:
@@ -84,7 +84,7 @@ contracts:
   - shopify
 - id: acquisition_monthly
   name: acquisition_monthly
-  domain: customer
+  domain: acquisition
   layer: customer
   path: contracts/customer/acquisition/acquisition_monthly.odcs.yaml
   reads:
@@ -102,7 +102,7 @@ contracts:
   - shopify
 - id: audiences
   name: audiences
-  domain: customer
+  domain: audiences
   layer: customer
   path: contracts/customer/audiences/audiences.odcs.yaml
   reads:
@@ -116,7 +116,7 @@ contracts:
   - shopify
 - id: comex_monthly
   name: comex_monthly
-  domain: customer
+  domain: sales
   layer: customer
   path: contracts/customer/sales/comex_monthly.odcs.yaml
   reads:
@@ -132,7 +132,7 @@ contracts:
   - shopify
 - id: kpis_monthly
   name: kpis_monthly
-  domain: customer
+  domain: sales
   layer: customer
   path: contracts/customer/sales/kpis_monthly.odcs.yaml
   reads:
@@ -143,7 +143,7 @@ contracts:
   - shopify
 - id: ventes_france_monthly
   name: ventes_france_monthly
-  domain: customer
+  domain: sales
   layer: customer
   path: contracts/customer/sales/ventes_france_monthly.odcs.yaml
   reads:

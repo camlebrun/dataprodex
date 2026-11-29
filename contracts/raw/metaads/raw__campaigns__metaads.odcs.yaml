@@ -5,6 +5,9 @@ id: raw__campaigns__metaads
 name: raw__campaigns__metaads
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: metaads
 tags: [raw, metaads]
 description:

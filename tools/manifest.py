@@ -9,6 +9,7 @@ import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tools.common import resolve_layers
 from tools.validate_lineage import all_props, custom_prop, load_contracts, schema_objects, sources_of
 
 SCHEMA_VERSION = "odcs-v3.2.0"
@@ -59,7 +60,8 @@ def _parse_ref(ref: str) -> tuple[str, str, str] | None:
 
 
 def build_manifest(root: Path) -> dict:
-    contracts, errors = load_contracts(root)
+    layers = resolve_layers(root)
+    contracts, errors = load_contracts(root, layers)
     if errors:
         raise SystemExit("Contrats illisibles :\n" + "\n".join(str(e) for e in errors))
     multi = {c.cid: len(schema_objects(c)) > 1 for c in contracts}
@@ -100,7 +102,7 @@ def build_manifest(root: Path) -> dict:
                     "transformDescription": node.get("transformDescription"),
                     "transformExpression": custom_prop(node, "transformExpression"),
                     # Les sources d'un raw sont hors catalogue (aucune arete) : on les expose telles quelles.
-                    "externalSources": (sources_of(node) or None) if c.layer == "raw" else None,
+                    "externalSources": (sources_of(node) or None) if c.layer and layers.is_source(c.layer) else None,
                 }.items()
                 if v is not None
             }
@@ -154,7 +156,7 @@ def build_manifest(root: Path) -> dict:
             "id": c.cid,
             "name": c.cid,
             "fullName": c.cid,
-            "nodeType": "source" if c.layer == "raw" else "model",
+            "nodeType": "source" if c.layer and layers.is_source(c.layer) else "model",
             "materialized": "table",
             "modelType": "unknown",
             "database": srv.get("project"),

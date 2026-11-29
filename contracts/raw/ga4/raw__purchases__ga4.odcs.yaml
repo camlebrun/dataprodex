@@ -5,6 +5,9 @@ id: raw__purchases__ga4
 name: raw__purchases__ga4
 version: 1.0.1
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: ga4
 tags:
 - raw
@@ -24,7 +27,7 @@ team:
   name: team-ga4
   description: Équipe propriétaire des contrats et de l'ingestion GA4.
   members:
-  - username: '@org/team-ga4'
+  - username: "@org/team-ga4"
     role: owner
 support:
 - channel: data-ga4
