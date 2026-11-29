@@ -90,8 +90,12 @@ def _validate(data: dict) -> dict:
         defaults.setdefault(key, value)
     settings["default"] = defaults
 
+    demo = data.get("demo", False)
+    if not isinstance(demo, bool):
+        _fail("demo doit être un booléen")
+
     paths = _validate_paths(data)
-    return {"brand": brand, "layers": layers, "settings": settings, "paths": paths}
+    return {"brand": brand, "layers": layers, "settings": settings, "paths": paths, "demo": demo}
 
 
 def load_config(root: Path) -> dict:

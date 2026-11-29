@@ -150,3 +150,17 @@ def test_chemin_markings_configurable(tmp_path):
     (tmp_path / "gouvernance").mkdir()
     (tmp_path / "gouvernance" / "marquages.yaml").write_text("- tag: x\n  label: X\n  short: X\n", encoding="utf-8")
     assert load_markings(tmp_path)[0]["tag"] == "x"
+
+
+def test_mention_demo_eteinte_par_defaut(tmp_path):
+    assert load_config(tmp_path)["demo"] is False
+
+
+def test_mention_demo_activee_dans_ce_depot():
+    assert load_config(Path(__file__).resolve().parent.parent)["demo"] is True
+
+
+def test_mention_demo_non_booleenne_rejetee(tmp_path):
+    (tmp_path / CONFIG_FILE).write_text("demo: oui\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_config(tmp_path)

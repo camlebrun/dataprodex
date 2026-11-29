@@ -8,7 +8,7 @@
   var S = window.CatalogSearch;
   var PAGE = 50;
   var TYPES = [["all", "All"], ["contracts", "Contracts"], ["columns", "Columns"]];
-  var SENSITIVITY = [["C1", "C1"], ["C2", "C2"], ["C3", "C3"], ["pii", "Direct PII"], ["pseudonymized", "Pseudonymised"]]
+  var SENSITIVITY = [["C1", "C1"], ["C2", "C2"], ["C3", "C3"], ["pii", "Direct PII"], ["pseudonymized", "Pseudonymised"], ["pii_potential", "Potential PII"]]
     .concat(data.markings.map(function (m) { return [m.tag, m.short]; }));
   var ids = Object.keys(data.tables).sort();
   var LOGIC_TEXT = { map: "copied", transform: "computed", create: "created here" };
@@ -40,6 +40,7 @@
   state.group = L.resolveGroup(location.search, ui.groupDefault);
 
   function $(id) { return document.getElementById(id); }
+  function narrow() { return window.matchMedia("(max-width:900px)").matches; }
   /* Sous-corpus (make corpus FLOW=...) : dire ce qui manque, et retirer le contexte metier absent. */
   if (data.corpus) {
     $("corpus").textContent = "Subset: " + data.corpus.flow + ", " + data.corpus.included + " of " + data.corpus.total +
@@ -69,8 +70,10 @@
     var t = data.tables[id];
     return t.queries.length ? t.queries.map(function (q) { return q.fqn; }) : t.fqn ? [t.fqn] : [];
   }
+  var demo = !!(data.config && data.config.demo);
+  function demoNote() { return demo ? " (intentional, for the demo)" : ""; }
   function filterSelect() {
-    var options = [["", "All data"], ["personal", "Personal data"], ["c3", "Classified (C3 and above)"]]
+    var options = [["", "All data"], ["personal", "Personal data"], ["potential", "Potential PII"], ["c3", "Classified (C3 and above)"]]
       .concat(data.markings.map(function (m) { return [m.tag, m.label]; }));
     return '<label class="filter">Show <select id="filter">' + options.map(function (o) {
       return '<option value="' + esc(o[0]) + '"' + (ui.filter === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
@@ -124,7 +127,7 @@
     var total = bad.reduce(function (n, id) { return n + flagged(id).length; }, 0);
     if (!total) return "";
     return '<details class="alert"' + attr("key", key) + (ui.open[key] ? " open" : "") + "><summary>Forbidden classification: " +
-      plural(total, "column") + " in " + plural(bad.length, "contract") + " (intentional, for the demo)</summary><ul>" + bad.map(function (id) {
+      plural(total, "column") + " in " + plural(bad.length, "contract") + demoNote() + "</summary><ul>" + bad.map(function (id) {
         return "<li>" + button("link", "open", esc(id + ": " + flagged(id).map(function (c) { return c.n; }).join(", ")), attr("model", id)) + "</li>";
       }).join("") + "</ul></details>";
   }
@@ -185,9 +188,9 @@
     var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
     var pseudo = t.cols.some(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; });
     return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' + button("link", "open", esc(id), attr("model", id)) +
-      '</td><td lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) + "</td><td>" + esc(t.team) + "</td><td>" + t.cols.length +
-      "</td><td>" + level(maxLevel(id)) + ' <span class="mute">' + (direct ? direct + " direct PII" : pseudo ? "pseudonymised" : "") + "</span>" +
-      (flagged(id).length ? '<br><span class="mark bad">Forbidden</span>' : "") + (tableMarks(id).length ? "<br>" + marks(tableMarks(id)) : "") + "</td><td>" + t.checks.length + "</td></tr>";
+      '</td><td data-l="What it holds" lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) + '</td><td data-l="Owner">' + esc(t.team) + '</td><td data-l="Columns">' + t.cols.length +
+      '</td><td data-l="Sensitivity">' + level(maxLevel(id)) + ' <span class="mute">' + (direct ? direct + " direct PII" : pseudo ? "pseudonymised" : "") + "</span>" +
+      (flagged(id).length ? '<br><span class="mark bad">Forbidden</span>' : "") + (tableMarks(id).length ? "<br>" + marks(tableMarks(id)) : "") + '</td><td data-l="Checks declared">' + t.checks.length + "</td></tr>";
   }
 
   /* Filtre par source systeme (raw__<table>__<source>) : cases a cocher, comme les facettes de recherche. */
@@ -207,7 +210,7 @@
 
   /* Colonnes de largeur fixe : les sections du registre s'alignent entre elles. */
   function contractTable(label, rows) {
-    return scroller(label, '<table class="regtable"><colgroup><col style="width:18%"><col style="width:30%"><col style="width:12%"><col style="width:7%"><col style="width:18%"><col style="width:15%"></colgroup><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Owner</th><th scope="col">Columns</th><th scope="col">Sensitivity</th><th scope="col">Checks declared</th></tr></thead><tbody>' +
+    return scroller(label, '<table class="regtable"><colgroup><col style="width:18%"><col style="width:26%"><col style="width:16%"><col style="width:10%"><col style="width:17%"><col style="width:13%"></colgroup><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Owner</th><th scope="col">Columns</th><th scope="col">Sensitivity</th><th scope="col">Checks declared</th></tr></thead><tbody>' +
       rows.map(contractRow).join("") + "</tbody></table>");
   }
 
@@ -222,54 +225,52 @@
       }).join("") + "</div>", true);
   }
 
-  function layerStrip() {
-    var fromConfig = (data.config && data.config.layers) || {};
-    return '<div class="cols3 homestats">' + L.layersOf(data).map(function (lid, layer) {
-      var label = L.layerLabel(data, layer);
-      var hint = (fromConfig[lid] && fromConfig[lid].hint) || lid;
-      return button("step", "layercontracts",
-        "<strong>" + esc(label) + '</strong><span class="big">' + inLayer(ids, layer).length + "</span>contracts" +
-        '<div class="mute">' + esc(hint) + "</div>", attr("layer", label));
-    }).join("") + "</div>";
-  }
-
+  /* Chaque ligne dit son motif et ouvre la preuve : la trace, ou la fiche a la colonne (action
+     "result") pour une PII potentielle, dont la mention n'apparait que la. */
   function reviewRows(list, action) {
-    if (!list.length) return "<p>Nothing to review.</p>";
-    return "<table><tbody>" + list.map(function (r) {
+    if (!list.length) return '<p class="inner">Nothing to review.</p>';
+    return '<table class="review"><tbody>' + list.map(function (r) {
       var open = attr("model", r.table) + attr("column", r.col);
       return '<tr class="clickable" data-do="' + action + '"' + open + '><td class="name">' +
-        button("link", action, esc(r.table + "." + r.col), open) + '</td><td style="text-align:right;white-space:nowrap">' +
-        button("link", action, action === "trace" ? "Trace" : "Lineage", open) + "</td></tr>";
+        button("link", action, esc(r.table + "." + r.col), open) + "</td><td>" + esc(r.why) + '</td><td class="go">' +
+        button("link", action, action === "trace" ? "Trace" : "Open column", open) + "</td></tr>";
     }).join("") + "</tbody></table>";
   }
 
-  function homeView() {
+  function reviewPanels() {
     var lists = L.review(data);
-    var html = '<div class="page"><div class="homehero"><h1>Data contracts you can <span class="accent">actually read</span>.</h1><p class="mute">' + ids.length +
-      " contracts. Declared in the contracts, nothing here is measured.</p>" + layerStrip() +
-      '<div class="ctas">' + button("primary", "contracts", "Explore the catalog") +
-      button("secondary", "lineage", "See the lineage") + "</div></div>" + alertHtml("homealert");
+    return panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, "trace"), true) +
+      panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "result"), true) +
+      panel("homeMissing", "Missing markings", plural(lists.missing.length, "column") + " to fix", reviewRows(lists.missing, "trace"), true);
+  }
+
+  function customerTables() {
     var customers = ids.filter(function (id) { return !!L.flowOf(data, id); });
-    if (customers.length) {
-      html += panel("homeCustomers", "Customer tables", "the starting point for analysis",
-        scroller("Customer tables", '<table><thead><tr><th scope="col">Name</th><th scope="col">Personal data</th><th scope="col">Comes from</th><th scope="col">Notice</th></tr></thead><tbody>' +
-        customers.map(function (id) {
-          var t = data.tables[id];
-          var up = L.upstreamOf(data, id);
-          var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
-          var pseudo = t.cols.filter(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; }).length;
-          var notice = (flagged(id).length ? '<span class="mark bad">Forbidden</span>' : "") + marks(tableMarks(id));
-          return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' +
-            button("link", "open", esc(id), attr("model", id)) + "</td><td>" +
-            esc(direct ? plural(direct, "direct PII column") : pseudo ? plural(pseudo, "pseudonymised column") : "None declared") +
-            "</td><td>" + plural(up.sources, "source") + ", " + plural(up.core, "core table") + " " +
-            button("link", "lineage", "Lineage", attr("model", id)) + "</td><td>" + notice + "</td></tr>";
-        }).join("") + "</tbody></table>"), true);
-    }
-    html += panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, "lineage"), true);
-    html += panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "lineage"), true);
-    html += panel("homeMissing", "Missing markings", lists.missing.length ? plural(lists.missing.length, "column") + " to fix" : "none today", reviewRows(lists.missing, "lineage"), true);
-    html += personalBlock();
+    if (!customers.length) return "";
+    return panel("homeCustomers", "Customer tables", "the starting point for analysis",
+      scroller("Customer tables", '<table class="home"><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Personal data</th><th scope="col">Comes from</th><th scope="col">Notice</th></tr></thead><tbody>' +
+      customers.map(function (id) {
+        var t = data.tables[id];
+        var up = L.upstreamOf(data, id);
+        var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
+        var pseudo = t.cols.filter(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; }).length;
+        var notice = (flagged(id).length ? '<span class="mark bad">Forbidden</span>' : "") + marks(tableMarks(id));
+        return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' +
+          button("link", "open", esc(id), attr("model", id)) + '</td><td data-l="What it holds" lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) +
+          '</td><td data-l="Personal data">' +
+          esc(direct ? plural(direct, "direct PII column") : pseudo ? plural(pseudo, "pseudonymised column") : "None declared") +
+          '</td><td data-l="Comes from">' + plural(up.sources, "source") + ", " + plural(up.core, "core table") + " " +
+          button("link", "lineage", "Lineage", attr("model", id)) + "</td><td>" + notice + "</td></tr>";
+      }).join("") + "</tbody></table>"), true);
+  }
+
+  /* Un accueil par profil : memes donnees, une question differente. */
+  function homeView() {
+    var steward = ui.profile === "steward";
+    var html = '<div class="page"><div><h1>' + (steward ? "To review" : "Find the right table") + '</h1><p class="mute">' + ids.length +
+      " contracts. Declared in the contracts, nothing here is measured.</p></div>";
+    if (steward) return html + reviewPanels() + personalBlock() + "</div>";
+    html += alertHtml("homealert") + customerTables() + personalBlock();
     var recent = ui.recent.filter(function (id) { return Object.prototype.hasOwnProperty.call(data.tables, id); });
     if (recent.length) {
       html += panel("recent", "Recently viewed", "this browser only",
@@ -326,7 +327,7 @@
       [["One row is", t.grain], ["Owner", t.team], ["Status", t.status], ["Version", t.version], ["Highest level", maxLevel(id)]]
         .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="mute">' + x[0] + ":</span> <strong>" + esc(x[1]) + "</strong></span>"; }).join("") + "</div>" + (tableMarks(id).length ? "<div>" + marks(tableMarks(id)) + "</div>" : "") + "</div>";
     if (bad.length) {
-      html += '<details class="alert" open><summary>Forbidden classification: ' + plural(bad.length, "column") + " below the data it comes from (intentional, for the demo)</summary><ul>" +
+      html += '<details class="alert" open><summary>Forbidden classification: ' + plural(bad.length, "column") + " below the data " + (bad.length === 1 ? "it comes" : "they come") + " from" + demoNote() + "</summary><ul>" +
         bad.map(function (c) {
           var text = esc(c.n + " is " + c.c + " but comes from " + c.below + " data.");
           return "<li>" + (ui.profile === "steward" ? button("link", "trace", text + " Open its trace.", attr("column", c.n)) : text) + "</li>";
@@ -469,7 +470,7 @@
         }).join("") + "</div>";
     }).join("");
     var room = $("main").clientWidth || width;
-    var zoom = ui.zoom || Math.max(0.6, Math.min(1, (room - 16) / width));
+    var zoom = ui.zoom || Math.max(narrow() ? 1 : 0.6, Math.min(1, (room - 16) / width));
     ui.shownZoom = zoom;
     var tool = function (action, label, on) { return button("pill", action, label, on === undefined ? "" : ' aria-pressed="' + on + '"'); };
     var focused = ui.focus && !!state.model;
@@ -502,7 +503,7 @@
           return "<tr" + (r.selected ? ' class="selected"' : "") + ' id="t-' + esc(r.table + "." + r.col) + '" tabindex="-1"><td class="name">' + esc(r.col) + '<div class="mute" style="font-weight:400">' + esc(r.table) + (r.selected ? " (selected column)" : "") + "</div>" +
             (data.tables[r.table] ? tableIds(r.table).map(function (fqn) { return '<code class="tid">' + esc(fqn).replace(/\./g, ".<wbr>") + "</code>"; }).join("") : "") + "</td>" +
             '<td style="overflow-wrap:anywhere">' + (from ? "<div>" + from + "</div>" : "") + '<div lang="fr">' + esc(r.how) + "</div>" + (L.showSql(data, { e: r.sql, n: r.col, logic: r.logic }, ui.sql) ? "<pre>" + esc(r.sql) + "</pre>" : "") + "</td>" +
-            '<td style="width:130px;text-align:right">' + (r.level ? level(r.level) : "") + marks(r.marks) + missing(r.missing) + "<div><small>" + esc(pii(r.pii)) + "</small></div><div><small>" + esc(LOGIC_TEXT[r.logic] || "") + "</small></div>" +
+            '<td class="meta">' + (r.level ? level(r.level) : "") + marks(r.marks) + missing(r.missing) + "<div><small>" + esc(pii(r.pii)) + "</small></div><div><small>" + esc(LOGIC_TEXT[r.logic] || "") + "</small></div>" +
             (tr.below && !r.selected && r.level > tr.declared ? '<span class="mark bad">Higher than selected</span>' : "") + "</td></tr>";
         }).join("") + "</tbody></table>", true);
     });
@@ -525,7 +526,7 @@
       }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The switcher on the page and the ?group= URL parameter override it.</p>' +
       (profiles.length ? "<h3>Profile</h3>" + '<div class="themes">' + profiles.map(function (p) {
         return button("", "profile", esc(p === "steward" ? "Data steward" : "Analyst"), attr("profile-id", p) + ' aria-pressed="' + (ui.profile === p) + '"');
-      }).join("") + '</div><p class="mute">Changes the home page only, and protects nothing: the whole catalog reaches this page whatever the profile.</p>' : "");
+      }).join("") + '</div><p class="mute">Changes the home page and adds the Trace tab for data stewards. It protects nothing: the whole catalog reaches this page whatever the profile.</p>' : "");
   }
 
   function queryDialog(index) {
@@ -534,8 +535,8 @@
     $("query").innerHTML = '<div class="row spread"><h2>Query ' + esc(state.model) + "</h2>" + button("secondary", "closequery", "Close") + "</div>" +
       (queries.length > 1 ? '<p><label>Table <select id="querytable">' + queries.map(function (x, i) { return '<option value="' + i + '"' + (x === q ? " selected" : "") + ">" + esc(x.table) + "</option>"; }).join("") + "</select></label></p>" : "") +
       "<p><strong>" + esc(data.db) + "</strong> " + esc(q.fqn) + "</p>" +
-      (flagged(state.model).length ? '<div class="alert" role="status"><strong>Demo.</strong> ' + plural(flagged(state.model).length, "column") +
-        " of this contract is intentionally classified below its source; the starting query serves them as they are. Fix the contract before trusting a real result.</div>" : "") +
+      (flagged(state.model).length ? '<div class="alert" role="status"><strong>' + (demo ? "Demo." : "Forbidden classification.") + "</strong> " + plural(flagged(state.model).length, "column") +
+        " of this contract " + (flagged(state.model).length === 1 ? "is " : "are ") + (demo ? "intentionally " : "") + "classified below the source; the starting query serves the data as it is. Fix the contract before trusting " + (demo ? "a real" : "the") + " result.</div>" : "") +
       (q.sql ? '<pre id="sql">' + esc(q.sql) + "</pre>" : '<div class="alert">No query is proposed: every column of this table is restricted.</div>') +
       (q.excluded.length ? "<p>Left out of the query: " + esc(q.excluded.map(function (e) { return e.col + " (" + e.why + ")"; }).join(", ")) + ".</p>" : "") +
       '<p class="row">' + (q.sql ? button("primary", "copysql", "Copy query") : "") + (q.url ? '<a class="secondary" href="' + esc(q.url) + '" target="_blank" rel="noopener">Open in ' + esc(data.db) + "</a>" : "") + '<span id="sqlcopied" aria-live="polite"></span></p>';
@@ -763,8 +764,9 @@
       }
       /* Sur le registre, le seg du contenu pilote deja le groupement : pas de doublon dans l'arbre. */
       var treeSeg = state.view === "contracts" ? "" : groupSeg();
-      tree.innerHTML = treeSeg + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
+      tree.innerHTML = button("secondary treetoggle", "tree", "Contracts", 'id="treetoggle" aria-expanded="' + !!ui.tree + '"') + treeSeg + treeBody + (list.length ? "" : "<p>No contract matches. " + button("link", "clear", "Clear filters") + "</p>");
       tree.scrollTop = treeScroll;
+      tree.classList.toggle("closed", !ui.tree);
     }
 
     var side = $("side");
@@ -789,7 +791,8 @@
     } else if (state.view === "contracts") {
       main.innerHTML = register();
     } else if (state.view === "trace") {
-      main.innerHTML = state.model ? traceView(state.model) : '<div class="page"><p>Select a contract to see where each column comes from.</p></div>';
+      main.innerHTML = state.model ? traceView(state.model) : '<div class="page"><div><h1>Trace</h1><p class="mute">Pick a column to review, or open any contract from ' +
+        button("link", "contracts", "All contracts") + ".</p></div>" + reviewPanels() + "</div>";
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
@@ -797,10 +800,19 @@
     document.title = (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
+  function toggleSide(name) {
+    var opened = ui.side !== name;
+    ui.side = opened ? name : null;
+    render();
+    var next = opened ? $("side").querySelector("button") : document.querySelector('header [data-do="' + name + '"]');
+    if (next) next.focus();
+  }
+
   var actions = {
     home: function () { ui.filter = ""; $("search").value = ""; closePalette(); go({ model: null, column: null, view: "info" }); },
     view: function (el) { go({ view: el.dataset.view }); },
-    open: function (el) { if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
+    tree: function () { ui.tree = !ui.tree; render(); },
+    open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
     /* Une couche de l'accueil ouvre le registre reduit a elle. */
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
@@ -855,8 +867,8 @@
     zoomin: function () { ui.zoom = Math.min(1.3, ui.shownZoom + 0.15); render(); },
     zoomout: function () { ui.zoom = Math.max(0.45, ui.shownZoom - 0.15); render(); },
     reset: function () { ui.expanded = {}; ui.zoom = 0; go({ column: null }); },
-    settings: function () { ui.side = ui.side === "settings" ? null : "settings"; render(); },
-    business: function () { ui.side = ui.side === "business" ? null : "business"; render(); },
+    settings: function () { toggleSide("settings"); },
+    business: function () { toggleSide("business"); },
     toggle: function (el) {
       var key = el.dataset.key;
       ui[key] = !ui[key];
@@ -957,6 +969,9 @@
       var chosen = document.getElementById("opt-" + ui.choice);
       if (chosen) chosen.click();
     }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && ui.side && !$("query").open && event.target !== $("search")) { event.preventDefault(); toggleSide(ui.side); }
   });
   document.addEventListener("keydown", function (event) {
     var combo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";

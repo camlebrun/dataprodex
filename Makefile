@@ -91,6 +91,7 @@ test: catalog
 	node --check tools/catalog_v2/logic.js
 	node --check tools/catalog_v2/search.js
 	node --check tools/catalog_v2/ai/ask.js
+	node tools/catalog_v2/test_logic.mjs
 	node tools/catalog_v2/ai/test_ask.mjs
 	node tools/catalog_v2/ai/eval.mjs dist/catalog-v2/catalog.json
 	node tools/catalog_v2/functions/test_404.mjs
