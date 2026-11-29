@@ -102,7 +102,8 @@
       (state.layer || []).forEach(function (v) { params.append("layer", v); });
       (state.source || []).forEach(function (v) { params.append("source", v); });
     }
-    if (state.group && state.group !== "layer") params.set("group", state.group);
+    /* Le groupement couche/flux ne concerne pas la recherche : on ne le traine pas dans son URL. */
+    if (state.group && state.group !== "layer" && state.view !== "search") params.set("group", state.group);
     var text = params.toString();
     return text ? "?" + text : "?";
   }

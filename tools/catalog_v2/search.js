@@ -188,12 +188,19 @@
     var index = indexOf(data);
     var wanted = slots(index, text);
     var key = tokens(text).join(" ");
+    /* Sans requete mais avec des filtres actifs : la recherche devient navigable (browse des
+       contrats/colonnes filtres), sinon une URL comme ?view=search&type=columns&source=shopify
+       resterait une impasse ("tapez un mot"). */
+    var filtersOn = ((options.layer || []).length + (options.team || []).length + (options.sens || []).length +
+      (options.source || []).length + (options.type && options.type !== "all" ? 1 : 0)) > 0;
     var matched = [];
     if (wanted.length) {
       index.entries.forEach(function (e) {
         var m = matchEntry(e, wanted, key);
         if (m) matched.push(m);
       });
+    } else if (filtersOn) {
+      index.entries.forEach(function (e) { matched.push({ entry: e, quality: 0, tier: 0, named: 0 }); });
     }
     matched.sort(order);
 

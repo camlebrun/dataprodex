@@ -623,7 +623,9 @@
     /* Sur petit ecran les filtres sont replies, sinon ils repoussent les resultats hors de vue. */
     var openFacets = ui.open.facets === undefined ? !window.matchMedia("(max-width:900px)").matches : ui.open.facets;
     var chosen = state.layer.length + state.team.length + state.sens.length + state.source.length;
-    var html = '<div class="page"><h1 id="results-title" tabindex="-1">' + (state.q.trim() ? plural(found.total, "result") + " for “" + esc(state.q) + "”" : "Search") + "</h1>" +
+    var html = '<div class="page"><h1 id="results-title" tabindex="-1">' + (state.q.trim()
+      ? plural(found.total, "result") + " for “" + esc(state.q) + "”"
+      : found.total ? plural(found.total, "result") + " (filtered)" : "Search") + "</h1>" +
       '<div class="row types">' + TYPES.map(function (t) {
         return button("pill", "type", t[1] + " " + found.counts[t[0]], ' id="type-' + t[0] + '"' + attr("type", t[0]) + ' aria-pressed="' + (state.type === t[0]) + '"');
       }).join("") + '</div><div class="search"><details class="facets"' + attr("key", "facets") + (openFacets ? " open" : "") + "><summary>Filters" + (chosen ? " (" + chosen + ")" : "") + "</summary>" +
