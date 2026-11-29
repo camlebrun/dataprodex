@@ -85,7 +85,7 @@ Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camilleleb
 - **Search** across contracts, columns and descriptions (`/` or `Ctrl+K`).
 - **Lineage**, column by column: every column lists the upstream columns it is built from.
 - **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build.
-- **Steward mode**: trace a column's declared classification against the highest upstream one, review missing markings.
+- **Two home pages**: analysts start from the customer tables; data stewards start from the columns to review, each with its reason, and trace a column's declared classification against the highest upstream one.
 - **Group by layer or by business flow**: `?view=contracts&group=flow` groups the Customer products by business flow in the register and in the side tree (flows declared in `docs/flows.yaml`); `group=layer` (default) is the Sources → Core → Customer view. Pure display parameter, read-only: the UI has no write action.
 - **Filter by source**: checkboxes on the register and the lineage (`?source=shopify&source=pos`); the graph narrows to the selected sources and everything downstream. Layer-agnostic: layers, flows and the source systems come from the generated index, so a project with more (or fewer) layers works out of the box.
 - **SaaS-grade 404s**: unknown views and paths serve a styled 404 page, not a blank one.

@@ -63,7 +63,7 @@
   /* Valeurs de filtre existant dans le catalogue ; les autres, venues d'une URL, sont ignorees. */
   function searchState(data, params) {
     var teams = Object.keys(data.tables).map(function (id) { return data.tables[id].team; });
-    var sens = ["C1", "C2", "C3", "pii", "pseudonymized"].concat((data.markings || []).map(function (m) { return m.tag; }));
+    var sens = ["C1", "C2", "C3", "pii", "pseudonymized", "pii_potential"].concat((data.markings || []).map(function (m) { return m.tag; }));
     var layers = layersOf(data).map(function (_, i) { return layerLabel(data, i); });
     var pick = function (name, known) { return params.getAll(name).filter(function (v) { return known.indexOf(v) >= 0; }); };
     var type = params.get("type");
@@ -140,6 +140,7 @@
     if (!filter) return true;
     if (filter === "personal") return !!(c.pii && c.pii.length);
     if (filter === "c3") return c.c === "C3";
+    if (filter === "potential") return (c.pii || []).indexOf("pii_potential") >= 0;
     return (c.marks || []).indexOf(filter) >= 0;
   }
 
@@ -335,9 +336,11 @@
     var lists = { below: [], potential: [], missing: [] };
     Object.keys(data.tables).sort().forEach(function (t) {
       data.tables[t].cols.forEach(function (c) {
-        if (c.below) lists.below.push({ table: t, col: c.n });
-        if ((c.pii || []).indexOf("pii_potential") >= 0) lists.potential.push({ table: t, col: c.n });
-        if ((c.missing || []).length) lists.missing.push({ table: t, col: c.n });
+        if (c.below) lists.below.push({ table: t, col: c.n, why: c.c + " from " + c.below });
+        if ((c.pii || []).indexOf("pii_potential") >= 0) lists.potential.push({ table: t, col: c.n, why: "potential PII, " + (c.c ? "classified " + c.c : "unclassified") });
+        if ((c.missing || []).length) lists.missing.push({ table: t, col: c.n, why: "missing " + c.missing.map(function (tag) {
+          return (data.markings || []).filter(function (m) { return m.tag === tag; }).map(function (m) { return m.short; })[0] || tag;
+        }).join(", ") });
       });
     });
     return lists;

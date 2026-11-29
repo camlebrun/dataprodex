@@ -75,12 +75,8 @@ main{flex:1;min-width:0;overflow:auto}
 main.fill{display:flex;flex-direction:column;overflow:hidden}
 #side{width:360px;flex:none;overflow:auto;padding:16px;border-left:1px solid var(--line);background:var(--surface)}
 .page{padding:20px 24px;display:flex;flex-direction:column;gap:12px}
-.homehero{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:8px;padding:28px 24px;background:var(--surface)}
-.homehero h1{font-size:32px}
-.homehero .accent{color:var(--accent)}
-.ctas{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
-.homestats{border:1px solid var(--line);border-radius:4px;overflow:hidden;max-width:640px;background:#fff}
-.homestats .step:hover{background:var(--sel)}
+.review td.go{text-align:right;white-space:nowrap}
+table.home td.name{width:210px}
 h1{margin:0;font-size:24px;overflow-wrap:anywhere}
 h2{margin:0;font-size:17px}
 h3{margin:12px 0 4px;font-size:15px}

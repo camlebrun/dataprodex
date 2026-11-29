@@ -8,7 +8,7 @@
   var S = window.CatalogSearch;
   var PAGE = 50;
   var TYPES = [["all", "All"], ["contracts", "Contracts"], ["columns", "Columns"]];
-  var SENSITIVITY = [["C1", "C1"], ["C2", "C2"], ["C3", "C3"], ["pii", "Direct PII"], ["pseudonymized", "Pseudonymised"]]
+  var SENSITIVITY = [["C1", "C1"], ["C2", "C2"], ["C3", "C3"], ["pii", "Direct PII"], ["pseudonymized", "Pseudonymised"], ["pii_potential", "Potential PII"]]
     .concat(data.markings.map(function (m) { return [m.tag, m.short]; }));
   var ids = Object.keys(data.tables).sort();
   var LOGIC_TEXT = { map: "copied", transform: "computed", create: "created here" };
@@ -72,7 +72,7 @@
   var demo = !!(data.config && data.config.demo);
   function demoNote() { return demo ? " (intentional, for the demo)" : ""; }
   function filterSelect() {
-    var options = [["", "All data"], ["personal", "Personal data"], ["c3", "Classified (C3 and above)"]]
+    var options = [["", "All data"], ["personal", "Personal data"], ["potential", "Potential PII"], ["c3", "Classified (C3 and above)"]]
       .concat(data.markings.map(function (m) { return [m.tag, m.label]; }));
     return '<label class="filter">Show <select id="filter">' + options.map(function (o) {
       return '<option value="' + esc(o[0]) + '"' + (ui.filter === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>";
@@ -224,54 +224,52 @@
       }).join("") + "</div>", true);
   }
 
-  function layerStrip() {
-    var fromConfig = (data.config && data.config.layers) || {};
-    return '<div class="cols3 homestats">' + L.layersOf(data).map(function (lid, layer) {
-      var label = L.layerLabel(data, layer);
-      var hint = (fromConfig[lid] && fromConfig[lid].hint) || lid;
-      return button("step", "layercontracts",
-        "<strong>" + esc(label) + '</strong><span class="big">' + inLayer(ids, layer).length + "</span>contracts" +
-        '<div class="mute">' + esc(hint) + "</div>", attr("layer", label));
-    }).join("") + "</div>";
-  }
-
+  /* Chaque ligne dit son motif et ouvre la preuve : la trace, ou la fiche a la colonne (action
+     "result") pour une PII potentielle, dont la mention n'apparait que la. */
   function reviewRows(list, action) {
-    if (!list.length) return "<p>Nothing to review.</p>";
-    return "<table><tbody>" + list.map(function (r) {
+    if (!list.length) return '<p class="inner">Nothing to review.</p>';
+    return '<table class="review"><tbody>' + list.map(function (r) {
       var open = attr("model", r.table) + attr("column", r.col);
       return '<tr class="clickable" data-do="' + action + '"' + open + '><td class="name">' +
-        button("link", action, esc(r.table + "." + r.col), open) + '</td><td style="text-align:right;white-space:nowrap">' +
-        button("link", action, action === "trace" ? "Trace" : "Lineage", open) + "</td></tr>";
+        button("link", action, esc(r.table + "." + r.col), open) + "</td><td>" + esc(r.why) + '</td><td class="go">' +
+        button("link", action, action === "trace" ? "Trace" : "Open column", open) + "</td></tr>";
     }).join("") + "</tbody></table>";
   }
 
-  function homeView() {
+  function reviewPanels() {
     var lists = L.review(data);
-    var html = '<div class="page"><div class="homehero"><h1>Data contracts you can <span class="accent">actually read</span>.</h1><p class="mute">' + ids.length +
-      " contracts. Declared in the contracts, nothing here is measured.</p>" + layerStrip() +
-      '<div class="ctas">' + button("primary", "contracts", "Explore the catalog") +
-      button("secondary", "lineage", "See the lineage") + "</div></div>" + alertHtml("homealert");
+    return panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, "trace"), true) +
+      panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "result"), true) +
+      panel("homeMissing", "Missing markings", plural(lists.missing.length, "column") + " to fix", reviewRows(lists.missing, "trace"), true);
+  }
+
+  function customerTables() {
     var customers = ids.filter(function (id) { return !!L.flowOf(data, id); });
-    if (customers.length) {
-      html += panel("homeCustomers", "Customer tables", "the starting point for analysis",
-        scroller("Customer tables", '<table><thead><tr><th scope="col">Name</th><th scope="col">Personal data</th><th scope="col">Comes from</th><th scope="col">Notice</th></tr></thead><tbody>' +
-        customers.map(function (id) {
-          var t = data.tables[id];
-          var up = L.upstreamOf(data, id);
-          var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
-          var pseudo = t.cols.filter(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; }).length;
-          var notice = (flagged(id).length ? '<span class="mark bad">Forbidden</span>' : "") + marks(tableMarks(id));
-          return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' +
-            button("link", "open", esc(id), attr("model", id)) + "</td><td>" +
-            esc(direct ? plural(direct, "direct PII column") : pseudo ? plural(pseudo, "pseudonymised column") : "None declared") +
-            "</td><td>" + plural(up.sources, "source") + ", " + plural(up.core, "core table") + " " +
-            button("link", "lineage", "Lineage", attr("model", id)) + "</td><td>" + notice + "</td></tr>";
-        }).join("") + "</tbody></table>"), true);
-    }
-    html += panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, "lineage"), true);
-    html += panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "lineage"), true);
-    html += panel("homeMissing", "Missing markings", lists.missing.length ? plural(lists.missing.length, "column") + " to fix" : "none today", reviewRows(lists.missing, "lineage"), true);
-    html += personalBlock();
+    if (!customers.length) return "";
+    return panel("homeCustomers", "Customer tables", "the starting point for analysis",
+      scroller("Customer tables", '<table class="home"><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Personal data</th><th scope="col">Comes from</th><th scope="col">Notice</th></tr></thead><tbody>' +
+      customers.map(function (id) {
+        var t = data.tables[id];
+        var up = L.upstreamOf(data, id);
+        var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
+        var pseudo = t.cols.filter(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; }).length;
+        var notice = (flagged(id).length ? '<span class="mark bad">Forbidden</span>' : "") + marks(tableMarks(id));
+        return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' +
+          button("link", "open", esc(id), attr("model", id)) + '</td><td data-l="What it holds" lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) +
+          '</td><td data-l="Personal data">' +
+          esc(direct ? plural(direct, "direct PII column") : pseudo ? plural(pseudo, "pseudonymised column") : "None declared") +
+          '</td><td data-l="Comes from">' + plural(up.sources, "source") + ", " + plural(up.core, "core table") + " " +
+          button("link", "lineage", "Lineage", attr("model", id)) + "</td><td>" + notice + "</td></tr>";
+      }).join("") + "</tbody></table>"), true);
+  }
+
+  /* Un accueil par profil : memes donnees, une question differente. */
+  function homeView() {
+    var steward = ui.profile === "steward";
+    var html = '<div class="page"><div><h1>' + (steward ? "To review" : "Find the right table") + '</h1><p class="mute">' + ids.length +
+      " contracts. Declared in the contracts, nothing here is measured.</p></div>";
+    if (steward) return html + reviewPanels() + personalBlock() + "</div>";
+    html += alertHtml("homealert") + customerTables() + personalBlock();
     var recent = ui.recent.filter(function (id) { return Object.prototype.hasOwnProperty.call(data.tables, id); });
     if (recent.length) {
       html += panel("recent", "Recently viewed", "this browser only",
@@ -527,7 +525,7 @@
       }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The switcher on the page and the ?group= URL parameter override it.</p>' +
       (profiles.length ? "<h3>Profile</h3>" + '<div class="themes">' + profiles.map(function (p) {
         return button("", "profile", esc(p === "steward" ? "Data steward" : "Analyst"), attr("profile-id", p) + ' aria-pressed="' + (ui.profile === p) + '"');
-      }).join("") + '</div><p class="mute">Changes the home page only, and protects nothing: the whole catalog reaches this page whatever the profile.</p>' : "");
+      }).join("") + '</div><p class="mute">Changes the home page and adds the Trace tab for data stewards. It protects nothing: the whole catalog reaches this page whatever the profile.</p>' : "");
   }
 
   function queryDialog(index) {
@@ -791,7 +789,8 @@
     } else if (state.view === "contracts") {
       main.innerHTML = register();
     } else if (state.view === "trace") {
-      main.innerHTML = state.model ? traceView(state.model) : '<div class="page"><p>Select a contract to see where each column comes from.</p></div>';
+      main.innerHTML = state.model ? traceView(state.model) : '<div class="page"><div><h1>Trace</h1><p class="mute">Pick a column to review, or open any contract from ' +
+        button("link", "contracts", "All contracts") + ".</p></div>" + reviewPanels() + "</div>";
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
