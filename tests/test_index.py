@@ -18,6 +18,10 @@ def test_index_lineage_reads():
         "raw__customers__shopify", "raw__loyalty_members__pos", "raw__orders__shopify",
         "raw__refunds__shopify", "raw__stores__pos", "raw__tickets__pos"]
     assert "reads" not in by_id["raw__orders__shopify"]  # un raw ne lit que des systèmes externes
+    # sources : systèmes d'origine, transitivement (fermeture sur reads)
+    assert by_id["core__campaigns"]["sources"] == ["googleads", "metaads"]
+    assert by_id["comex_monthly"]["sources"] == ["finance", "googleads", "metaads", "pos", "shopify"]
+    assert "sources" not in by_id["raw__orders__shopify"]  # un raw porte son `source`, pas `sources`
     # impact : qui lit core__sales_events (directement) se calcule depuis reads
     direct = {e["id"] for e in idx["contracts"] if "core__sales_events" in (e.get("reads") or [])}
     assert direct == {"core__customers", "acquisition_monthly", "audiences", "comex_monthly",

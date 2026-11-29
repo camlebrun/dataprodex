@@ -19,6 +19,9 @@ contracts:
   reads:
   - raw__ad_spend__googleads
   - raw__ad_spend__metaads
+  sources:
+  - googleads
+  - metaads
 - id: core__campaigns
   name: core__campaigns
   domain: core
@@ -27,6 +30,9 @@ contracts:
   reads:
   - raw__campaigns__googleads
   - raw__campaigns__metaads
+  sources:
+  - googleads
+  - metaads
 - id: core__customers
   name: core__customers
   domain: core
@@ -36,6 +42,9 @@ contracts:
   - core__sales_events
   - raw__customers__shopify
   - raw__loyalty_members__pos
+  sources:
+  - pos
+  - shopify
 - id: core__sales_events
   name: core__sales_events
   domain: core
@@ -48,6 +57,9 @@ contracts:
   - raw__refunds__shopify
   - raw__stores__pos
   - raw__tickets__pos
+  sources:
+  - pos
+  - shopify
 - id: core__targets
   name: core__targets
   domain: core
@@ -55,6 +67,8 @@ contracts:
   path: contracts/core/core__targets.odcs.yaml
   reads:
   - raw__targets__finance
+  sources:
+  - finance
 - id: core__web_events
   name: core__web_events
   domain: core
@@ -65,6 +79,9 @@ contracts:
   - raw__orders__shopify
   - raw__pages_views__ga4
   - raw__purchases__ga4
+  sources:
+  - ga4
+  - shopify
 - id: acquisition_monthly
   name: acquisition_monthly
   domain: customer
@@ -77,6 +94,12 @@ contracts:
   - core__sales_events
   - core__web_events
   flow: acquisition
+  sources:
+  - ga4
+  - googleads
+  - metaads
+  - pos
+  - shopify
 - id: audiences
   name: audiences
   domain: customer
@@ -87,6 +110,10 @@ contracts:
   - core__sales_events
   - core__web_events
   flow: audiences
+  sources:
+  - ga4
+  - pos
+  - shopify
 - id: comex_monthly
   name: comex_monthly
   domain: customer
@@ -97,6 +124,12 @@ contracts:
   - core__sales_events
   - core__targets
   flow: sales
+  sources:
+  - finance
+  - googleads
+  - metaads
+  - pos
+  - shopify
 - id: kpis_monthly
   name: kpis_monthly
   domain: customer
@@ -105,6 +138,9 @@ contracts:
   reads:
   - core__sales_events
   flow: sales
+  sources:
+  - pos
+  - shopify
 - id: ventes_france_monthly
   name: ventes_france_monthly
   domain: customer
@@ -114,6 +150,10 @@ contracts:
   - core__sales_events
   - core__targets
   flow: sales
+  sources:
+  - finance
+  - pos
+  - shopify
 - id: raw__targets__finance
   name: raw__targets__finance
   domain: finance

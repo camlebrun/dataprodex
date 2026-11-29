@@ -47,10 +47,36 @@ def build_index(root: Path) -> dict:
     contracts, _ = load_contracts(root)
     flow_meta = load_flows(root)
     known = {c.cid for c in contracts if isinstance(c.cid, str)}
+    # Lineage au niveau contrat, calcule en premier : reads (ids lus) puis sources (systemes
+    # d'origine, transitivement) ont besoin du graphe complet.
+    reads_of = {}
+    for c in contracts:
+        reads = _reads(c, known)
+        if reads:
+            reads_of[c.cid] = reads
+    raw_system = {c.cid: c.folder for c in contracts if c.layer == "raw"}
+    sources_cache: dict[str, set[str]] = {}
+
+    def systems_of(cid: str, seen: set[str]) -> set[str]:
+        """Systemes sources dont un contrat derive (fermeture transitive sur reads)."""
+        if cid in sources_cache:
+            return sources_cache[cid]
+        if cid in seen:  # L005 interdit les cycles ; garde-fou au cas ou
+            return set()
+        seen.add(cid)
+        if cid in raw_system:
+            out = {raw_system[cid]}
+        else:
+            out = set()
+            for target in reads_of.get(cid, []):
+                out |= systems_of(target, seen)
+        sources_cache[cid] = out
+        return out
+
     entries = []
     for c in sorted(contracts, key=lambda c: c.rel):
         entry = {"id": c.cid, "name": c.data.get("name"), "domain": c.data.get("domain"), "layer": c.layer, "path": c.rel}
-        reads = _reads(c, known)  # lineage au niveau contrat (ids lus directement)
+        reads = reads_of.get(c.cid, [])
         if reads:
             entry["reads"] = reads
         if c.layer == "raw":
@@ -59,6 +85,10 @@ def build_index(root: Path) -> dict:
             if c.folder not in flow_meta:
                 raise SystemExit(f"ERREUR: flux '{c.folder}' ({c.rel}) non déclaré dans {flows_file(root)}")
             entry["flow"] = c.folder
+        if c.layer in ("core", "customer"):
+            systems = sorted(systems_of(c.cid, set()))
+            if systems:
+                entry["sources"] = systems
         entries.append(entry)
     flows = []
     for fid, meta in flow_meta.items():
