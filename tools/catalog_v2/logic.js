@@ -105,6 +105,9 @@
     }
     if (state.view === "contracts") {
       (state.layer || []).forEach(function (v) { params.append("layer", v); });
+    }
+    /* Le filtre par source s'applique au registre, a l'arbre et au lineage : URL partageable. */
+    if (state.view === "contracts" || state.view === "lineage") {
       (state.source || []).forEach(function (v) { params.append("source", v); });
     }
     /* Le groupement couche/flux ne concerne pas la recherche : on ne le traine pas dans son URL. */

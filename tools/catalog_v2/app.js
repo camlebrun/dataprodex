@@ -90,7 +90,7 @@
   }
 
   function go(patch, replace) {
-    var next = { model: state.model, column: state.column, view: state.view, group: state.group || "layer" };
+    var next = { model: state.model, column: state.column, view: state.view, group: state.group || "layer", source: state.source || [] };
     if (state.view === "search") ["q", "type", "layer", "team", "sens", "source"].forEach(function (k) { next[k] = state[k]; });
     Object.keys(patch).forEach(function (k) { next[k] = patch[k]; });
     if (next.view === "contracts" && next.layer === undefined) next.layer = (state.view === "contracts" && state.layer) || [];
@@ -185,6 +185,7 @@
 
   /* Filtre par source systeme (raw__<table>__<source>) : cases a cocher, comme les facettes de recherche. */
   function sourceFilter() {
+    state.source = state.source || [];  // garde-fou : aucune vue ne doit crasher faute de filtre
     var sources = L.sourcesOf(data);
     if (!sources.length) return "";
     var counts = {};
