@@ -1,10 +1,23 @@
 # 03 — Analyst guide
 
+[All pages](README.md) — part **3** of 7
+
 You need a table, you want to know what is in it, where its columns come from, and whether
 you can use it. This page is the full walkthrough. Nothing here requires write access — the
 catalog is read-only by design.
 
 Terms in bold are defined in [02-concepts.md](02-concepts.md).
+
+## On this page
+
+- [Where you land: the analyst home](#where-you-land-the-analyst-home)
+- [Finding a table](#finding-a-table)
+- [Reading a contract page](#reading-a-contract-page)
+- [Following lineage](#following-lineage)
+- [Grouping and filtering](#grouping-and-filtering)
+- [Settings](#settings)
+- [Sharing what you found](#sharing-what-you-found)
+- [When something looks wrong](#when-something-looks-wrong)
 
 ## Where you land: the analyst home
 
@@ -19,8 +32,9 @@ stage, from sources to products; each stage opens the register narrowed to it.
 
 Three ways in, whichever you prefer:
 
-- **Search**: press `/` (or `Ctrl+K` / `Cmd+K`) anywhere. Search covers contracts, columns,
-  and descriptions; you can restrict it to contracts or columns only.
+- **Search**: press <kbd>/</kbd> (or <kbd>Ctrl</kbd> + <kbd>K</kbd>, <kbd>Cmd</kbd> + <kbd>K</kbd> on a Mac)
+  anywhere. Search covers contracts, columns, and descriptions; you can restrict it to
+  contracts or columns only.
 - **The register** ("All contracts"): every contract in the catalog, one row each.
 - **The side tree**: the full structure, grouped by layer or by business flow.
 
@@ -37,9 +51,12 @@ Each row of the register tells you:
 | Sensitivity | The highest classification, direct/pseudonymized PII badges, the `Forbidden` badge if any, diffusion markings |
 | Checks declared | The number of declared quality checks |
 
-Click a row to open the contract page. A red `Forbidden` badge means at least one column is
-classified below its sources — see the [steward guide](04-steward-guide.md) for what that
-means; as an analyst, treat it as "check before you build on this".
+Click a row to open the contract page.
+
+> [!WARNING]
+> A red `Forbidden` badge means at least one column is classified below its sources — see the
+> [steward guide](04-steward-guide.md) for what that means. As an analyst, treat it as
+> "check before you build on this".
 
 ## Reading a contract page
 
@@ -79,9 +96,10 @@ The **Lineage** view shows the graph of contracts: who reads whom, from sources 
   column-level lineage.
 - A **search filter** inside the lineage keeps only the matching nodes and columns.
 
-The graph is a picture, never the only access path: the same structure is always available
-in text — the side tree and the register carry it fully. Keyboard navigation works everywhere
-the mouse does; the graph carries a text equivalent for screen readers.
+> [!NOTE]
+> The graph is a picture, never the only access path: the same structure is always available
+> in text — the side tree and the register carry it fully. Keyboard navigation works
+> everywhere the mouse does; the graph carries a text equivalent for screen readers.
 
 ## Grouping and filtering
 
@@ -89,9 +107,10 @@ the mouse does; the graph carries a text equivalent for screen readers.
 
 In **Settings**, you group the register, tree, and lineage:
 
-- **By layer** (default): Sources → Core → Customer, one lane per layer in the graph.
-- **By business flow**: final products grouped by flow (acquisition, audiences, sales…), each
-  with its question and its team. A flow's lineage is its subgraph, read by depth.
+| Grouping | What you see |
+|---|---|
+| **By layer** (default) | Sources → Core → Customer, one lane per layer in the graph |
+| **By business flow** | Final products grouped by flow (acquisition, audiences, sales…), each with its question and its team; a flow's lineage is its subgraph, read by depth |
 
 ### Filter by source system
 
@@ -111,8 +130,9 @@ The *Data* filter restricts by sensitivity:
 | Classified (C3 and above) | Columns classified C3 or higher |
 | Classification TBD | Columns whose classification is not decided yet |
 
-These filters **inform**: a marking or a classification says what the data is declared to be;
-it protects nothing and replaces no authorization.
+> [!IMPORTANT]
+> These filters **inform**: a marking or a classification says what the data is declared to
+> be; it protects nothing and replaces no authorization.
 
 ## Settings
 
@@ -128,9 +148,10 @@ settings.
 
 ## Sharing what you found
 
-Every application state has its URL: filters, grouping, view, selected column. To share a
-search, a source-filtered lineage, or a contract page, **copy the URL as-is** — the recipient
-sees exactly the same page.
+> [!TIP]
+> Every application state has its URL: filters, grouping, view, selected column. To share a
+> search, a source-filtered lineage, or a contract page, **copy the URL as-is** — the
+> recipient sees exactly the same page.
 
 Useful parameters to know:
 
@@ -156,3 +177,7 @@ Useful parameters to know:
 
 For the deeper answers (what TBD means, what markings guarantee), see
 [02-concepts.md](02-concepts.md) and [07-faq-and-limits.md](07-faq-and-limits.md).
+
+---
+
+Previous: [02 — Concepts](02-concepts.md) · Next: [04 — Steward guide](04-steward-guide.md) · [All pages](README.md)

@@ -1,5 +1,7 @@
 # 01 — What is dataprodex
 
+[All pages](README.md) — part **1** of 7
+
 dataprodex is a catalog for data products, built from [ODCS v3.2.0](https://github.com/bitol-io/open-data-contract-standard/tree/v3.2.0)
 data contracts. You write a YAML contract per data product; dataprodex validates them, then
 generates a browsable catalog: every table, every column, and the column-level lineage that
@@ -24,7 +26,7 @@ This single principle drives everything else:
 ## What you get
 
 - A **register** of all contracts with owner, purpose, sensitivity, and declared checks.
-- **Search** across contracts, columns, and descriptions (`/` or `Ctrl+K`).
+- **Search** across contracts, columns, and descriptions (<kbd>/</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd>).
 - **Column-level lineage**: for each column, the upstream columns it is built from, and a
   graph view of who reads whom across the whole catalog.
 - **Classification signals**: forbidden classifications (a column classified below its
@@ -51,11 +53,10 @@ This single principle drives everything else:
 Two profiles use the same pages and the same data; only the home page and access to the
 Trace view change.
 
-- **The analyst** — self-serve. Find the right table, check whether you can use it, see
-  where its columns come from, copy a seed query.
-- **The data steward** — governance. Review the columns flagged for attention, each with its
-  reason; trace a classification across all layers; catch columns classified below their
-  sources before anyone builds on them.
+| Profile | What they come for |
+|---|---|
+| **Analyst** — self-serve | Find the right table, check whether you can use it, see where its columns come from, copy a seed query. |
+| **Data steward** — governance | Review the columns flagged for attention, each with its reason; trace a classification across all layers; catch columns classified below their sources. |
 
 A third profile works behind the scenes: the **adopter** — another team pointing dataprodex
 at its own contracts. Everything demo-specific is optional or configurable; the adoption
@@ -63,9 +64,14 @@ guide covers it ([06-adopting-dataprodex.md](06-adopting-dataprodex.md)).
 
 ## How to try it
 
+> [!TIP]
+> The fastest local run: clone the repository, `make install`, then `make catalog-open` —
+> Python 3.12+ is the only prerequisite.
+
 The public demo is built from the 26 real contracts of this repository, including deliberate
 edge cases for every signal: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camillelebrun.fr).
 Its perimeter and known limits are documented in [`docs/demo-lot1.md`](../demo-lot1.md).
 
-To run it on your machine: clone the repository, `make install`, then `make catalog-open` —
-Python 3.12+ is the only prerequisite.
+---
+
+Next: [02 — Concepts](02-concepts.md) · [All pages](README.md)

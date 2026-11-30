@@ -1,11 +1,34 @@
 # 02 — Concepts
 
+[All pages](README.md) — part **2** of 7
+
 Every term the catalog uses, one page, in the order you will meet them. For each concept:
 what it is, where it is declared, where you see it in the catalog, and — just as important —
 what it does not guarantee.
 
+> [!IMPORTANT]
+> One sentence recurs on every concept below: **it informs, it does not protect.** A
+> classification, a PII tag, a profile, a marking — each is a declaration in a contract,
+> displayed faithfully. None of them grants or restricts access; access rights are set in
+> the database.
+
 The conventions that govern contract authors live in [`docs/conventions.md`](../conventions.md);
 this page is the reader's version of them.
+
+## On this page
+
+- [Data contract (ODCS)](#data-contract-odcs)
+- [Data product, table, column](#data-product-table-column)
+- [Layers](#layers)
+- [Business flows](#business-flows)
+- [Lineage, column by column](#lineage-column-by-column)
+- [Classification: C0 to C3 (and TBD)](#classification-c0-to-c3-and-tbd)
+- [PII tags](#pii-tags)
+- [customer_key](#customer_key)
+- [Diffusion markings](#diffusion-markings)
+- [Quality checks and service levels](#quality-checks-and-service-levels)
+- [The seed query](#the-seed-query)
+- [Profiles](#profiles)
 
 ## Data contract (ODCS)
 
@@ -14,10 +37,11 @@ column's description, classification, lineage, quality checks, and service level
 follows the [Open Data Contract Standard](https://github.com/bitol-io/open-data-contract-standard/tree/v3.2.0),
 version 3.2.0, validated against the official JSON Schema, unmodified.
 
-- Declared in: one `*.odcs.yaml` file per data product, under `contracts/` (path configurable).
-- Visible in: the whole catalog — a "contract" and a "row of the register" are the same thing.
-- Does not guarantee: any runtime behavior. The contract is a promise written by the team
-  that owns the data; the catalog displays it as written.
+| | |
+|---|---|
+| Declared in | one `*.odcs.yaml` file per data product, under `contracts/` (path configurable) |
+| Visible in | the whole catalog — a "contract" and a "row of the register" are the same thing |
+| Does not guarantee | any runtime behavior. The contract is a promise written by the team that owns the data; the catalog displays it as written. |
 
 Contract texts stay in whatever language the team writes them (French in the demo). The
 interface itself is English.
@@ -49,10 +73,11 @@ mode), rendered in the graph by topological depth instead of in a layer lane.
 A layer only reads **the previous layer** (plus itself if intermediate): a product never
 reads a source directly. This is validated, not assumed.
 
-- Visible in: the register grouped by layer, the side tree, and the lineage graph (one lane
-  per layer).
-- Does not guarantee: that the code behind the contract respects the layer. It is a declared
-  structure, validated at build time.
+| | |
+|---|---|
+| Declared in | `dataprodex.config.yaml` (ordered list); each contract carries its layer |
+| Visible in | the register grouped by layer, the side tree, and the lineage graph (one lane per layer) |
+| Does not guarantee | that the code behind the contract respects the layer. It is a declared structure, validated at build time. |
 
 ## Business flows
 
@@ -60,10 +85,11 @@ A **business flow** groups the final products that serve one business question (
 audiences, sales in the demo). Each flow is declared with its id, its question, and its
 owning team in `docs/flows.yaml`; contracts reference flows explicitly.
 
-- Visible in: the register and tree grouped by flow (`?group=flow`); the lineage of a flow is
-  the subgraph of its products plus everything upstream, read by topological depth.
-- Does not group anything else: only final products carry flows. Sources and core contracts
-  show in the layer view regardless.
+| | |
+|---|---|
+| Declared in | `docs/flows.yaml` (id, question, owner); referenced by each contract |
+| Visible in | the register and tree grouped by flow (`?group=flow`); a flow's lineage is its subgraph, read by topological depth |
+| Does not group | anything but final products: sources and core contracts show in the layer view regardless |
 
 ## Lineage, column by column
 
@@ -88,11 +114,10 @@ In the lineage graph, every column displayed in a node carries a letter:
 | P | Pass-through — copied as-is from an upstream column |
 | C | Creation — no lineage, declared by the contract itself |
 
-- Visible in: the contract page ("Lineage declared"), the lineage graph, and the column
-  trace. The same information always exists in text — the side tree and the register carry
-  the full structure.
-- Does not guarantee: that the real SQL computes what the expression says. Expressions are
-  shape-validated, never parsed or executed.
+| | |
+|---|---|
+| Visible in | the contract page ("Lineage declared"), the lineage graph, and the column trace — always also in text: the side tree and the register carry the full structure |
+| Does not guarantee | that the real SQL computes what the expression says. Expressions are shape-validated, never parsed or executed. |
 
 ## Classification: C0 to C3 (and TBD)
 
@@ -108,14 +133,17 @@ Every first-level property carries a **classification** on a four-level scale:
 The scale is known and ordered: the sensitivity filters, the comparisons, and the seed query
 all rest on it.
 
-`TBD` is **not a fifth level**: it means the classification is not decided yet (a legal
-opinion pending, for instance). It is accepted at the door — it feeds the steward's review
-list — but it is never comparable, never the highest of a contract, never a classification
-gap, never transmitted downstream, and it stays out of the seed query.
+> [!NOTE]
+> `TBD` is **not a fifth level**: it means the classification is not decided yet (a legal
+> opinion pending, for instance). It is accepted at the door — it feeds the steward's review
+> list — but it is never comparable, never the highest of a contract, never a classification
+> gap, never transmitted downstream, and it stays out of the seed query.
 
-- Visible in: contract pages, register rows (contract sensitivity = highest level), the
-  steward's review lists.
-- Does not protect: a classification informs. Access is governed in the database, not here.
+| | |
+|---|---|
+| Declared in | every first-level property of every contract |
+| Visible in | contract pages, register rows (contract sensitivity = highest level), the steward's review lists |
+| Does not protect | anything. A classification informs; access is governed in the database. |
 
 ## PII tags
 
@@ -127,9 +155,10 @@ Three tags, beyond classification, mark personal data:
 | `pseudonymized` | Pseudonymized identifier (any `*customer_key` column) — C2 |
 | `pii_potential` | Potentially personal — declared but not confirmed, feeds the steward's review |
 
-- Visible in: contract pages (column badges), register rows, the `personal` and `potential`
-  data filters.
-- Does not protect: same rule as classification. A tag is a declaration, not an authorization.
+| | |
+|---|---|
+| Visible in | contract pages (column badges), register rows, the `personal` and `potential` data filters |
+| Does not protect | same rule as classification: a tag is a declaration, not an authorization. |
 
 ## customer_key
 
@@ -145,17 +174,20 @@ On top of C0-C3, some columns carry a **marking** — an audience restriction li
 `docs/markings.yaml`; a marking is posed at the source and **transmitted transitively** to
 every column derived from a marked one, and the validator enforces the propagation.
 
-- Visible in: register rows and contract pages.
-- Does not control access: it informs about intended diffusion. Actual rights live in the
-  database.
+| | |
+|---|---|
+| Declared in | `docs/markings.yaml` (closed vocabulary); posed as a tag on source columns |
+| Visible in | register rows and contract pages |
+| Does not control access | it informs about intended diffusion. Actual rights live in the database. |
 
 ## Quality checks and service levels
 
 Contracts declare quality checks (with expected values, e.g. `rowCount > 0`) and SLA fields
 (freshness, availability). The catalog counts and displays them.
 
-- Does not run them. A check says what the team promises to check, never that it passed.
-  The catalog never says "verified".
+> [!WARNING]
+> The catalog never runs them. A check says what the team promises to check, never that it
+> passed. The catalog never says "verified".
 
 ## The seed query
 
@@ -164,9 +196,10 @@ structure — table, dataset, columns — excluding `TBD` columns until they are
 `Copy query` copies it; `Open in …` jumps to the database console (BigQuery, Snowflake,
 PostgreSQL or Databricks, depending on the build settings).
 
-- Does not reflect real data: it is generated from the declarations. If the contract is
-  wrong or carries a `Forbidden` badge, the query serves the data as it is — the page says
-  so.
+| | |
+|---|---|
+| Generated from | the declarations only, at build time |
+| Does not reflect | real data. If the contract is wrong or carries a `Forbidden` badge, the query serves the data as it is — the page says so. |
 
 ## Profiles
 
@@ -180,3 +213,7 @@ changes the **home page** and the **access to the Trace view**:
 
 Switch profiles in Settings, or force it with `?as=steward` in the URL. A profile informs the
 interface; it never hides or protects data.
+
+---
+
+Previous: [01 — What is dataprodex](01-what-is-dataprodex.md) · Next: [03 — Analyst guide](03-analyst-guide.md) · [All pages](README.md)

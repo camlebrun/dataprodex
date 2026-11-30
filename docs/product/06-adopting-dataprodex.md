@@ -1,11 +1,24 @@
 # 06 — Adopting dataprodex
 
+[All pages](README.md) — part **6** of 7
+
 You have your own data contracts (or want to write them) and want your own catalog. Nothing
 demo-specific is required: every demo default is either configurable or optional. This page
 is the path from zero to a catalog running on your contracts.
 
 For the vocabulary (layers, flows, classification…), see [02-concepts.md](02-concepts.md);
 for the pipeline details, [05-under-the-hood.md](05-under-the-hood.md).
+
+## On this page
+
+- [1. Install](#1-install)
+- [2. Generate your configuration](#2-generate-your-configuration)
+- [3. Declare your layer structure](#3-declare-your-layer-structure)
+- [4. Write (or point at) your contracts](#4-write-or-point-at-your-contracts)
+- [5. Validate, index, build](#5-validate-index-build)
+- [6. Ship it](#6-ship-it)
+- [7. Clean out the demo residue](#7-clean-out-the-demo-residue)
+- [8. Keep it green](#8-keep-it-green)
 
 ## 1. Install
 
@@ -58,21 +71,41 @@ layers:                    # the order carries the semantics
 
 Pick the shape that matches your project:
 
-- **More or fewer layers**: declare them; naming, reading discipline, and datasets derive
-  from the position. Renaming `core` to `silver` is a one-line change with no Python edit.
-- **No layer structure** ("dbt docs" mode): declare a single layer, or none at all
-  (`layers: []`). Contracts without a `layer` field are *free contracts*; the graph reads by
-  topological depth and the structural rules (prefixes, reading matrix) switch off.
-- **`noPii`** is only allowed on intermediate layers: it is the guard that keeps direct
-  personal data out and pins where `customer_key` is computed.
+<details>
+<summary><strong>More or fewer layers</strong></summary>
 
-The link between a contract and its layer is the **`layer` field in the contract** —
-folders are never read, so organize `contracts/` however you like.
+Declare them; naming, reading discipline, and datasets derive from the position. Renaming
+`core` to `silver` is a one-line change with no Python edit.
+
+</details>
+
+<details>
+<summary><strong>No layer structure at all ("dbt docs" mode)</strong></summary>
+
+Declare a single layer, or none at all (`layers: []`). Contracts without a `layer` field are
+*free contracts*; the graph reads by topological depth and the structural rules (prefixes,
+reading matrix) switch off.
+
+</details>
+
+<details>
+<summary><strong>The <code>noPii</code> flag</strong></summary>
+
+Only allowed on intermediate layers: it is the guard that keeps direct personal data out and
+pins where `customer_key` is computed.
+
+</details>
+
+> [!NOTE]
+> The link between a contract and its layer is the **`layer` field in the contract** —
+> folders are never read, so organize `contracts/` however you like.
 
 ## 4. Write (or point at) your contracts
 
-One ODCS v3.2.0 YAML file per data product, validated against the official schema. The model
-contract to start from: `contracts/raw/shopify/raw__orders__shopify.odcs.yaml`.
+One ODCS v3.2.0 YAML file per data product, validated against the official schema.
+
+> [!TIP]
+> Start from the model contract: `contracts/raw/shopify/raw__orders__shopify.odcs.yaml`.
 
 Contract texts stay in your language — the interface is English, the content is yours.
 Follow [`docs/conventions.md`](../conventions.md) for naming, lineage, classification and
@@ -107,25 +140,28 @@ Netlify, S3, an internal share. Nothing to provision, no runtime cost.
 
 Options:
 
-- **One file**: `make single` emits `dist/catalog-v2/dataprodex.html` — the entire catalog
-  inlined. Double-click it, email it, drop it on any host.
-- **One profile only**: build with `--profile analyst` (or `steward`) to ship a single home
-  page; both profiles by default.
-- **A flow's corpus**: `make corpus FLOW=<flow>` builds the sub-catalog of one business flow
-  and everything feeding it. The full repository is still validated first. Remember:
-  consumers outside the flow are absent — never use a corpus for impact analysis.
-- **The demo deploy**: `make publish` ships to Cloudflare Pages with the routing function
-  (styled 404s, steward-only Trace). The optional AI view is a separate, demo-only decision
-  — see [05-under-the-hood.md](05-under-the-hood.md).
+| Option | What it gives you |
+|---|---|
+| `make single` | One self-contained HTML file (`dataprodex.html`) — double-click it, email it, host it anywhere |
+| `--profile analyst` (or `steward`) | A single home page instead of both; the data is the same |
+| `make corpus FLOW=<flow>` | The sub-catalog of one business flow and everything feeding it; the full repository is still validated first |
+| `make publish` | Ships to Cloudflare Pages with the routing function (styled 404s, steward-only Trace) |
+
+The optional AI view is a separate, demo-only decision — see
+[05-under-the-hood.md](05-under-the-hood.md).
+
+> [!CAUTION]
+> A corpus leaves out **consumers outside the flow**: never use a subset for impact analysis.
 
 ## 7. Clean out the demo residue
 
-If you started from this repository rather than a fresh config, replace the demo-specific
-values before going to production: the 26 demo contracts (or keep them as a reference
-corpus), `demo: true` in `dataprodex.config.yaml` (it labels classification alerts as
-intentional — meant for a demo catalog), the demo counts and source systems, and the
-fictional identifiers (`retail-data-prod`, `retail.example`, `@org`) listed in
-[`docs/demo-lot1.md`](../demo-lot1.md).
+> [!WARNING]
+> If you started from this repository rather than a fresh config, replace the demo-specific
+> values before going to production: the 26 demo contracts (or keep them as a reference
+> corpus), `demo: true` in `dataprodex.config.yaml` (it labels classification alerts as
+> intentional — meant for a demo catalog), the demo counts and source systems, and the
+> fictional identifiers (`retail-data-prod`, `retail.example`, `@org`) listed in
+> [`docs/demo-lot1.md`](../demo-lot1.md).
 
 ## 8. Keep it green
 
@@ -140,3 +176,7 @@ verify the real tables against the contracts, and does not enforce any access. I
 analysts a place to find the truth as declared, and your stewards a place to keep the
 declarations honest — the database and the pipelines stay yours. See
 [07-faq-and-limits.md](07-faq-and-limits.md) for the full honest list.
+
+---
+
+Previous: [05 — Under the hood](05-under-the-hood.md) · Next: [07 — FAQ and limits](07-faq-and-limits.md) · [All pages](README.md)
