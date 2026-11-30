@@ -404,6 +404,20 @@
         columnLinks: graph.columnLinks.filter(function (e) { return keep.has(e[0]) && keep.has(e[2]); })
       };
     }
+    /* Un seul axe a la fois (ADR-0001) : en group=flow, le lineage du contrat selectionne
+       est le sous-graphe de son flux (produits du flux + fermeture amont), par profondeur. */
+    if (state.group === "flow" && state.model) {
+      var flowId = L.flowOf(data, state.model);
+      if (flowId) {
+        var fkeep = L.flowClosure(data, flowId);
+        graph = {
+          nodes: graph.nodes.filter(function (n) { return fkeep.has(n.id); }),
+          links: graph.links.filter(function (l) { return fkeep.has(l[0]) && fkeep.has(l[1]); }),
+          lit: graph.lit.filter(function (k) { return fkeep.has(k.split("|")[0]); }),
+          columnLinks: graph.columnLinks.filter(function (e) { return fkeep.has(e[0]) && fkeep.has(e[2]); })
+        };
+      }
+    }
     var lit = new Set(graph.lit);
     var litTables = new Set(graph.lit.map(function (k) { return k.split("|")[0]; }));
     var active = !!(state.model && state.column);
@@ -461,13 +475,14 @@
       var i = visible(id).map(function (c) { return c.n; }).indexOf(name);
       return i < 0 ? pos[id].y + 24 : pos[id].y + 50 + i * 26 + 13;
     }
-    /* Aretes table a table : portent data-f/data-t, le survol d'un noeud y pose .hl. */
-    hoverLinks = graph.links;
+    /* Aretes table a table et colonne a colonne : portent data-f/data-t, le survol d'un noeud y pose .hl. */
+    hoverLinks = graph.links.concat(graph.columnLinks.map(function (e) { return [e[0], null, e[2], null]; }));
     var paths = graph.links.map(function (l) {
       var near = !active && (l[0] === state.model || l[1] === state.model);
       return '<path class="lk' + (near ? " near" : "") + '" data-f="' + esc(l[0]) + '" data-t="' + esc(l[1]) + '" d="' + curve(pos[l[0]], pos[l[0]].y + 24, pos[l[1]], pos[l[1]].y + 24) + '"/>';
     }).concat(graph.columnLinks.filter(function (e) { return pos[e[0]] && pos[e[2]]; }).map(function (e) {
-      return '<path d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '" style="stroke:var(--accent)" fill="none" stroke-width="2"/>';
+      var near = !active && (e[0] === state.model || e[2] === state.model);
+      return '<path class="cl' + (near ? " near" : "") + '" data-f="' + esc(e[0]) + '" data-t="' + esc(e[2]) + '" d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '"/>';
     }));
     var nodes = graph.nodes.map(function (n) {
       var p = pos[n.id], t = data.tables[n.id];
@@ -525,7 +540,7 @@
       var path = connected(id);
       graph.classList.add("hover");
       each(".node", function (n) { n.classList.toggle("hl", path.has(n.dataset.id)); });
-      each("path.lk", function (p) { p.classList.toggle("hl", path.has(p.dataset.f) && path.has(p.dataset.t)); });
+      each("path.lk,path.cl", function (p) { p.classList.toggle("hl", path.has(p.dataset.f) && path.has(p.dataset.t)); });
     }
     function clear() {
       graph.classList.remove("hover");
