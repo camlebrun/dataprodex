@@ -9,6 +9,9 @@ L'invalide par construction : le contenu (ou le schema) change => une autre cle,
 jamais de resultat perime. Les entrees devenuees inutiles (fichier supprime ou
 modifie) sont supprimees a chaque parcours complet. Desactive par
 DATAPRODEX_NO_CACHE=1 (les outils retombent alors sur un traitement integral).
+
+DATAPRODEX_CACHE_DIR deplace le cache (postes verrouilles : quota du profil,
+dossier projets synchronise OneDrive/Dropbox) — ex. %LOCALAPPDATA%\dataprodex\cache.
 """
 from __future__ import annotations
 
@@ -24,6 +27,16 @@ def enabled() -> bool:
     return not os.environ.get("DATAPRODEX_NO_CACHE")
 
 
+def root_dir(root: Path) -> Path:
+    """Emplacement du cache : DATAPRODEX_CACHE_DIR si definie, sinon <root>/.cache/.
+    Le dossier deplace est espace par racine de projet : le prune d'un projet ne
+    supprime jamais les entrees d'un autre (autres checkouts, tests pytest)."""
+    override = os.environ.get("DATAPRODEX_CACHE_DIR")
+    if not override:
+        return root / CACHE_DIR
+    return Path(override) / digest(str(root.resolve()))[:16]
+
+
 def digest(*parts: bytes | str) -> str:
     h = hashlib.sha256()
     for part in parts:
@@ -32,7 +45,7 @@ def digest(*parts: bytes | str) -> str:
 
 
 def _file(root: Path, kind: str, key: str) -> Path:
-    return root / CACHE_DIR / kind / f"{key}.pickle"
+    return root_dir(root) / kind / f"{key}.pickle"
 
 
 def load(root: Path, kind: str, key: str):
@@ -66,7 +79,7 @@ def store(root: Path, kind: str, key: str, value) -> None:
 
 def prune(root: Path, kind: str, keep: set[str]) -> None:
     """Supprime les entrees hors du jeu de cles courant (fichiers disparus ou modifies)."""
-    d = root / CACHE_DIR / kind
+    d = root_dir(root) / kind
     if not d.is_dir():
         return
     for f in d.iterdir():

@@ -48,3 +48,17 @@ parsing et validation (un process par cœur).
 
 - Pour ignorer le cache (diagnostic, mesure de performance) : `DATAPRODEX_NO_CACHE=1 make check`.
 - Le cache est local à la racine du projet : le supprimer (`rm -rf .cache`) est toujours sûr.
+- Postes verrouillés (Windows, sans droits admin, PowerShell en politique restreinte) :
+  `DATAPRODEX_CACHE_DIR` déplace le cache hors du projet (ex. `%LOCALAPPDATA%\dataprodex\cache`
+  — utile si le dossier est profil quotaé ou synchronisé OneDrive/Dropbox ; chaque racine de
+  projet a son sous-dossier). Sans `make`, les cibles se lancent en module, depuis la racine :
+
+  | make | PowerShell |
+  |---|---|
+  | `make check` | `python -m tools.check` |
+  | `make index` | `python -m tools.build_index` |
+  | `make catalog` | `python -m tools.build_catalog_v2` |
+
+  Le venv est un simple dossier (aucun droit admin requis) ; les wheels PyYAML Windows
+  embarquent libyaml. Sans libyaml ni multi-process, les outils retombent d'eux-mêmes sur
+  un traitement plus lent mais identique dans les résultats.
