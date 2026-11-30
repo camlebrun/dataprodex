@@ -113,6 +113,7 @@ td.from{width:260px;font-size:12px;overflow-wrap:anywhere}
 .level{display:inline-block;flex:none;white-space:nowrap;padding:1px 8px;border-radius:4px;background:var(--surface);font-size:12px;font-weight:700}
 .level.C2{background:#fff1cc;color:#7a4b00}
 .level.C3{background:var(--bad-bg);color:var(--bad)}
+.level.TBD{background:var(--surface);color:var(--mute);border:1px dashed var(--field)}
 dl{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:6px 16px;margin:0}
 dt{color:var(--mute)}
 dd{margin:0;overflow-wrap:anywhere}
@@ -152,6 +153,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .zoom{display:flex;gap:4px;margin-left:auto}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--field);border-radius:4px;background:#fff}
 .iconbtn:hover{background:var(--surface)}
+.iconbtn.wide{width:auto;padding:0 10px;font-size:12px}
 .graph.is-empty{display:flex}
 .empty{margin:auto;padding:24px;text-align:center}
 .graph{flex:1;overflow:auto;min-height:0}
@@ -174,14 +176,23 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .lk{fill:none;stroke:var(--field);stroke-width:1;opacity:.5}
 .lk.near{stroke:var(--accent);stroke-width:2;opacity:1}
 .graph.col .lk{opacity:.15}
-/* Aretes colonne a colonne : le chemin de la colonne choisie, vif au-dessus des aretes de table. */
-.cl{fill:none;stroke:var(--accent);stroke-width:2}
+/* Aretes colonne a colonne : toutes rendues mais masquees ; vives quand elles portent
+   le chemin de la colonne choisie (.on, fixe au clic) ou la trace de la colonne
+   survolee (.hl), ancree sur les lignes visibles. */
+.cl{fill:none;stroke:var(--accent);stroke-width:2;opacity:0}
+.graph.col .cl.on{opacity:1}
 .node,.lk,.cl{transition:opacity .15s ease-out}
-/* Lineage, survol d'un noeud : lui, tout son amont et tout son aval en avant, le reste s'efface. */
+/* Lineage, survol d'un noeud : lui, tout son amont et tout son aval en avant, le reste s'efface.
+   Survol d'une colonne : sa seule trace, lignes surlignees ; hors de la trace, les aretes de
+   colonnes disparaissent tout a fait (pas de halo violet), sauf le chemin fixe au clic (.on). */
 .graph.hover .node:not(.hl){opacity:.3}
 .graph.hover .node.hl{border-color:var(--accent)}
+.graph.hover .node .col.hl:not([aria-pressed=true]){background:var(--sel)}
 .graph.hover .lk:not(.hl){opacity:.08}
 .graph.hover .lk.hl{stroke:var(--accent);stroke-width:2;opacity:1}
+.graph.hover .cl.hl{opacity:1}
+.graph.hover .cl:not(.hl):not(.on){opacity:0}
+.graph.hover .cl.on:not(.hl){opacity:.08}
 .setting{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;min-height:52px;margin-bottom:8px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:#fff;text-align:left}
 .setting small{display:block}
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -244,3 +255,7 @@ select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);borde
   .step{border-right:0;border-bottom:1px solid var(--line)}
   .step:last-child{border-bottom:0}
 }
+/* Page 404 in-app (vue Trace interdite a un analyste) : meme habillage que 404.html. */
+.nf{align-items:center;justify-content:center;text-align:center;max-width:36em;margin:auto}
+.nf .code{font-size:72px;font-weight:700;line-height:1;color:var(--accent);letter-spacing:-.02em}
+.nf p{margin:0}

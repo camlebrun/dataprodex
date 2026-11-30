@@ -405,8 +405,13 @@
   }
 
   /* ---------- Lineage ---------- */
-  /* Aretes du dernier lineage rendu : le survol s'en sert pour explorer l'amont et l'aval d'un noeud. */
+  /* Aretes et noeuds du dernier lineage rendu : le survol s'en sert pour explorer l'amont
+     et l'aval d'un noeud ou d'une colonne, le bouton Expand all pour deplier tout le graphe. */
   var hoverLinks = [];
+  var hoverCols = [];
+  var hoverLit = new Set();
+  var hoverNodes = [];
+  var hoverAllOpen = false;
   function lineageView() {
     var graph = L.lineage(data, state.model, state.column, ui.focus);
     /* Filtre par source (?source=) : les sources choisies et tout ce qui en derive. */
@@ -415,8 +420,7 @@
       graph = {
         nodes: graph.nodes.filter(function (n) { return keep.has(n.id); }),
         links: graph.links.filter(function (l) { return keep.has(l[0]) && keep.has(l[1]); }),
-        lit: graph.lit.filter(function (k) { return keep.has(k.split("|")[0]); }),
-        columnLinks: graph.columnLinks.filter(function (e) { return keep.has(e[0]) && keep.has(e[2]); })
+        lit: graph.lit.filter(function (k) { return keep.has(k.split("|")[0]); })
       };
     }
     /* Un seul axe a la fois (ADR-0001) : en group=flow, le lineage du contrat selectionne
@@ -428,13 +432,13 @@
         graph = {
           nodes: graph.nodes.filter(function (n) { return fkeep.has(n.id); }),
           links: graph.links.filter(function (l) { return fkeep.has(l[0]) && fkeep.has(l[1]); }),
-          lit: graph.lit.filter(function (k) { return fkeep.has(k.split("|")[0]); }),
-          columnLinks: graph.columnLinks.filter(function (e) { return fkeep.has(e[0]) && fkeep.has(e[2]); })
+          lit: graph.lit.filter(function (k) { return fkeep.has(k.split("|")[0]); })
         };
       }
     }
     var lit = new Set(graph.lit);
     var litTables = new Set(graph.lit.map(function (k) { return k.split("|")[0]; }));
+    hoverLit = litTables;
     var active = !!(state.model && state.column);
     function isOpen(id) { return ui.expanded[id] === undefined ? litTables.has(id) : ui.expanded[id]; }
     function visible(id) {
@@ -444,6 +448,8 @@
       var wanted = cols.filter(function (c) { return L.columnMatches(c, ui.filter); });
       return ui.filter && wanted.length ? wanted : cols;
     }
+    hoverNodes = graph.nodes.map(function (n) { return n.id; });
+    hoverAllOpen = graph.nodes.every(function (n) { return isOpen(n.id); });
     var layerIds = L.layersOf(data);
     var nL = layerIds.length;
     /* Un seul axe a la fois (ADR-0001) : group=flow ou catalogue sans couche -> DAG par
@@ -486,13 +492,20 @@
       return i < 0 ? pos[id].y + 24 : pos[id].y + 50 + i * 26 + 13;
     }
     /* Aretes table a table : portent data-f/data-t, le survol d'un noeud y pose .hl.
-       Les aretes de colonne impliquent toujours l'arete de table, le survol n'a pas besoin d'elles. */
+       Toutes les aretes de colonne sont rendues, mais masquees : celles du chemin de la
+       colonne choisie portent .on (le clic fixe la trace), le survol d'une ligne de
+       colonne eclaire celle-la seulement (data-a/data-b, .hl). Elles s'ancrent sur la
+       ligne de la colonne quand elle est visible — le survol ouvre justement les
+       tables de la trace — et sur la tete du noeud sinon. */
     hoverLinks = graph.links;
+    var colEdges = data.edges.filter(function (e) { return e[1] && pos[e[0]] && pos[e[2]]; });
+    hoverCols = colEdges;
     var paths = graph.links.map(function (l) {
       var near = !active && (l[0] === state.model || l[1] === state.model);
       return '<path class="lk' + (near ? " near" : "") + '" data-f="' + esc(l[0]) + '" data-t="' + esc(l[1]) + '" d="' + curve(pos[l[0]], pos[l[0]].y + 24, pos[l[1]], pos[l[1]].y + 24) + '"/>';
-    }).concat(graph.columnLinks.filter(function (e) { return pos[e[0]] && pos[e[2]]; }).map(function (e) {
-      return '<path class="cl" data-f="' + esc(e[0]) + '" data-t="' + esc(e[2]) + '" d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '"/>';
+    }).concat(colEdges.map(function (e) {
+      var on = lit.has(e[0] + "|" + e[1]) && lit.has(e[2] + "|" + e[3]);
+      return '<path class="cl' + (on ? " on" : "") + '" data-f="' + esc(e[0]) + '" data-t="' + esc(e[2]) + '" data-a="' + esc(e[0] + "|" + e[1]) + '" data-b="' + esc(e[2] + "|" + e[3]) + '" d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '"/>';
     }));
     var nodes = graph.nodes.map(function (n) {
       var p = pos[n.id], t = data.tables[n.id];
@@ -515,6 +528,8 @@
     var count = (active ? "Column " + state.model + "." + state.column + " · " : "") + graph.nodes.length + " of " + plural(ids.length, "contract");
     if (ui.filter) count += ", " + graph.nodes.filter(function (n) { return L.matches(data, n.id, ui.filter); }).length + " highlighted";
     var zoomButton = function (action, label, path) { return button("iconbtn", action, icon(path), ' id="z-' + action + '" aria-label="' + label + '" title="' + label + '"'); };
+    var expandButton = graph.nodes.length ? button("iconbtn wide", "expandall", hoverAllOpen ? "Collapse all" : "Expand all",
+      ' id="z-expandall" aria-pressed="' + hoverAllOpen + '" title="Show or hide the columns of every contract"') : "";
     var body = !graph.nodes.length
       ? '<div class="graph is-empty"><div class="empty"><p>No contract matches these filters.</p>' + button("secondary", "clear", "Clear filters") + "</div></div>"
       : '<div class="graph' + (active ? " col" : "") + '" role="img" aria-label="Lineage graph, one lane per ' + (depthMode ? "depth" : "layer") + '. The same information is available as text in the contract tree and the register.">' +
@@ -523,20 +538,30 @@
       nodes + "</div></div></div>";
     return filterBar(scope, count) + body +
       '<div class="graphfoot"><span class="mute">T transformation · R rename · P pass-through · C created here</span><span class="zoom">' +
-      zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
+      expandButton + zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
 
   /* Survol (ou focus clavier) d'un noeud du lineage : le noeud, tout ce dont il depend
      (amont, jusqu'aux sources) et tout ce qui depend de lui (aval, jusqu'aux produits)
-     passent en avant, le reste s'efface — le +model+ de dbt.
-     Chaque direction est fermee depuis le noeud survole seulement : propager dans les
-     deux sens depuis chaque noeud atteint remonterait les raws soeurs des contrats aval
+     passent en avant, le reste s'efface — le +model+ de dbt, tables seulement.
+     Survol d'une ligne de colonne : la colonne, tout ce qui l'alimente et tout ce
+     qu'elle alimente, aretes de colonnes vives et lignes surlignees — un apercu de
+     ce que le clic fixe. Les tables de la trace s'ouvrent au passage, pour ancrer
+     les aretes sur les lignes plutot que sur les tetes. Chaque direction est
+     fermee depuis l'element survole seulement : propager dans les deux sens
+     depuis chaque noeud atteint remonterait les raws soeurs des contrats aval
      et, sur un catalogue dense, eclairerait la quasi-totalite des tables. */
   function lineageHover(graph) {
     var feed = {}, fed = {};
     hoverLinks.forEach(function (l) {
       (feed[l[1]] = feed[l[1]] || []).push(l[0]);
       (fed[l[0]] = fed[l[0]] || []).push(l[1]);
+    });
+    var colFeed = {}, colFed = {};
+    hoverCols.forEach(function (e) {
+      var a = e[0] + "|" + e[1], b = e[2] + "|" + e[3];
+      (colFeed[b] = colFeed[b] || []).push(a);
+      (colFed[a] = colFed[a] || []).push(b);
     });
     function closure(id, next) {
       var seen = new Set(), queue = [id];
@@ -547,22 +572,50 @@
       return seen;
     }
     function each(selector, fn) { Array.prototype.forEach.call(graph.querySelectorAll(selector), fn); }
-    function apply(id) {
+    function apply(id, col) {
       var near = new Set([id]);
-      closure(id, feed).forEach(function (x) { near.add(x); });
-      closure(id, fed).forEach(function (x) { near.add(x); });
+      var nearCols = null;
+      if (col) {
+        nearCols = new Set([col]);
+        closure(col, colFeed).forEach(function (x) { nearCols.add(x); });
+        closure(col, colFed).forEach(function (x) { nearCols.add(x); });
+        nearCols.forEach(function (k) { near.add(k.split("|")[0]); });
+        /* Les tables de la trace s'ouvrent au passage : les aretes de colonnes s'ancrent
+           sur leurs lignes, pas sur les tetes. Elles restent ouvertes ensuite — Collapse
+           all les referme. Le re-rendu n'a lieu que si quelque chose s'ouvre ; apres lui,
+           le survol se redeclenche sur le graphe frais et ne fait qu'eclairer. */
+        var missing = [];
+        near.forEach(function (t) { if (!(ui.expanded[t] !== undefined ? ui.expanded[t] : hoverLit.has(t))) missing.push(t); });
+        if (missing.length) {
+          missing.forEach(function (t) { ui.expanded[t] = true; });
+          render();
+          return;
+        }
+      } else {
+        closure(id, feed).forEach(function (x) { near.add(x); });
+        closure(id, fed).forEach(function (x) { near.add(x); });
+      }
       graph.classList.add("hover");
       each(".node", function (n) { n.classList.toggle("hl", near.has(n.dataset.id)); });
       each("path.lk", function (p) { p.classList.toggle("hl", near.has(p.dataset.f) && near.has(p.dataset.t)); });
+      each("path.cl", function (p) { p.classList.toggle("hl", !!nearCols && nearCols.has(p.dataset.a) && nearCols.has(p.dataset.b)); });
+      each(".node .col", function (r) { r.classList.toggle("hl", !!nearCols && nearCols.has(r.closest(".node").dataset.id + "|" + r.dataset.column)); });
     }
     function clear() {
       graph.classList.remove("hover");
       each(".hl", function (el) { el.classList.remove("hl"); });
     }
     function nodeOf(target) { return target && target.closest ? target.closest(".node") : null; }
-    graph.addEventListener("mouseover", function (e) { var n = nodeOf(e.target); if (n) apply(n.dataset.id); });
+    /* Une ligne de colonne cache le survol du noeud : c'est elle qu'on veut lire. */
+    function hovered(target) {
+      var c = target && target.closest ? target.closest(".node .col") : null;
+      if (c) { apply(c.dataset.model, c.dataset.model + "|" + c.dataset.column); return; }
+      var n = nodeOf(target);
+      if (n) apply(n.dataset.id, null);
+    }
+    graph.addEventListener("mouseover", function (e) { hovered(e.target); });
     graph.addEventListener("mouseout", function (e) { if (nodeOf(e.target) && !nodeOf(e.relatedTarget)) clear(); });
-    graph.addEventListener("focusin", function (e) { var n = nodeOf(e.target); if (n) apply(n.dataset.id); });
+    graph.addEventListener("focusin", function (e) { hovered(e.target); });
     graph.addEventListener("focusout", function (e) { if (nodeOf(e.target) && !nodeOf(e.relatedTarget)) clear(); });
   }
 
@@ -976,6 +1029,11 @@
     /* Clic sur un noeud du graphe : la fiche du contrat, pas seulement un changement de focus. */
     node: function (el) { go({ model: el.dataset.model, column: null, view: "info" }); },
     expand: function (el) { ui.expanded[el.dataset.model] = el.getAttribute("aria-expanded") !== "true"; render(); },
+    /* Deplier tout le graphe : les aretes de colonnes du survol s'ancrent alors sur les lignes. */
+    expandall: function () {
+      hoverNodes.forEach(function (id) { ui.expanded[id] = !hoverAllOpen; });
+      render();
+    },
     litcolumn: function (el) {
       var same = state.model === el.dataset.model && state.column === el.dataset.column;
       var keepFocus = ui.focus, keepZoom = ui.zoom;

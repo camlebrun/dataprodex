@@ -312,8 +312,7 @@
     return {
       nodes: keep.map(function (id) { return { id: id, layer: layerOf(data, id) }; }),
       links: links.filter(function (l) { return kept.has(l[0]) && kept.has(l[1]); }),
-      lit: Array.from(lit),
-      columnLinks: data.edges.filter(function (e) { return e[1] && lit.has(e[0] + "|" + e[1]) && lit.has(e[2] + "|" + e[3]); })
+      lit: Array.from(lit)
     };
   }
 
