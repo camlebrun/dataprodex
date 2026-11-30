@@ -23,7 +23,7 @@ mark{padding:0;background:#ffe9a8;color:inherit}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .search{display:flex;gap:20px;align-items:flex-start}
 .facets{width:210px;flex:none}
-.facets>summary{min-height:30px;margin-bottom:8px;font-weight:700;cursor:pointer}
+.facets>summary{min-height:34px;margin-bottom:8px;font-weight:700;cursor:pointer}
 .facets fieldset{margin:0 0 12px;padding:0;border:0}
 .facets legend{padding:0;font-weight:700}
 .facets label{display:flex;gap:8px;align-items:center;min-height:34px;overflow-wrap:anywhere}
@@ -46,7 +46,7 @@ mark{padding:0;background:#ffe9a8;color:inherit}
 /* Selecteur de regroupement (registre + arbre + lineage) : par couche ou par flux metier.
    Bordure en --field (3.67:1) et non --line : la limite du composant doit atteindre 3:1 (WCAG 1.4.11). */
 .seg{display:inline-flex;border:1px solid var(--field);border-radius:6px;overflow:hidden;margin:0 0 10px}
-.seg button{border:0;background:none;padding:6px 14px;cursor:pointer;font:inherit;color:var(--mute)}
+.seg button{border:0;background:none;padding:6px 14px;min-height:34px;cursor:pointer;font:inherit;color:var(--mute)}
 .seg button:not(.on):hover{background:var(--surface)}
 .seg button.on{background:var(--accent);color:#fff;font-weight:700}
 #tree{width:270px;flex:none;overflow:auto;padding:8px;border-right:1px solid var(--line)}
@@ -58,7 +58,7 @@ mark{padding:0;background:#ffe9a8;color:inherit}
 .regtable td:nth-child(3){white-space:nowrap}
 #tree summary{display:flex;justify-content:space-between;list-style:none;min-height:34px;align-items:center;padding:0 8px;font-weight:700;cursor:pointer}
 /* Le selecteur de groupement de l'arbre n'est pas une entree de l'arbre. */
-#tree details button{display:block;width:100%;min-height:30px;padding:4px 8px 4px 24px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
+#tree details button{display:block;width:100%;min-height:34px;padding:4px 8px 4px 24px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
 #tree details button:not([aria-current=true]):hover{background:var(--sel)}
 #tree details button[aria-current=true]{background:var(--accent);color:#fff;font-weight:600}
 main{flex:1;min-width:0;overflow:auto}
@@ -120,7 +120,7 @@ dd{margin:0;overflow-wrap:anywhere}
 pre{margin:8px 0;padding:10px;border-radius:4px;background:#101828;color:#e6edf7;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 .trace{display:flex;gap:16px;padding:16px;align-items:flex-start}
 .collist{width:260px;flex:none;border:1px solid var(--line);border-radius:4px;padding:8px;max-height:calc(100vh - 150px);overflow:auto}
-.collist button{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:32px;align-items:center;padding:2px 8px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
+.collist button{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:34px;align-items:center;padding:2px 8px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}
 .collist button[aria-current=true]{background:var(--sel);font-weight:700}
 .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
 /* Barre de filtres : registre, lineage et fiches. */
@@ -147,7 +147,7 @@ main.fill>.filterbar,main.fill>.chips{padding:8px 16px;border-bottom:1px solid v
 .pop p{margin:4px 0 0;padding:8px 8px 4px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.chip{display:inline-flex;gap:8px;align-items:center;min-height:30px;padding:0 8px 0 10px;border:1px solid var(--accent);border-radius:4px;background:var(--sel)}
+.chip{display:inline-flex;gap:8px;align-items:center;min-height:34px;padding:0 8px 0 10px;border:1px solid var(--accent);border-radius:4px;background:var(--sel)}
 .chip:hover{background:#fff}
 .graphfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:6px 16px;border-top:1px solid var(--line)}
 .zoom{display:flex;gap:4px;margin-left:auto}
@@ -228,15 +228,16 @@ select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);borde
   .pop label{min-height:44px;white-space:normal}
   .menu>summary,.chip,.iconbtn{min-height:44px}
   .iconbtn{width:44px;height:44px}
-  /* Cibles tactiles 44 px (WCAG 2.1 AAA 2.5.5) sur les controles de navigation. */
-  #tree button,#tree summary,.seg button,#tree .seg button,.pill,#tabs button{min-height:44px}
+  /* Cibles tactiles 44 px (WCAG 2.1 AAA 2.5.5) sur tous les controles hors liens inline. */
+  #tree button,#tree summary,.seg button,#tree .seg button,.pill,#tabs button,.primary,.secondary,.collist button,details.panel>summary,details.alert>summary,.facets>summary{min-height:44px}
+  #search{height:44px}
+  .brand{min-height:44px}
   .body,.trace{flex-direction:column;overflow:auto}
   #tree,.collist{width:auto;max-height:220px;border:0;border-bottom:1px solid var(--line)}
   main{overflow:visible;flex:none}
   main.fill{height:80vh}
   .search{flex-direction:column}
   .facets{width:auto}
-  #palette{position:fixed;top:56px;left:8px;right:8px}
   table.columns thead,table.regtable thead,table.home thead{display:none}
   table.columns tbody,table.columns tr,table.columns td,table.regtable,table.regtable tbody,table.regtable tr,table.regtable td,table.home,table.home tbody,table.home tr,table.home td,
   table.review,table.review tbody,table.review tr,table.review td,.trace .grow table,.trace .grow tbody,.trace .grow tr,.trace .grow td{display:block;width:auto}
