@@ -8,10 +8,15 @@ l'ordre porte la semantique (index 0 = source, derniere = produits), voir docs/c
 """
 from __future__ import annotations
 
+import os
 import re
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
+
+from tools import cache
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONTRACT_GLOB = "*.odcs.yaml"
@@ -108,19 +113,107 @@ class Layers:
         return re.compile("|".join(pats)) if pats else None
 
 
-class _Loader(yaml.SafeLoader):
+try:  # parser C (libyaml) : ~10x plus rapide que le parser pur Python, meme comportement
+    from yaml import CSafeLoader as _SafeBase
+except ImportError:  # environnements sans libyaml : parser pur Python
+    from yaml import SafeLoader as _SafeBase
+
+
+class _Loader(_SafeBase):
     """SafeLoader qui garde les dates/timestamps en chaines (le schema ODCS les type string)."""
 
 
 _Loader.yaml_implicit_resolvers = {
     key: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:timestamp"]
-    for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    for key, resolvers in _SafeBase.yaml_implicit_resolvers.items()
 }
 
 
 def load_yaml(path: Path):
     with path.open(encoding="utf-8") as fh:
         return yaml.load(fh, Loader=_Loader)  # noqa: S506 - loader derive de SafeLoader
+
+
+class Parsed(NamedTuple):
+    """Un contrat analyse : `data` vaut None si le YAML est illisible (`error`)."""
+    path: Path
+    data: dict | None
+    sha: str  # sha256 du contenu du fichier : cle du cache contenu-adresse
+    error: str | None
+
+
+def _parse_and_cache(payload: tuple[str, str]) -> tuple[str, str | None]:
+    """Ouvrier : lit, parse et met au cache un contrat ; retourne (chemin, erreur|None).
+    Les donnees ne passent jamais par l'IPC : elles sont ecrites dans le cache pickle."""
+    root, path = payload
+    try:
+        raw = Path(path).read_bytes()
+        digest = cache.digest(raw)
+        if cache.load(Path(root), "parsed", digest) is None:
+            data = yaml.load(raw.decode("utf-8"), Loader=_Loader)
+            cache.store(Path(root), "parsed", digest, data)
+        return path, None
+    except Exception as exc:  # noqa: BLE001 - l'erreur remonte comme L002/L013 lisible
+        return path, str(exc)
+
+
+def parse_text(raw: bytes):
+    """Parse du YAML depuis des octets ; retourne (donnees, erreur)."""
+    try:
+        return yaml.load(raw.decode("utf-8"), Loader=_Loader), None
+    except Exception as exc:  # noqa: BLE001 - remonte comme L002 « YAML illisible »
+        return None, str(exc)
+
+
+def parse_contracts(root: Path, parallel: bool = True) -> list[Parsed]:
+    """Parse tous les contrats, une seule fois, en remplissant le cache au passage.
+
+    Chaque fichier est lu une fois ; les contrats deja en cache (contenu identique)
+    sont charges depuis leur pickle (plus rapide que libyaml). Les absents sont
+    parses en parallele par des ouvriers qui ecrivent le cache directement — le
+    parent ne recoit jamais les donnees par IPC, seulement les erreurs.
+    DATAPRODEX_NO_CACHE=1 force un traitement integral, en serie, sans cache.
+    """
+    paths = find_contracts(root)
+    if not cache.enabled():
+        out = []
+        for p in paths:
+            data, err = parse_text(p.read_bytes())
+            out.append(Parsed(p, data, cache.digest(p.read_bytes()), err))
+        return out
+    shas = {p: cache.digest(p.read_bytes()) for p in paths}
+    out, misses = [], []
+    for p in paths:
+        data = cache.load(root, "parsed", shas[p])
+        if isinstance(data, dict):
+            out.append(Parsed(p, data, shas[p], None))
+        else:
+            misses.append(p)
+    if misses:
+        args = [(str(root), str(p)) for p in misses]
+        results: list[tuple[str, str | None]]
+        pooled = False
+        if parallel and len(misses) >= 16:
+            try:
+                with ProcessPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+                    results = list(pool.map(_parse_and_cache, args))
+                pooled = True
+            except Exception:  # noqa: BLE001 - environnement sans processus : en serie
+                pooled = False
+        if not pooled:
+            results = [_parse_and_cache(a) for a in args]
+        errors = {Path(path): err for path, err in results if err is not None}
+        for p in misses:  # le cache vient d'etre ecrit : lecture directe (pas d'IPC)
+            data = cache.load(root, "parsed", shas[p])
+            if not isinstance(data, dict):  # cache defaillant ou YAML non objet
+                data, err = parse_text(p.read_bytes())
+                if err is not None or not isinstance(data, dict):
+                    out.append(Parsed(p, data if isinstance(data, dict) else None, shas[p], err or errors.get(p)))
+                    continue
+            out.append(Parsed(p, data, shas[p], errors.get(p)))
+        out.sort(key=lambda pc: pc.path)
+    cache.prune(root, "parsed", set(shas.values()))
+    return out
 
 
 def _fail(message: str) -> None:

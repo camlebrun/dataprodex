@@ -26,8 +26,10 @@ lineage: venv
 lineage-wip: venv
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/validate_lineage.py --no-count
 
-# Controle final (CI) : schema + lineage strict.
-check: schema lineage
+# Controle final (CI) : schema + lineage strict, en un seul process (une seule lecture
+# des contrats, cache local contenu-adresse : tools/check.py, tools/cache.py).
+check: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/check.py
 
 # Point d'entree unique d'integration (CI GitHub Actions incluse) : validation, tests, gate build.
 ci: check test golden
@@ -37,7 +39,8 @@ golden: venv
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/check_golden.py
 
 # Controle pendant la construction du repo (decompte desactive).
-check-wip: schema lineage-wip
+check-wip: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/check.py --no-count
 
 # Index resume des contrats (contracts-index.yaml, racine) ; la regle L023 de `make lineage`
 # verifie qu'il est a jour. Le catalogue embarque la section flows (vue ?group=flow).

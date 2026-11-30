@@ -33,7 +33,18 @@ fix(catalogue): barre de gauche visible sur le registre
 
 ## Avant de proposer une modification
 
-1. `make check` — schéma ODCS + lineage strict (L001–L023, l'index doit être à jour).
+1. `make check` — schéma ODCS + lineage strict (L001–L023, l'index doit être à jour), en un seul process.
 2. `pytest` — tests Python (`tests/`).
 3. `make catalog` puis un coup d'œil au site généré ; `make test` pour tout enchaîner.
 4. Modifier un flux métier : éditer `docs/flows.yaml` et/ou déplacer le contrat dans `contracts/customer/<flux>/`, puis `make index` avant de committer (sinon L023 bloque).
+
+## Performance des commandes (grands corpus, 500–10 000 contrats)
+
+Les outils partagent un cache local contenu-adresse, `.cache/dataprodex/` (jamais commis) :
+contrats parsés et messages de validation, clé = empreinte SHA-256 du contenu (et du schéma pour
+la validation). Un fichier modifié — ou un schéma modifié — est automatiquement retraité ; les
+entrées périmées sont supprimées à chaque parcours complet. Les premiers passages parallélisent
+parsing et validation (un process par cœur).
+
+- Pour ignorer le cache (diagnostic, mesure de performance) : `DATAPRODEX_NO_CACHE=1 make check`.
+- Le cache est local à la racine du projet : le supprimer (`rm -rf .cache`) est toujours sûr.
