@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve
+.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve golden ci
 
 install:
 	python3 -m venv $(VENV)
@@ -28,6 +28,13 @@ lineage-wip: venv
 
 # Controle final (CI) : schema + lineage strict.
 check: schema lineage
+
+# Point d'entree unique d'integration (CI GitHub Actions incluse) : validation, tests, gate build.
+ci: check test golden
+
+# Gate de qualite du build (ADR-0001) : determinisme, coherence du dist, fraicheur de l'index.
+golden: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/check_golden.py
 
 # Controle pendant la construction du repo (decompte desactive).
 check-wip: schema lineage-wip
@@ -61,11 +68,12 @@ catalog: venv
 	$(MAKE) check
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py $(OPEN) $(ARGS)
 
-# Sous-corpus d'un flux metier (dist/corpus-<flux>/) : make corpus FLOW=acquisition
+# Sous-corpus (dist/corpus-<id>/) : make corpus FLOW=acquisition (un flux metier)
+# ou make corpus CONTRACT=ventes_france_monthly (un contrat et tout son amont).
 corpus: venv
-	@test -n "$(FLOW)" || { echo "Usage : make corpus FLOW=<flux> (voir docs/flows.yaml)"; exit 2; }
+	@test -n "$(FLOW)$(CONTRACT)" || { echo "Usage : make corpus FLOW=<flux> | CONTRACT=<id>"; exit 2; }
 	$(MAKE) check
-	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py --flow $(FLOW) $(ARGS)
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/build_catalog_v2.py $(if $(FLOW),--flow $(FLOW)) $(if $(CONTRACT),--contract $(CONTRACT)) $(ARGS)
 
 # Genere et ouvre le catalogue dans le navigateur (OPEN= pour desactiver : make catalog-open OPEN=).
 catalog-open: OPEN = --open
@@ -84,9 +92,11 @@ serve: catalog
 	$(PYTHON) -m http.server 8080 --directory dist/catalog-v2 --bind 127.0.0.1
 
 # --- Tests ---
-# Build + validation (via catalog -> check), syntaxe JS, tests node de la
-# fonction IA /api/ask, eval du retrieval sur le catalogue genere, sanity du favicon.
+# Build + validation (via catalog -> check), tests Python (couches, config, index, corpus,
+# scénarios ADR-0001), syntaxe JS, tests node de la fonction IA /api/ask, eval du retrieval
+# sur le catalogue genere, sanity du favicon.
 test: catalog
+	$(PYTHON) -m pytest tests/ -q
 	node --check tools/catalog_v2/app.js
 	node --check tools/catalog_v2/logic.js
 	node --check tools/catalog_v2/search.js

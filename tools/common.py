@@ -2,10 +2,13 @@
 
 Porte aussi la configuration du site (dataprodex.config.yaml) : chargement, validation
 des sections (brand, layers, settings, paths) et resolution des chemins configurables
-(dossier des contrats, fichier des flux) avec valeurs par defaut.
+(dossier des contrats, fichier des flux) avec valeurs par defaut. Les couches structurelles
+(vue tools/common.Layers) sont resolues par resolve_layers() : liste ordonnee dont
+l'ordre porte la semantique (index 0 = source, derniere = produits), voir docs/conventions.md.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -17,6 +20,92 @@ GROUPS = ("layer", "flow")
 
 DEFAULT_PATHS = {"contracts": "contracts", "flows": "docs/flows.yaml", "markings": "docs/markings.yaml"}
 DEFAULT_SETTINGS = {"group": "layer", "treeRaw": True, "classFilter": True, "sql": False, "ai": False}
+
+# Couches par defaut : le triptyque actuel (docs/conventions.md). Un fichier de config sans
+# `layers:` (ou au format herite {<id>: {label, hint}}) se resout exactement ainsi.
+DEFAULT_LAYERS = [
+    {"id": "raw", "label": "Sources", "hint": "source tables"},
+    {"id": "core", "label": "Core", "hint": "shared business rules", "noPii": True},
+    {"id": "customer", "label": "Customer", "hint": "ready for analysis"},
+]
+SNAKE_ID_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
+
+
+class Layers:
+    """Couches resolues depuis la config : liste ordonnee + regles derivees des positions.
+
+    L'ordre declare est semantique : index 0 = couche source (contracts miroirs des systemes
+    externes), derniere couche = produits finaux. `reads` se deduit des positions (une couche
+    lit les couches d'index inferieur, plus elle-meme si intermediaire). Une seule couche
+    declaree (mode sans couches) : lectures libres dans la couche, regles structurelles eteintes.
+    """
+
+    def __init__(self, items: list[dict], counts: dict | None = None, systems: dict | None = None):
+        self.items = items
+        self.ids = [l["id"] for l in items]
+        self.counts = counts or {}
+        self.systems = systems or {}
+        self._idx = {lid: i for i, lid in enumerate(self.ids)}
+
+    def idx(self, lid: str) -> int | None:
+        return self._idx.get(lid)
+
+    def label(self, lid: str) -> str:
+        return next(l["label"] for l in self.items if l["id"] == lid)
+
+    def no_pii(self, lid: str) -> bool:
+        return bool(next((l.get("noPii") for l in self.items if l["id"] == lid), False))
+
+    def no_pii_ids(self) -> list[str]:
+        return [l["id"] for l in self.items if l.get("noPii")]
+
+    def is_source(self, lid: str) -> bool:
+        """Couche source (contrats miroirs des systemes externes) : index 0, sauf mode sans couches."""
+        return len(self.ids) > 1 and self.idx(lid) == 0
+
+    def is_last(self, lid: str) -> bool:
+        """Derniere couche : ids libres en snake_case (en mode sans couches, la couche unique l'est)."""
+        return self.idx(lid) == len(self.ids) - 1
+
+    def is_intermediate(self, lid: str) -> bool:
+        i = self.idx(lid)
+        return len(self.ids) > 1 and i is not None and 0 < i < len(self.ids) - 1
+
+    def derived(self, lid: str) -> bool:
+        """Couche calculee (lineage par colonne vers le depot) : index > 0, ou couche unique."""
+        return len(self.ids) == 1 or (self.idx(lid) or 0) > 0
+
+    def reads(self, lid: str) -> tuple[str, ...]:
+        """Couches lisibles (L004) : la couche precedente, plus elle-meme si intermediaire ;
+        en mode sans couches : toute la couche. Reproduit READS actuel — core: (raw, core), customer: (core,)."""
+        if len(self.ids) == 1:
+            return tuple(self.ids)
+        i = self.idx(lid)
+        if i == 0:
+            return ()
+        out = [self.ids[i - 1]]
+        if self.is_intermediate(lid):
+            out.append(lid)
+        return tuple(out)
+
+    def reads_label(self, lid: str) -> str:
+        names = [self.label(x) for x in self.reads(lid)]
+        return " ou ".join(f"des {n}" for n in names)
+
+    def dataset(self, lid: str, source: str = "") -> str:
+        """Dataset BigQuery derive de la couche (et du systeme source pour la couche source)."""
+        return f"{lid}_{source}" if self.is_source(lid) and source else lid
+
+    def forbidden_sql(self, lid: str) -> re.Pattern | None:
+        """Datasets interdits au SQL de la couche (L004) ; None si aucun controle (mode sans couches)."""
+        if len(self.ids) == 1:
+            return None
+        allowed = set(self.reads(lid))
+        pats = [
+            (rf"\b{re.escape(x)}(_[a-z0-9]+)?\.[a-z_]" if self.is_source(x) else rf"\b{re.escape(x)}\.[a-z_]")
+            for x in self.ids if x not in allowed
+        ]
+        return re.compile("|".join(pats)) if pats else None
 
 
 class _Loader(yaml.SafeLoader):
@@ -56,6 +145,85 @@ def _validate_paths(data: dict) -> dict:
     return merged
 
 
+def _validate_layers(data: dict) -> tuple[dict, list[dict]]:
+    """Valide `layers:` et retourne (habillage {id: {label, hint}}, liste structurelle ordonnee).
+
+    Deux formats : la liste ordonnee (declare des couches : id, label, hint, noPii) ou le format
+    herite {<id>: {label, hint}} qui n'habille que les couches par defaut. Un champ derivable
+    de la position (reads, nommage, dossiers, dataset) n'existe pas dans le YAML.
+    """
+    raw = data.get("layers")
+    if raw is None:
+        items = [dict(l) for l in DEFAULT_LAYERS]
+    elif isinstance(raw, list):
+        items, seen = [], set()
+        for i, entry in enumerate(raw):
+            if not isinstance(entry, dict):
+                _fail(f"layers[{i}] doit être un objet {{id, label, hint, noPii}}")
+            lid = entry.get("id")
+            if not isinstance(lid, str) or not SNAKE_ID_RE.match(lid):
+                _fail(f"layers[{i}].id doit être un id snake_case (trouvé {lid!r})")
+            if lid in seen:
+                _fail(f"layers: id '{lid}' dupliqué")
+            seen.add(lid)
+            unknown = set(entry) - {"id", "label", "hint", "noPii"}
+            if unknown:
+                _fail(f"layers.{lid}: clés inconnues ({', '.join(sorted(unknown))}) ; un champ dérivable de la position n'existe pas")
+            item = {"id": lid, "label": entry.get("label") or lid, "hint": str(entry.get("hint") or "")}
+            if entry.get("noPii"):
+                item["noPii"] = True
+            items.append(item)
+        # Liste vide valide : catalogue 100% libre (« dbt docs », ADR-0001 lot 3) — la
+        # structure se lit du graphe (transformSourceObjects), elle ne se déclare pas.
+        for pos, item in enumerate(items):
+            if item.get("noPii") and pos in (0, len(items) - 1):
+                _fail(f"layers.{item['id']}: noPii est interdit sur la première ou la dernière couche (il cible une couche intermédiaire)")
+    elif isinstance(raw, dict):
+        items = [dict(l) for l in DEFAULT_LAYERS]
+        for lid, meta in raw.items():
+            base = next((l for l in items if l["id"] == lid), None)
+            if base is None:
+                _fail(f"layers.{lid} inconnu ; pour déclarer ou renommer des couches, utilisez la liste ordonnée (docs/conventions.md)")
+            if not isinstance(meta, dict) or not isinstance(meta.get("label"), str):
+                _fail(f"layers.{lid} doit être un objet avec un `label` texte")
+            base["label"] = meta["label"]
+            if meta.get("hint") is not None:
+                if not isinstance(meta["hint"], str):
+                    _fail(f"layers.{lid}.hint doit être un texte")
+                base["hint"] = meta["hint"]
+    else:
+        _fail("layers doit être une liste ordonnée d'objets {id, label, hint, noPii} (ou le format hérité {<id>: {label, hint}})")
+    display = {l["id"]: {"label": l["label"], "hint": l["hint"]} for l in items}
+    return display, items
+
+
+def _validate_counts(data: dict, layer_ids: list[str]) -> dict:
+    """Decomptes facultatifs (L001) : {<couche>: {total: n, <source>: n}} ; absent = regle eteinte."""
+    counts = data.get("counts") or {}
+    if not isinstance(counts, dict):
+        _fail("counts doit être un objet {<couche>: {total: n, <source>: n}}")
+    for lid, spec in counts.items():
+        if lid not in layer_ids:
+            _fail(f"counts.{lid} : couche non déclarée dans layers")
+        if not isinstance(spec, dict):
+            _fail(f"counts.{lid} doit être un objet {total: n, <source>: n}")
+        for key, value in spec.items():
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                _fail(f"counts.{lid}.{key} doit être un entier positif")
+    return counts
+
+
+def _validate_systems(data: dict) -> dict:
+    """Systemes sources externes (L006) : {<source>: <systeme>#deja cite dans transformSourceObjects}."""
+    systems = data.get("systems") or {}
+    if not isinstance(systems, dict):
+        _fail("systems doit être un objet {<source>: <systeme externe>}")
+    for src, system in systems.items():
+        if not SNAKE_ID_RE.match(str(src)) or not isinstance(system, str) or not system.strip():
+            _fail(f"systems.{src} doit pointer un système externe texte")
+    return systems
+
+
 def _validate(data: dict) -> dict:
     if not isinstance(data, dict):
         _fail("le document doit être un objet YAML")
@@ -70,12 +238,7 @@ def _validate(data: dict) -> dict:
         _fail(f"brand.accent doit être une couleur hexadécimale (#rgb ou #rrggbb), pas {accent!r}")
     brand["accent"] = accent
 
-    layers = data.get("layers", {})
-    if not isinstance(layers, dict):
-        _fail("layers doit être un objet {<id>: {label, hint}}")
-    for lid, meta in layers.items():
-        if not isinstance(meta, dict) or not isinstance(meta.get("label"), str):
-            _fail(f"layers.{lid} doit être un objet avec un `label` texte")
+    layers_display, layers_list = _validate_layers(data)
 
     settings = data.get("settings", {})
     defaults = settings.get("default", {}) if isinstance(settings, dict) else {}
@@ -95,7 +258,18 @@ def _validate(data: dict) -> dict:
         _fail("demo doit être un booléen")
 
     paths = _validate_paths(data)
-    return {"brand": brand, "layers": layers, "settings": settings, "paths": paths, "demo": demo}
+    counts = _validate_counts(data, [l["id"] for l in layers_list])
+    systems = _validate_systems(data)
+    return {
+        "brand": brand, "layers": layers_display, "layers_list": layers_list,
+        "settings": settings, "paths": paths, "demo": demo, "counts": counts, "systems": systems,
+    }
+
+
+def resolve_layers(root: Path) -> Layers:
+    """Couches structurelles resolues depuis dataprodex.config.yaml (voir docs/conventions.md)."""
+    config = load_config(root)
+    return Layers(config["layers_list"], config["counts"], config["systems"])
 
 
 def load_config(root: Path) -> dict:

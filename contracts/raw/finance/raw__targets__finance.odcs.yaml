@@ -5,6 +5,9 @@ id: raw__targets__finance
 name: raw__targets__finance
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: finance
 tags: [raw, finance]
 description:

@@ -11,6 +11,7 @@ The public demo at [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.ca
 ## Cases that exist on purpose
 
 - **Forbidden classification**: `kpis_monthly` deliberately keeps classification gaps, so the catalog shows the *Forbidden classification* signal on a real example. The signal is informative — it does not block `make check`.
+- **Classification TBD**: `audiences.churn_risk_score` (v3.1.0) is deliberately left `TBD` — a churn score awaiting a legal opinion. It feeds the steward's "Classification TBD" list and stays out of the starting query.
 - **Marking demos**: `ventes_france_monthly` (`ec_c3`) and `comex_monthly` (`comex_only`) demonstrate the two audience-restriction markings; `raw__targets__finance` → `core__targets` shows markings declared at the source and propagated.
 
 ## Known limits of lot 1

@@ -5,6 +5,9 @@ id: raw__ad_spend__googleads
 name: raw__ad_spend__googleads
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: googleads
 tags: [raw, googleads]
 description:

@@ -4,7 +4,10 @@ id: core__sales_events
 name: core__sales_events
 version: 1.2.0
 status: active
-domain: core
+
+customProperties:
+  - { property: layer, value: core, vendor: dataprodex }
+domain: sales
 tags:
   - core
 description:
@@ -19,10 +22,10 @@ servers:
     project: retail-data-prod
     dataset: core
 team:
-  name: team-core
+  name: team-sales
   description: Equipe propriétaire de la couche core.
   members:
-    - username: '@org/team-core'
+    - username: "@org/team-sales"
       role: owner
 support:
   - channel: data-core

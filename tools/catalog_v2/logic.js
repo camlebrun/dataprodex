@@ -11,19 +11,22 @@
   var GROUPS = ["layer", "flow"];  /* regroupement du registre et de l'arbre : couches ou flux metier */
 
   /* Les couches sont pilotees par les donnees (data.layers, alimente par contracts-index.yaml) :
-     un projet peut avoir plus de couches que le triptyque, ou pas de core. Repli : prefixes raw__/core__. */
-  function layersOf(data) { return data.layers && data.layers.length ? data.layers : LAYER_IDS; }
+     un projet peut avoir plus de couches que le triptyque, ou aucune (contrats libres, ADR-0001
+     lot 3 : la structure se lit du graphe). Repli LAYER_IDS : catalogue construit sans layers. */
+  function layersOf(data) { return data.layers ? data.layers : LAYER_IDS; }
   /* Libelle d'une couche : dataprodex.config.yaml (data.config.layers) d'abord, repli sur les connues. */
   function layerLabel(data, i) {
     var id = layersOf(data)[i];
     var meta = data.config && data.config.layers && data.config.layers[id];
     return (meta && meta.label) || LAYER_LABELS[id] || id;
   }
+  /* Indice de la colonne de la couche du contrat ; -1 = contrat libre (sans couche declaree).
+     Le champ layer de l'index fait foi : plus de repli par prefixe d'id (ADR-0001 lot 3). */
   function layerOf(data, id) {
     var t = data.tables[id];
-    var lid = t && t.layer ? t.layer : (id.indexOf("raw__") === 0 ? "raw" : id.indexOf("core__") === 0 ? "core" : "customer");
-    var i = layersOf(data).indexOf(lid);
-    return i < 0 ? layersOf(data).length - 1 : i;
+    if (!t || !t.layer) return -1;
+    var i = layersOf(data).indexOf(t.layer);
+    return i < 0 ? -1 : i;
   }
   /* Source systeme d'un contrat raw (raw__<table>__<source>), sinon "". */
   function sourceOf(data, id) { return (data.tables[id] && data.tables[id].source) || ""; }
@@ -46,12 +49,45 @@
   }
   /* Filtre "Data" venu d'une URL : "personal", "potential", "c3" ou un marquage, sinon "". */
   function showValue(data, value) {
-    var known = ["personal", "potential", "c3"].concat((data.markings || []).map(function (m) { return m.tag; }));
+    var known = ["personal", "potential", "c3", "tbd"].concat((data.markings || []).map(function (m) { return m.tag; }));
     return known.indexOf(value) >= 0 ? value : "";
   }
   /* Lettre d'une colonne dans le graphe ; "create" n'a pas de lineage mais le contrat le declare. */
   var KINDS = { transformation: "T", rename: "R", "pass-through": "P" };
   function columnKind(c) { return KINDS[c.k] || (c.logic === "create" ? "C" : ""); }
+  /* Profondeur topologique de chaque contrat : plus long chemin depuis une source sur les
+     aretes de contrat (transformSourceObjects). La structure lue du graphe, jamais declaree. */
+  function depthMap(data) {
+    var deps = {};
+    data.edges.forEach(function (e) {
+      if (e[1]) return;
+      (deps[e[2]] = deps[e[2]] || []).push(e[0]);
+    });
+    var depth = {};
+    function of(id) {
+      if (id in depth) return depth[id];
+      depth[id] = 0;
+      var up = deps[id] || [];
+      depth[id] = up.length ? Math.max.apply(null, up.map(of)) + 1 : 0;
+      return depth[id];
+    }
+    Object.keys(data.tables).forEach(function (id) { of(id); });
+    return depth;
+  }
+  /* Sous-graphe d'un flux metier : ses produits et toute leur amont (fermeture sur les aretes). */
+  function flowClosure(data, flow) {
+    var links = data.edges.filter(function (e) { return !e[1]; }).map(function (e) { return [e[0], e[2]]; });
+    var queue = Object.keys(data.tables).filter(function (id) { return flowOf(data, id) === flow; });
+    var keep = new Set(queue);
+    while (queue.length) {
+      var current = queue.pop();
+      links.forEach(function (l) {
+        if (l[1] === current && !keep.has(l[0])) { keep.add(l[0]); queue.push(l[0]); }
+      });
+    }
+    return keep;
+  }
+
   /* Indice de la couche qui porte les flux metiers, -1 si aucune. */
   function flowLayer(data) {
     var ids = Object.keys(data.tables);
@@ -114,8 +150,11 @@
     return state;
   }
 
-  function toUrl(data, state) {
+  function toUrl(data, state, profile) {
     var params = new URLSearchParams();
+    /* La vue Trace est reservee au steward : son URL porte as=steward pour que le garde-fou
+       serveur (functions/[[path]].js) laisse passer les rechargements et les liens partages. */
+    if (state.view === "trace" && profile === "steward") params.set("as", "steward");
     if (state.model) params.set("model", state.model);
     if (state.column) params.set("column", state.column);
     if (state.view && state.view !== "info") params.set("view", state.view);
@@ -162,6 +201,7 @@
     if (!filter) return true;
     if (filter === "personal") return !!(c.pii && c.pii.length);
     if (filter === "c3") return c.c === "C3";
+    if (filter === "tbd") return c.c === "TBD";
     if (filter === "potential") return (c.pii || []).indexOf("pii_potential") >= 0;
     return (c.marks || []).indexOf(filter) >= 0;
   }
@@ -189,7 +229,7 @@
     var rows = list.map(function (n) {
       var c = column(data, n.t, n.col) || { n: n.col };
       var selected = n.t === model && n.col === name;
-      if (!selected && c.c && c.c > highest) highest = c.c;
+      if (!selected && c.c && c.c !== "TBD" && c.c > highest) highest = c.c;
       var ext = n.parents.length ? [] : externalOf(data, n.t, c);
       ext.forEach(function (e) { external.set(e, n.t + "." + n.col); });
       var up = parentField(data, n.t, c);
@@ -201,13 +241,25 @@
         external: ext
       };
     });
-    var steps = layersOf(data).map(function (_, i) { return i; }).reverse().map(function (layer) {
-      return {
-        layer: layerLabel(data, layer),
-        rows: rows.filter(function (r) { return r.layer === layer; })
-          .sort(function (a, b) { return b.depth - a.depth || a.table.localeCompare(b.table); })
-      };
-    }).filter(function (s) { return s.rows.length; });
+    var byDepth = function (a, b) { return b.depth - a.depth || a.table.localeCompare(b.table); };
+    var steps;
+    if (layersOf(data).length <= 1) {
+      /* Sans couches (ADR-0001) : les etapes de lecture suivent la profondeur des colonnes. */
+      var seen = {};
+      rows.forEach(function (r) { seen[r.depth] = true; });
+      steps = Object.keys(seen).map(Number).sort(function (a, b) { return b - a; }).map(function (d) {
+        return { layer: "Depth " + d, rows: rows.filter(function (r) { return r.depth === d; }).sort(byDepth) };
+      });
+    } else {
+      steps = layersOf(data).map(function (_, i) { return i; }).reverse().map(function (layer) {
+        return {
+          layer: layerLabel(data, layer),
+          rows: rows.filter(function (r) { return r.layer === layer; }).sort(byDepth)
+        };
+      }).filter(function (s) { return s.rows.length; });
+      var free = rows.filter(function (r) { return r.layer < 0; }).sort(byDepth);
+      if (free.length) steps.push({ layer: "No layer", rows: free });  /* contrat libre */
+    }
     if (external.size) {
       steps.push({
         layer: "Source system",
@@ -260,8 +312,7 @@
     return {
       nodes: keep.map(function (id) { return { id: id, layer: layerOf(data, id) }; }),
       links: links.filter(function (l) { return kept.has(l[0]) && kept.has(l[1]); }),
-      lit: Array.from(lit),
-      columnLinks: data.edges.filter(function (e) { return e[1] && lit.has(e[0] + "|" + e[1]) && lit.has(e[2] + "|" + e[3]); })
+      lit: Array.from(lit)
     };
   }
 
@@ -355,10 +406,11 @@
 
   /* Listes a trancher du data steward : classees sous leur source, PII potentielle, marquages perdus. */
   function review(data) {
-    var lists = { below: [], potential: [], missing: [] };
+    var lists = { below: [], tbd: [], potential: [], missing: [] };
     Object.keys(data.tables).sort().forEach(function (t) {
       data.tables[t].cols.forEach(function (c) {
         if (c.below) lists.below.push({ table: t, col: c.n, why: c.c + " from " + c.below });
+        if (c.c === "TBD") lists.tbd.push({ table: t, col: c.n, why: "classification TBD" });
         if ((c.pii || []).indexOf("pii_potential") >= 0) lists.potential.push({ table: t, col: c.n, why: "potential PII, " + (c.c ? "classified " + c.c : "unclassified") });
         if ((c.missing || []).length) lists.missing.push({ table: t, col: c.n, why: "missing " + c.missing.map(function (tag) {
           return (data.markings || []).filter(function (m) { return m.tag === tag; }).map(function (m) { return m.short; })[0] || tag;
@@ -404,6 +456,7 @@
     LAYERS: LAYERS, PROFILES: PROFILES, GROUPS: GROUPS,
     layersOf: layersOf, layerLabel: layerLabel, sourceOf: sourceOf, sourcesOf: sourcesOf, flowLayer: flowLayer,
     layerOf: function (data, id) { return layerOf(data, id); }, flowOf: flowOf, flowsOf: flowsOf,
+    depthMap: depthMap, flowClosure: flowClosure,
     column: column, parents: parents, children: children, externalOf: externalOf,
     parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
     trace: trace, lineage: lineage, resolveProfile: resolveProfile, viewsFor: viewsFor,

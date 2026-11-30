@@ -5,7 +5,11 @@ id: ventes_france_monthly
 name: ventes_france_monthly
 version: 1.1.0
 status: active
-domain: customer
+
+customProperties:
+  - { property: layer, value: customer, vendor: dataprodex }
+  - { property: flows, value: [sales], vendor: dataprodex }
+domain: sales
 tags: [customer]
 description:
   purpose: "Chiffre d'affaires, objectif par magasin et nombre de ventes en magasin en France, par mois et par magasin."
@@ -21,10 +25,10 @@ servers:
     dataset: customer
 
 team:
-  name: team-customer
+  name: team-sales
   description: "Équipe propriétaire des contrats et des produits de données customer."
   members:
-    - username: "@org/team-customer"
+    - username: "@org/team-sales"
       role: owner
 
 support:

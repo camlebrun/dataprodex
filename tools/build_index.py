@@ -15,10 +15,8 @@ from pathlib import Path
 
 import yaml
 
-from tools.common import REPO_ROOT, flows_file, load_flows
-from tools.validate_lineage import READS, REF_RE, all_props, load_contracts, sources_of
-
-LAYERS = ("raw", "core", "customer")  # ordre de priorite des couches connues ; les autres suivent, triees
+from tools.common import REPO_ROOT, flows_file, load_flows, resolve_layers
+from tools.validate_lineage import REF_RE, all_props, load_contracts, sources_of
 
 HEADER = """\
 # contracts-index.yaml — index pré-rempli de tous les contrats (généré, jamais édité à la main).
@@ -44,7 +42,11 @@ def _reads(c, known: set[str]) -> list[str]:
 
 def build_index(root: Path) -> dict:
     """Index dérivé des contrats + de docs/flows.yaml : une entrée par contrat + la section flows."""
-    contracts, _ = load_contracts(root)
+    layers = resolve_layers(root)
+    contracts, errors = load_contracts(root, layers)
+    bad = [e for e in errors if e.code == "L002"]
+    if bad:
+        raise SystemExit("ERREUR: " + " ; ".join(str(e) for e in bad))
     flow_meta = load_flows(root)
     known = {c.cid for c in contracts if isinstance(c.cid, str)}
     # Lineage au niveau contrat, calcule en premier : reads (ids lus) puis sources (systemes
@@ -54,7 +56,7 @@ def build_index(root: Path) -> dict:
         reads = _reads(c, known)
         if reads:
             reads_of[c.cid] = reads
-    raw_system = {c.cid: c.folder for c in contracts if c.layer == "raw"}
+    raw_system = {c.cid: c.source for c in contracts if c.layer and layers.is_source(c.layer)}
     sources_cache: dict[str, set[str]] = {}
 
     def systems_of(cid: str, seen: set[str]) -> set[str]:
@@ -76,34 +78,48 @@ def build_index(root: Path) -> dict:
     entries = []
     for c in sorted(contracts, key=lambda c: c.rel):
         entry = {"id": c.cid, "name": c.data.get("name"), "domain": c.data.get("domain"), "layer": c.layer, "path": c.rel}
+        if c.layer is None:
+            del entry["layer"]  # contrat libre (ADR-0001 lot 3) : pas de couche, pas de cle
         reads = reads_of.get(c.cid, [])
         if reads:
             entry["reads"] = reads
-        if c.layer == "raw":
-            entry["source"] = c.folder
-        elif c.layer == "customer":
-            if c.folder not in flow_meta:
-                raise SystemExit(f"ERREUR: flux '{c.folder}' ({c.rel}) non déclaré dans {flows_file(root)}")
-            entry["flow"] = c.folder
-        if c.layer in ("core", "customer"):
+        if c.layer and layers.is_source(c.layer):
+            entry["source"] = c.source
+        if c.flows:
+            for flow in c.flows:
+                if flow not in flow_meta:
+                    raise SystemExit(f"ERREUR: flux '{flow}' ({c.rel}) non déclaré dans {flows_file(root)}")
+            entry["flow"] = c.flows[0]  # premier flux ; les contrats multi-flux arrivent avec la vue UI (ADR-0001)
+        if c.layer and layers.derived(c.layer):
             systems = sorted(systems_of(c.cid, set()))
             if systems:
                 entry["sources"] = systems
         entries.append(entry)
+    by_id_layer = {c.cid: c.layer for c in contracts}
     flows = []
     for fid, meta in flow_meta.items():
+        products = [e["id"] for e in entries if e.get("flow") == fid]
+        # Couches que lit le flux : union des couches lisibles par celles de ses produits.
+        reads = []
+        for pid in products:
+            product_layer = by_id_layer.get(pid)
+            for lid in (layers.reads(product_layer) if product_layer else []):
+                if lid not in reads:
+                    reads.append(lid)
         flows.append({
             "id": fid,
             "question": meta["question"],
             "owner": meta["owner"],
-            "reads": list(READS["customer"]),
-            "products": [e["id"] for e in entries if e.get("flow") == fid],
+            "reads": sorted(reads),
+            "products": products,
         })
-    # Ordre des couches pour le catalogue : priorite raw/core/customer, puis les eventuelles couches
-    # supplementaires d'un autre standard (projet open source), triees alphabetiquement.
-    found = {e["layer"] for e in entries}
-    layers = [l for l in LAYERS if l in found] + sorted(found - set(LAYERS))
-    return {"apiVersion": "dataprodex/v1", "kind": "CatalogIndex", "layers": layers, "contracts": entries, "flows": flows}
+    # Ordre des couches pour le catalogue : celui de la config (dataprodex.config.yaml, layers:).
+    found = {e["layer"] for e in entries if "layer" in e}
+    return {
+        "apiVersion": "dataprodex/v1", "kind": "CatalogIndex",
+        "layers": [l for l in layers.ids if l in found],
+        "contracts": entries, "flows": flows,
+    }
 
 
 def render_index(index: dict) -> str:

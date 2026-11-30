@@ -17,13 +17,25 @@ const ok = [
   ["/", 200],
   ["/?view=info", 200],
   ["/?view=lineage&model=core__sales_events", 200],
+  ["/?view=trace&as=steward", 200],
+  ["/?model=kpis_monthly&column=omnichannel_customers_count&view=trace&as=steward&group=flow", 200],
   ["/catalog.js", 200],
   ["/favicon.svg", 200],
   ["/brand.html", 200],
   ["/brand", 200],
   ["/api/ask", 200],
 ];
-const ko = ["/?view=doc", "/?view=Doc", "/doc.html", "/doc", "/nope.js"];
+const ko = [
+  "/?view=doc",
+  "/?view=Doc",
+  /* La vue Trace est reservee au steward : 404 pour l'analyste, avec ou sans as=analyst. */
+  "/?view=trace",
+  "/?model=kpis_monthly&column=omnichannel_customers_count&view=trace&group=flow",
+  "/?view=trace&as=analyst",
+  "/doc.html",
+  "/doc",
+  "/nope.js",
+];
 
 for (const [p, expected] of ok) {
   const res = await onRequest(ctx(p));

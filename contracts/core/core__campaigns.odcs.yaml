@@ -4,7 +4,10 @@ id: core__campaigns
 name: core__campaigns
 version: 1.1.0
 status: active
-domain: core
+
+customProperties:
+  - { property: layer, value: core, vendor: dataprodex }
+domain: marketing
 tags:
   - core
 description:
@@ -19,10 +22,10 @@ servers:
     project: retail-data-prod
     dataset: core
 team:
-  name: team-core
+  name: team-marketing
   description: Equipe propriétaire de la couche core.
   members:
-    - username: '@org/team-core'
+    - username: "@org/team-marketing"
       role: owner
 support:
   - channel: data-core

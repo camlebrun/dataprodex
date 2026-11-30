@@ -23,8 +23,9 @@ from urllib.parse import quote
 from tools.manifest import build_manifest
 from tools.build_config import load_config
 from tools.build_index import build_index, render_index
-from tools.build_corpus import filter_data, filter_index, upstream_closure
+from tools.build_corpus import contract_closure, filter_data, filter_index, upstream_closure
 from tools.common import REPO_ROOT, load_markings, load_yaml
+from tools.common import resolve_layers
 from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts, schema_objects
 
 ASSETS = Path(__file__).parent / "catalog_v2"
@@ -35,6 +36,9 @@ BIGQUERY_URL = "https://console.cloud.google.com/bigquery?project={project}&p={p
 # Echelle connue, de la moins a la plus sensible. La comparaison, le filtre et les requetes reposent
 # dessus : un niveau hors echelle doit arreter la generation, jamais passer en silence.
 LEVELS = ("C0", "C1", "C2", "C3")
+# TBD = classification pas encore tranchee : acceptee a la porte (revue steward), mais hors echelle :
+# jamais un niveau comparable, jamais le plus haut d'un contrat, jamais un ecart de classification.
+KNOWN_CLASSIFICATIONS = LEVELS + ("TBD",)
 # Tags de colonne hors marquages. Tout autre tag inconnu arrete la generation : une faute de frappe
 # dans un marquage ne doit pas le faire disparaitre des requetes.
 PII_TAGS = ("pii", "pseudonymized", "pii_potential")
@@ -179,8 +183,11 @@ def _flag_effective_levels_and_marks(tables: dict, edges: list) -> None:
                 target["missing"] = sorted(set(target.get("missing", [])) | lost)
                 changed = True
             # Niveau effectif de la source : le sien, ou le plus haut signale en amont.
+            # TBD = classification pas encore tranchee : ni un niveau qui contraint l'aval
+            # (une colonne TBD ne cree pas d'ecart), ni comparable cote cible (undecided != below).
             level = source.get("below") or source.get("c")
-            if not level or not target.get("c") or level <= target["c"]:
+            target_c = target.get("c")
+            if not level or level == "TBD" or not target_c or target_c == "TBD" or level <= target_c:
                 continue
             if target["c"] == "C2" and level == "C3" and "pseudonymized" in target.get("pii", []) \
                     and _is_canonical_hash(target.get("e")):
@@ -203,6 +210,8 @@ def _exclusion(column: dict, cols: list, shorts: dict) -> str | None:
         return "comes from C3 data without pseudonymisation"
     if any("pii_potential" in c.get("pii", []) for c in [column, *children]):
         return "potential PII, unverified free text"
+    if column.get("c") == "TBD":
+        return "classification TBD"
     if not column.get("c"):
         return "unclassified"
     return None
@@ -266,7 +275,8 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         raise SystemExit(f"--profile inconnu : {profile!r} (attendu : {' ou '.join(PROFILES)})")
     profiles = (profile,) if profile else PROFILES
     manifest = build_manifest(root)
-    contracts = {c.cid: c for c in load_contracts(root)[0]}
+    layers = resolve_layers(root)
+    contracts = {c.cid: c for c in load_contracts(root, layers)[0]}
     index = build_index(root)  # section flows + flux de chaque produit customer (vue ?group=flow)
     edges = [[e["source"], e["sourceColumn"], e["target"], e["targetColumn"]] for e in manifest["lineage"]["edges"]]
 
@@ -297,9 +307,9 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         tables[tid] = {
             "path": node.get("path"), "fqn": node.get("relationName"), "version": meta.get("contractVersion"),
             "status": meta.get("contractStatus"), "team": meta.get("team"), "domain": meta.get("domain"),
-            "flow": contracts[tid].folder if contracts[tid].layer == "customer" else None,
+            "flow": contracts[tid].flows[0] if contracts[tid].flows else None,
             "layer": contracts[tid].layer,
-            "source": contracts[tid].folder if contracts[tid].layer == "raw" else None,
+            "source": contracts[tid].source if contracts[tid].layer and layers.is_source(contracts[tid].layer) else None,
             "load": meta.get("loadStrategy"), "type": meta.get("objectType"), "parts": parts,
             "grain": " / ".join(str(o["dataGranularityDescription"]) for o in objects[tid] if o.get("dataGranularityDescription")),
             "support": [[s.get("channel"), s.get("url")] for s in meta.get("support") or []],
@@ -308,9 +318,9 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         }
 
     unknown = sorted(f"{t}.{c['n']} = {c['c']}" for t, table in tables.items() for c in table["cols"]
-                     if c.get("c") and c["c"] not in LEVELS)
+                     if c.get("c") and c["c"] not in KNOWN_CLASSIFICATIONS)
     if unknown:
-        raise SystemExit("Classification hors echelle " + ", ".join(LEVELS) + " : " + "; ".join(unknown))
+        raise SystemExit("Classification hors echelle " + ", ".join(KNOWN_CLASSIFICATIONS) + " : " + "; ".join(unknown))
     _flag_effective_levels_and_marks(tables, edges)
     shorts = {m["tag"]: m["short"] for m in markings}
     for tid, table in tables.items():
@@ -352,8 +362,10 @@ def write_single(out: Path, payload: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=Path, default=REPO_ROOT)
-    ap.add_argument("--out", type=Path, help="dossier de sortie (defaut : dist/catalog-v2, ou dist/corpus-<flux>)")
-    ap.add_argument("--flow", help="sous-corpus d'un flux metier : ses produits et tous les contrats qui les alimentent")
+    ap.add_argument("--out", type=Path, help="dossier de sortie (defaut : dist/catalog-v2, ou dist/corpus-<flux|contrat>)")
+    subset = ap.add_mutually_exclusive_group()
+    subset.add_argument("--flow", help="sous-corpus d'un flux metier : ses produits et tous les contrats qui les alimentent")
+    subset.add_argument("--contract", help="sous-corpus d'un contrat : lui et tous les contrats qui l'alimentent")
     ap.add_argument("--open", action="store_true", help="ouvre le catalogue dans le navigateur")
     ap.add_argument("--profile", help="profil de vue unique (analyst ou steward) ; sans l'option, le site porte les deux")
     ap.add_argument("--single", action="store_true", help="emet en plus le mono-fichier dataprodex.html (CSS, JS et donnees inlines)")
@@ -362,10 +374,12 @@ def main(argv: list[str] | None = None) -> int:
     data = build_data(args.root, os.environ.get("CATALOG_DB_TYPE") or "bigquery",
                       os.environ.get("CATALOG_DB_CONSOLE_URL") or "", args.profile or "")
     index = build_index(args.root)
-    if args.flow:
-        keep = upstream_closure(index, args.flow)
-        data, index = filter_data(data, keep, args.flow), filter_index(index, keep, args.flow)
-    args.out = args.out or (REPO_ROOT / "dist" / f"corpus-{args.flow}" if args.flow else DEFAULT_OUT)
+    subset_id = args.flow or args.contract
+    if subset_id:
+        keep = upstream_closure(index, args.flow) if args.flow else contract_closure(index, args.contract)
+        data = filter_data(data, keep, flow=args.flow, contract=args.contract)
+        index = filter_index(index, keep)
+    args.out = args.out or (REPO_ROOT / "dist" / f"corpus-{subset_id}" if subset_id else DEFAULT_OUT)
     args.out.mkdir(parents=True, exist_ok=True)
     for name in STATIC:
         shutil.copyfile(ASSETS / name, args.out / name)

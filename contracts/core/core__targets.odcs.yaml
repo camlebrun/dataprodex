@@ -5,7 +5,10 @@ id: core__targets
 name: core__targets
 version: 1.0.0
 status: active
-domain: core
+
+customProperties:
+  - { property: layer, value: core, vendor: dataprodex }
+domain: finance
 tags: [core]
 description:
   purpose: "Objectifs mensuels de chiffre d'affaires (données fictives) dans un format unique, une ligne par mois, pour les produits customer."
@@ -21,10 +24,10 @@ servers:
     dataset: core
 
 team:
-  name: team-core
+  name: team-finance
   description: "Équipe propriétaire de la couche core."
   members:
-    - username: "@org/team-core"
+    - username: "@org/team-finance"
       role: owner
 
 support:

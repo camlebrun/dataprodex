@@ -5,7 +5,11 @@ id: acquisition_monthly
 name: acquisition_monthly
 version: 3.0.1
 status: active
-domain: customer
+
+customProperties:
+  - { property: layer, value: customer, vendor: dataprodex }
+  - { property: flows, value: [acquisition], vendor: dataprodex }
+domain: acquisition
 tags: [customer]
 description:
   purpose: Efficacité de l'acquisition de nouveaux clients web par canal et campagne paid media (Google Ads, Meta Ads). Une ligne par mois x canal x campagne - dépense, nouveaux clients, CAC, CA du premier achat, ROAS nouveaux clients, valeur de cohorte à 90 jours.
@@ -21,10 +25,10 @@ servers:
     dataset: customer
 
 team:
-  name: team-customer
+  name: team-acquisition
   description: Équipe propriétaire des contrats et des produits de données customer.
   members:
-    - username: "@org/team-customer"
+    - username: "@org/team-acquisition"
       role: owner
 
 support:

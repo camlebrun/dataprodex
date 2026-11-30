@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dataprodex</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+  <button type="button" class="brand" data-do="home" aria-label="dataprodex — home">
+    <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#4b2fbf"/><circle cx="32" cy="32" r="11.5" fill="none" stroke="#fff" stroke-width="7"/><path d="M38.8 32 29.8 26.6v10.8Z" fill="#fff"/></svg>
+    <span class="wordmark" aria-hidden="true">datapr<svg class="glyph-o" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2.7"/><path d="M12.4 10 8 7.4v5.2Z" fill="currentColor"/></svg>dex</span>
+  </button>
+  <div class="searchbox">
+    <input type="search" id="search" role="combobox" aria-expanded="false" aria-controls="palette" aria-autocomplete="list" autocomplete="off" aria-keyshortcuts="/ Control+K Meta+K" aria-label="Search contracts, columns, descriptions" placeholder="Search contracts, columns, descriptions ( / )">
+    <div id="palette" role="listbox" aria-label="Search suggestions" hidden></div>
+  </div>
+  <button type="button" class="pill" data-do="business">Business context</button>
+  <button type="button" class="pill" data-do="settings" aria-expanded="false">Settings</button>
+</header>
+<p id="corpus" class="corpus" hidden></p>
+<div class="bar"><nav id="tabs" aria-label="Views"></nav><div id="filters"></div></div>
+<div class="body">
+  <nav id="tree" aria-label="Contracts" hidden></nav>
+  <main id="main"></main>
+  <aside id="side" hidden></aside>
+</div>
+<dialog id="query"></dialog>
+<p id="status" class="sr-only" aria-live="polite"></p>
+<noscript><p>This catalog needs JavaScript.</p></noscript>
+<script src="catalog-3l.js"></script>
+<script src="logic.js"></script>
+<script src="search.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

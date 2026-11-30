@@ -3,9 +3,13 @@ apiVersion: v3.2.0
 kind: DataContract
 id: audiences
 name: audiences
-version: 3.0.0
+version: 3.1.0
 status: active
-domain: customer
+
+customProperties:
+  - { property: layer, value: customer, vendor: dataprodex }
+  - { property: flows, value: [audiences], vendor: dataprodex }
+domain: audiences
 tags: [customer]
 description:
   purpose: Audiences marketing à activer (exclusion acquisition, reactivation, retargeting, graine lookalike), uniquement pour des clients consentants. Une ligne par client (customer_key), segment et jour de calcul.
@@ -21,10 +25,10 @@ servers:
     dataset: customer
 
 team:
-  name: team-customer
+  name: team-audiences
   description: Équipe propriétaire des contrats et des produits de données customer.
   members:
-    - username: "@org/team-customer"
+    - username: "@org/team-audiences"
       role: owner
 
 support:
@@ -304,6 +308,18 @@ schema:
         customProperties:
           - property: transformExpression
             value: MAX(event_at)
+      - name: churn_risk_score
+        physicalType: NUMERIC
+        logicalType: number
+        description: Score de risque de résiliation (0 à 100), calculé par le modèle CRM. Classification en attente d'avis juridique sur le profilage ; exclue de la requête de départ tant qu'elle est TBD.
+        classification: TBD
+        transformLogic: create
+        transformDescription: >-
+          Score produit par le modèle CRM au calcul de la ligne. Laissé volontairement en TBD
+          pour la démonstration : la qualification du profilage attend la décision du propriétaire.
+        customProperties:
+          - property: transformExpression
+            value: SAFE_CAST(crm_churn_score AS NUMERIC)
       - name: meta_computed_at
         physicalType: TIMESTAMP
         logicalType: timestamp

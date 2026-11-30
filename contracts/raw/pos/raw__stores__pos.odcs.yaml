@@ -4,6 +4,9 @@ id: raw__stores__pos
 name: raw__stores__pos
 version: 1.0.0
 status: active
+
+customProperties:
+  - { property: layer, value: raw, vendor: dataprodex }
 domain: pos
 tags: [raw, pos]
 description:
