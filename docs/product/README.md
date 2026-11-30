@@ -13,18 +13,18 @@ you are here for:
 
 ```mermaid
 flowchart TD
-  Q["What brought you here?"] --> A["\"Find the right table\"<br/>(analyst)"]
-  Q --> S["\"Review this classification\"<br/>(steward)"]
-  Q --> D["\"What is this tool?\""]
-  Q --> P["\"I want my own catalog\"<br/>(adopting)"]
-  A --> A3["03 — Analyst guide"]
-  S --> S4["04 — Steward guide"]
-  D --> D1["01 — What is dataprodex"]
-  P --> P6["06 — Adopting dataprodex"]
-  A3 --> C2["02 — Concepts<br/>(when a term is unclear)"]
+  Q["What brought you here?"] --> A["Find the right table<br/>(analyst)"]
+  Q --> S["Review this classification<br/>(steward)"]
+  Q --> D["What is this tool?"]
+  Q --> P["I want my own catalog<br/>(adopting)"]
+  A --> A3["03 - Analyst guide"]
+  S --> S4["04 - Steward guide"]
+  D --> D1["01 - What is dataprodex"]
+  P --> P6["06 - Adopting dataprodex"]
+  A3 --> C2["02 - Concepts<br/>(when a term is unclear)"]
   S4 --> C2
-  D1 --> F7["07 — FAQ and limits"]
-  P6 --> U5["05 — Under the hood"]
+  D1 --> F7["07 - FAQ and limits"]
+  P6 --> U5["05 - Under the hood"]
 ```
 
 | You are… | Start with | Then |
