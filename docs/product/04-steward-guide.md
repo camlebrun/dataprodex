@@ -1,0 +1,95 @@
+# 04 — Steward guide
+
+You own the governance of the data products. The catalog gives you review lists that each
+say **why** a column needs attention, and a Trace view to follow a classification across
+every layer. Everything here is a signal about the contracts — the fix always happens in the
+contract, by pull request.
+
+Switch your profile to **Data steward** in Settings, or open links with `?as=steward`.
+
+## The steward home: "To review"
+
+The home page lists the columns to examine, each with its reason:
+
+- **Classified below its source** — columns declared with a classification lower than the
+  upstream columns they are built from. Each row opens the column's trace.
+- **Classification TBD** — columns whose classification is not decided yet (an opinion is
+  pending): to be settled; the trace shows the upstream classifications to decide against.
+- **Potential personal data** — columns flagged `pii_potential`, declared but not confirmed;
+  the row opens the contract page focused on the right column.
+- **Missing markings** — columns that should carry a diffusion marking and do not.
+
+Every list shows "Nothing to review" when there is nothing: **an empty list is good news.**
+
+## The Trace view
+
+The **Trace** view — steward only — follows one column through all the layers: its declared
+classification, stage by stage, against the highest classification of its upstream.
+
+- Open it with *Trace this column* on a contract page (steward profile), or from a review
+  row.
+- The trace reads left to right, from source to product; each stage shows the corresponding
+  column and its classification.
+- If the column is classified below its sources, a red **Forbidden classification** banner
+  explains it in plain words: "A column cannot be classified below its sources."
+
+Without the steward profile, the Trace view answers a styled 404 — that is the designed
+behavior, enforced server-side on the published demo, not just in the page. An analyst
+reaching a trace URL sees the same 404 page with the explanation.
+
+## Forbidden classification signals
+
+A `Forbidden` badge means exactly one thing: at least one column is declared with a
+classification **lower** than the classification of the upstream columns it derives from.
+Governance-wise, that is a downgrade nobody should perform silently.
+
+The badge appears in three places, and always means the same thing:
+
+1. Register rows (the whole contract is flagged),
+2. Contract pages (the banner explains which columns),
+3. The home page alerts.
+
+The signal is **informative**: it flags a governance problem to fix in the contract; it never
+blocks the build. The cause is in the contract, and the catalog will not correct it by
+itself.
+
+## Classification TBD
+
+`TBD` is the honest state of "not decided yet" — not a fifth classification level. While a
+column is TBD:
+
+- it feeds your "Classification TBD" review list, so nothing undecided slips through;
+- it stays **out of the seed query** — nobody queries a column whose status is not settled;
+- it is never the highest classification of a contract, never a forbidden gap, and never
+  transmitted downstream.
+
+When you settle it, edit the contract's classification and open a pull request; the next
+build clears the list.
+
+## Diffusion markings
+
+Beyond C0-C3, some columns carry a **diffusion marking** — an audience restriction from a
+closed vocabulary (in the demo: `EC_C3`, export control; `COMEX only`, executive committee
+only). Two rules matter for you:
+
+- A marking is **posed at the source** and **transmitted transitively**: any column derived
+  from a marked column carries the marking, and the validator (rule L021) enforces the
+  propagation in the contracts.
+- A marking **informs about intended diffusion; it controls nothing**. Actual access rights
+  are set in the database. If a marked column is readable by the wrong people, the fix is
+  an access-control change, not a contract change.
+
+Markings show on register rows and contract pages, and the `?show=<marking>` filter isolates
+them.
+
+## Your daily loop, in short
+
+1. Open the steward home; read the review lists.
+2. For each flagged column: open its trace, compare the declared classification with the
+   upstream ones.
+3. Decide, edit the contract (classification, marking, PII tag), open a pull request.
+4. The next build refreshes the lists — an empty list is the goal.
+
+What the catalog shows you is always what the contracts declare; your job is to make the
+declarations true. For the terms, see [02-concepts.md](02-concepts.md); for the validation
+rules that guard these declarations, [05-under-the-hood.md](05-under-the-hood.md).
