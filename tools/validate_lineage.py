@@ -48,7 +48,7 @@ from typing import Iterator
 from tools.common import CONTRACT_GLOB, REPO_ROOT, Layers, contracts_dir, find_contracts, load_flows, load_yaml, resolve_layers
 
 STATUSES = ("proposed", "draft", "active", "deprecated", "retired")
-CLASSIFICATIONS = ("C0", "C1", "C2", "C3")  # confidentialite : public, interne, confidentiel, restreint
+CLASSIFICATIONS = ("C0", "C1", "C2", "C3", "TBD")  # confidentialite : public, interne, confidentiel, restreint ; TBD = pas encore tranchee
 PII_TAG = "pii"
 PII_CLASSIFICATION = "C3"
 PII_TAGS = ("pii", "pseudonymized", "pii_potential")  # tags de colonne hors marquages de diffusion

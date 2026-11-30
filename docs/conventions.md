@@ -105,6 +105,11 @@ C0 public, C1 interne, C2 confidentiel, C3 restreint ; tag `pii` ⟺ C3, obligat
 Chaque property de premier niveau porte une classification ; toutes sont documentées (≤ 350
 caractères, L017).
 
+`TBD` = classification pas encore décidée (L014 l'admet). Ce n'est pas un niveau : jamais le
+plus haut d'un contrat, jamais un écart *Forbidden*, pas de transmission à l'aval. Elle sort
+de la requête de départ et figure dans la liste « Classification TBD » de l'accueil steward.
+`pii` exige toujours C3, `customer_key` toujours C2 (L010/L016).
+
 ## 7. Marquages de diffusion (L021)
 
 Vocabulaire fermé dans `docs/markings.yaml` ; transmission transitive : une colonne dérivée

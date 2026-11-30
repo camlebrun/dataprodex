@@ -77,7 +77,7 @@
   function icon(path) { return '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="' + path + '"/></svg>'; }
   var ICONS = { down: "M4 6l4 4 4-4", close: "M4 4l8 8M12 4l-8 8", plus: "M8 3v10M3 8h10", minus: "M3 8h10", reset: "M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3" };
   function dataOptions() {
-    return [["", "All data"], ["personal", "Personal data"], ["potential", "Potential PII"], ["c3", "Classified (C3 and above)"]]
+    return [["", "All data"], ["personal", "Personal data"], ["potential", "Potential PII"], ["c3", "Classified (C3 and above)"], ["tbd", "Classification TBD"]]
       .concat(data.markings.map(function (m) { return [m.tag, m.label]; }));
   }
   function dataLabel(value) { return dataOptions().filter(function (o) { return o[0] === value; }).map(function (o) { return o[1]; })[0] || value; }
@@ -119,7 +119,8 @@
     return '<div class="filterbar">' + (view ? '<div class="viewctl">' + view + '</div>' : '') + '<div class="filtermenus">' + sourceMenu() + dataMenu() +
       '<span class="count" id="count">' + esc(count) + "</span></div></div>" + chips();
   }
-  function maxLevel(id) { return data.tables[id].cols.map(function (c) { return c.c || ""; }).sort().pop(); }
+  /* TBD n'est pas un niveau : jamais le plus haut d'un contrat, ni un ecart de classification. */
+  function maxLevel(id) { return data.tables[id].cols.map(function (c) { return c.c || ""; }).filter(function (v) { return v && v !== "TBD"; }).sort().pop(); }
   function flagged(id) { return data.tables[id].cols.filter(function (c) { return c.below; }); }
   function shown() {
     var from = state.source && state.source.length ? L.fromSources(data, state.source) : null;
@@ -150,7 +151,7 @@
     if (next.model !== state.model) { ui.expanded = {}; ui.zoom = 0; ui.focus = true; }
     state = next;
     remember(next.model);
-    try { history[replace ? "replaceState" : "pushState"](null, "", L.toUrl(data, state)); } catch (e) { /* file:// */ }
+    try { history[replace ? "replaceState" : "pushState"](null, "", L.toUrl(data, state, ui.profile)); } catch (e) { /* file:// */ }
     render();
     if (!replace) $("main").scrollTop = 0;
   }
@@ -267,6 +268,7 @@
   function reviewPanels() {
     var lists = L.review(data);
     return panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, "trace"), true) +
+      panel("homeTbd", "Classification TBD", plural(lists.tbd.length, "column") + " to decide", reviewRows(lists.tbd, "trace"), true) +
       panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "result"), true) +
       panel("homeMissing", "Missing markings", plural(lists.missing.length, "column") + " to fix", reviewRows(lists.missing, "trace"), true);
   }
@@ -584,7 +586,7 @@
             (data.tables[r.table] ? tableIds(r.table).map(function (fqn) { return '<code class="tid">' + esc(fqn).replace(/\./g, ".<wbr>") + "</code>"; }).join("") : "") + "</td>" +
             '<td style="overflow-wrap:anywhere">' + (from ? "<div>" + from + "</div>" : "") + '<div lang="fr">' + esc(r.how) + "</div></td>" +
             '<td class="meta">' + (r.level ? level(r.level) : "") + marks(r.marks) + missing(r.missing) + "<div><small>" + esc(pii(r.pii)) + "</small></div><div><small>" + esc(LOGIC_TEXT[r.logic] || "") + "</small></div>" +
-            (tr.below && !r.selected && r.level > tr.declared ? '<span class="mark bad">Higher than selected</span>' : "") + "</td></tr>";
+            (tr.below && !r.selected && r.level > tr.declared && r.level !== "TBD" ? '<span class="mark bad">Higher than selected</span>' : "") + "</td></tr>";
         }).join("") + "</tbody></table>", true);
     });
     html += '<p class="row">' + (t.queries.length ? button("secondary", "query", "Query data") : "") + button("secondary", "copylink", "Copy link") + '<span id="copied" aria-live="polite"></span></p></div>';
@@ -607,7 +609,7 @@
       }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The ?group= URL parameter overrides it.</p>' +
       (profiles.length ? "<h3>Profile</h3>" + '<div class="themes">' + profiles.map(function (p) {
         return button("", "profile", esc(p === "steward" ? "Data steward" : "Analyst"), attr("profile-id", p) + ' aria-pressed="' + (ui.profile === p) + '"');
-      }).join("") + '</div><p class="mute">Changes the home page and adds the Trace tab for data stewards. It protects nothing: the whole catalog reaches this page whatever the profile.</p>' : "");
+      }).join("") + '</div><p class="mute">Changes the home page and adds the Trace tab for data stewards. The catalog is the same for both profiles; an analyst opening a Trace link gets a 404.</p>' : "");
   }
 
   function queryDialog(index) {
@@ -828,11 +830,20 @@
     return html;
   }
 
+  /* Page 404 in-app, meme contenu que 404.html : pour la vue Trace atteinte par un analyste
+     sans rechargement (le garde-fou serveur couvre l'acces direct par URL). */
+  function notFoundView() {
+    return '<div class="page nf"><div class="code" aria-hidden="true">404</div><h1>Page not found</h1>' +
+      '<p>This view does not exist for your profile. The Trace view belongs to data stewards.</p>' +
+      '<p>' + button("primary", "home", "Back to the catalog") + "</p></div>";
+  }
+
   function render() {
     if (state.view === "ai" && !ui.ai) state.view = "info";
-    /* La vue Trace est l'outil du steward : un analyste qui y arrive (lien ancien, bascule de
-       profil) est ramene a la fiche du contrat. */
-    if (state.view === "trace" && ui.profile !== "steward") state.view = "info";
+    /* La vue Trace est l'outil du steward : un analyste qui y arrive sans rechargement
+       (bascule de profil, lien ancien en file://) voit la page 404 ; en acces direct par
+       URL, c'est le garde-fou serveur (functions/[[path]].js) qui repond 404. */
+    var denied = state.view === "trace" && ui.profile !== "steward";
     /* Sans contrat, le premier onglet est le registre ; l'accueil (?) n'est l'onglet d'aucune vue. */
     var views = L.viewsFor(data, ui.profile, !!state.model, ui.ai);
     $("tabs").innerHTML = views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
@@ -843,7 +854,7 @@
     var tree = $("tree");
     var treeScroll = tree.scrollTop;
     /* La barre de gauche s'affiche sur les pages contrat et sur le registre. */
-    tree.hidden = !(state.model || state.view === "contracts");
+    tree.hidden = denied || !(state.model || state.view === "contracts");
     if (!tree.hidden) {
       var list = shown();
       var layerIds = L.layersOf(data);
@@ -902,13 +913,13 @@
     } else if (state.view === "contracts") {
       main.innerHTML = register();
     } else if (state.view === "trace") {
-      main.innerHTML = state.model ? traceView(state.model) : '<div class="page"><div><h1>Trace</h1><p class="mute">Pick a column to review, or open any contract from ' +
+      main.innerHTML = denied ? notFoundView() : state.model ? traceView(state.model) : '<div class="page"><div><h1>Trace</h1><p class="mute">Pick a column to review, or open any contract from ' +
         button("link", "contracts", "All contracts") + ".</p></div>" + reviewPanels() + "</div>";
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
     if (state.view === "info" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
-    document.title = (state.model ? state.model + " | " : "") + "dataprodex";
+    document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
   function toggleSide(name) {

@@ -49,7 +49,7 @@
   }
   /* Filtre "Data" venu d'une URL : "personal", "potential", "c3" ou un marquage, sinon "". */
   function showValue(data, value) {
-    var known = ["personal", "potential", "c3"].concat((data.markings || []).map(function (m) { return m.tag; }));
+    var known = ["personal", "potential", "c3", "tbd"].concat((data.markings || []).map(function (m) { return m.tag; }));
     return known.indexOf(value) >= 0 ? value : "";
   }
   /* Lettre d'une colonne dans le graphe ; "create" n'a pas de lineage mais le contrat le declare. */
@@ -150,8 +150,11 @@
     return state;
   }
 
-  function toUrl(data, state) {
+  function toUrl(data, state, profile) {
     var params = new URLSearchParams();
+    /* La vue Trace est reservee au steward : son URL porte as=steward pour que le garde-fou
+       serveur (functions/[[path]].js) laisse passer les rechargements et les liens partages. */
+    if (state.view === "trace" && profile === "steward") params.set("as", "steward");
     if (state.model) params.set("model", state.model);
     if (state.column) params.set("column", state.column);
     if (state.view && state.view !== "info") params.set("view", state.view);
@@ -198,6 +201,7 @@
     if (!filter) return true;
     if (filter === "personal") return !!(c.pii && c.pii.length);
     if (filter === "c3") return c.c === "C3";
+    if (filter === "tbd") return c.c === "TBD";
     if (filter === "potential") return (c.pii || []).indexOf("pii_potential") >= 0;
     return (c.marks || []).indexOf(filter) >= 0;
   }
@@ -225,7 +229,7 @@
     var rows = list.map(function (n) {
       var c = column(data, n.t, n.col) || { n: n.col };
       var selected = n.t === model && n.col === name;
-      if (!selected && c.c && c.c > highest) highest = c.c;
+      if (!selected && c.c && c.c !== "TBD" && c.c > highest) highest = c.c;
       var ext = n.parents.length ? [] : externalOf(data, n.t, c);
       ext.forEach(function (e) { external.set(e, n.t + "." + n.col); });
       var up = parentField(data, n.t, c);
@@ -403,10 +407,11 @@
 
   /* Listes a trancher du data steward : classees sous leur source, PII potentielle, marquages perdus. */
   function review(data) {
-    var lists = { below: [], potential: [], missing: [] };
+    var lists = { below: [], tbd: [], potential: [], missing: [] };
     Object.keys(data.tables).sort().forEach(function (t) {
       data.tables[t].cols.forEach(function (c) {
         if (c.below) lists.below.push({ table: t, col: c.n, why: c.c + " from " + c.below });
+        if (c.c === "TBD") lists.tbd.push({ table: t, col: c.n, why: "classification TBD" });
         if ((c.pii || []).indexOf("pii_potential") >= 0) lists.potential.push({ table: t, col: c.n, why: "potential PII, " + (c.c ? "classified " + c.c : "unclassified") });
         if ((c.missing || []).length) lists.missing.push({ table: t, col: c.n, why: "missing " + c.missing.map(function (tag) {
           return (data.markings || []).filter(function (m) { return m.tag === tag; }).map(function (m) { return m.short; })[0] || tag;

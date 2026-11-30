@@ -44,15 +44,17 @@ Python 3.12 or later.
 
 ```bash
 make install      # creates .venv and installs dependencies (pyproject.toml)
+make venv         # idempotent guard: creates .venv if missing
 make configs      # scaffolds and validates every configuration file (see below)
 make check        # schema + strict lineage validation (incl. L023 index freshness)
+make check-wip    # schema + lineage validation without final count check
 make catalog-open # builds dist/catalog-v2/ and opens it in your browser
 make serve        # serves the catalog locally
 make test         # tests the Pages Functions (404 guard, AI demo)
 make publish      # validates contracts, builds, deploys to Cloudflare Pages
 ```
 
-Unit targets: `make schema`, `make lineage` (strict), `make lineage-wip`, `make catalog`, `make index`. The tools also run directly: `python tools/validate_lineage.py --no-count`.
+Unit targets: `make schema`, `make lineage` (strict), `make lineage-wip`, `make catalog`, `make index`, `make config`, `make flows`, `make markings`, `make single`. The tools also run directly: `python tools/validate_lineage.py --no-count`.
 
 > [!NOTE]
 > Lineage errors carry a rule code (`L001` to `L023`), listed at the top of `tools/validate_lineage.py` and detailed in `docs/conventions.md`.
@@ -86,11 +88,11 @@ Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camilleleb
 - **Search** across contracts, columns and descriptions (`/` or `Ctrl+K`).
 - **Filters** on the register and the lineage: by source system (the source and everything derived from it) and by kind of data (`?source=`, `?show=`, shareable).
 - **Lineage**, column by column: every column lists the upstream columns it is built from.
-- **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build.
+- **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build. `classification: TBD` (undecided) feeds the steward's "Classification TBD" review list and stays out of the starting query.
 - **Two home pages**: analysts start from the customer tables; data stewards start from the columns to review, each with its reason, and trace a column's declared classification against the highest upstream one.
 - **Group by layer or by business flow**: `?view=contracts&group=flow` groups the Customer products by business flow in the register and in the side tree (flows declared in `docs/flows.yaml`); `group=layer` (default) is the Sources → Core → Customer view. Pure display parameter, read-only: the UI has no write action.
 - **Filter by source**: checkboxes on the register and the lineage (`?source=shopify&source=pos`); the graph narrows to the selected sources and everything downstream. Layer-agnostic: layers, flows and the source systems come from the generated index, so a project with more (or fewer) layers works out of the box.
-- **SaaS-grade 404s**: unknown views and paths serve a styled 404 page, not a blank one.
+- **SaaS-grade 404s**: unknown views and paths serve a styled 404 page, not a blank one. The Trace view is steward-only: without `?as=steward`, the Pages Function answers 404, and an analyst who reaches it in-app sees the same page.
 
 Every configuration file — `contracts-index.yaml`, `dataprodex.config.yaml`, `docs/flows.yaml`, `docs/markings.yaml` — is created and validated by code. See [Configuration files](#configuration-files).
 

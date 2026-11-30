@@ -6,13 +6,14 @@ const L = createRequire(import.meta.url)("./logic.js");
 const data = {
   markings: [{ tag: "comex_only", short: "COMEX only" }],
   tables: {
-    b: { cols: [{ n: "free", c: "C1", pii: ["pii_potential"] }, { n: "amount", c: "C1", missing: ["comex_only"] }] },
+    b: { cols: [{ n: "free", c: "C1", pii: ["pii_potential"] }, { n: "amount", c: "C1", missing: ["comex_only"] }, { n: "score", c: "TBD" }] },
     a: { cols: [{ n: "email", c: "C1", below: "C2" }, { n: "id", c: "C1" }] },
   },
 };
 
 assert.deepEqual(L.review(data), {
   below: [{ table: "a", col: "email", why: "C1 from C2" }],
+  tbd: [{ table: "b", col: "score", why: "classification TBD" }],
   potential: [{ table: "b", col: "free", why: "potential PII, classified C1" }],
   missing: [{ table: "b", col: "amount", why: "missing COMEX only" }],
 });
@@ -20,6 +21,13 @@ assert.equal(L.columnMatches(data.tables.b.cols[0], "potential"), true);
 assert.equal(L.columnMatches(data.tables.a.cols[0], "potential"), false);
 assert.equal(L.matches(data, "b", "potential"), true);
 assert.equal(L.matches(data, "a", "potential"), false);
+// Filtre TBD : les colonnes a classer, seulement elles.
+assert.equal(L.columnMatches(data.tables.b.cols[2], "tbd"), true);
+assert.equal(L.columnMatches(data.tables.b.cols[0], "tbd"), false);
+assert.equal(L.matches(data, "b", "tbd"), true);
+assert.equal(L.matches(data, "a", "tbd"), false);
+assert.equal(L.parseUrl(data, "?view=contracts&show=tbd").show, "tbd");
+assert.equal(L.parseUrl(data, "?view=contracts&show=nope").show, "");
 assert.deepEqual(L.parseUrl(data, "?view=search&sens=pii_potential").sens, ["pii_potential"]);
 // Filtre par source : la source et tout ce qui en derive, partout.
 const graph = {
@@ -37,6 +45,11 @@ assert.equal(L.parseUrl(graph, "?view=contracts&show=comex_only").show, "comex_o
 assert.equal(L.parseUrl(graph, "?view=lineage&show=nope").show, "");
 assert.equal(L.toUrl(graph, { view: "lineage", show: "c3", source: ["pos"] }), "?view=lineage&source=pos&show=c3");
 assert.equal(L.toUrl(graph, { view: "info", show: "c3" }), "?");
+
+// La vue Trace porte as=steward quand le profil l'ecrit (garde-fou serveur), jamais sinon.
+assert.equal(L.toUrl(graph, { view: "trace", model: "core" }, "steward"), "?as=steward&model=core&view=trace");
+assert.equal(L.toUrl(graph, { view: "trace", model: "core" }, "analyst"), "?model=core&view=trace");
+assert.equal(L.toUrl(graph, { view: "trace", model: "core" }), "?model=core&view=trace");
 
 // Lettre du graphe : une colonne creee dans la table porte C.
 assert.equal(L.columnKind({ k: "transformation" }), "T");

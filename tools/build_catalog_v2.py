@@ -36,6 +36,9 @@ BIGQUERY_URL = "https://console.cloud.google.com/bigquery?project={project}&p={p
 # Echelle connue, de la moins a la plus sensible. La comparaison, le filtre et les requetes reposent
 # dessus : un niveau hors echelle doit arreter la generation, jamais passer en silence.
 LEVELS = ("C0", "C1", "C2", "C3")
+# TBD = classification pas encore tranchee : acceptee a la porte (revue steward), mais hors echelle :
+# jamais un niveau comparable, jamais le plus haut d'un contrat, jamais un ecart de classification.
+KNOWN_CLASSIFICATIONS = LEVELS + ("TBD",)
 # Tags de colonne hors marquages. Tout autre tag inconnu arrete la generation : une faute de frappe
 # dans un marquage ne doit pas le faire disparaitre des requetes.
 PII_TAGS = ("pii", "pseudonymized", "pii_potential")
@@ -180,8 +183,11 @@ def _flag_effective_levels_and_marks(tables: dict, edges: list) -> None:
                 target["missing"] = sorted(set(target.get("missing", [])) | lost)
                 changed = True
             # Niveau effectif de la source : le sien, ou le plus haut signale en amont.
+            # TBD = classification pas encore tranchee : ni un niveau qui contraint l'aval
+            # (une colonne TBD ne cree pas d'ecart), ni comparable cote cible (undecided != below).
             level = source.get("below") or source.get("c")
-            if not level or not target.get("c") or level <= target["c"]:
+            target_c = target.get("c")
+            if not level or level == "TBD" or not target_c or target_c == "TBD" or level <= target_c:
                 continue
             if target["c"] == "C2" and level == "C3" and "pseudonymized" in target.get("pii", []) \
                     and _is_canonical_hash(target.get("e")):
@@ -204,6 +210,8 @@ def _exclusion(column: dict, cols: list, shorts: dict) -> str | None:
         return "comes from C3 data without pseudonymisation"
     if any("pii_potential" in c.get("pii", []) for c in [column, *children]):
         return "potential PII, unverified free text"
+    if column.get("c") == "TBD":
+        return "classification TBD"
     if not column.get("c"):
         return "unclassified"
     return None
@@ -310,9 +318,9 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         }
 
     unknown = sorted(f"{t}.{c['n']} = {c['c']}" for t, table in tables.items() for c in table["cols"]
-                     if c.get("c") and c["c"] not in LEVELS)
+                     if c.get("c") and c["c"] not in KNOWN_CLASSIFICATIONS)
     if unknown:
-        raise SystemExit("Classification hors echelle " + ", ".join(LEVELS) + " : " + "; ".join(unknown))
+        raise SystemExit("Classification hors echelle " + ", ".join(KNOWN_CLASSIFICATIONS) + " : " + "; ".join(unknown))
     _flag_effective_levels_and_marks(tables, edges)
     shorts = {m["tag"]: m["short"] for m in markings}
     for tid, table in tables.items():
