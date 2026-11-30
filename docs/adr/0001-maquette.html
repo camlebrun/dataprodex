@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ADR-0001 — captures réelles : couches configurables</title>
+<title>ADR-0001 — maquette front : couches optionnelles</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -11,98 +11,111 @@
   .board{max-width:1080px;margin:0 auto;padding:28px 24px 64px}
   h1{font-size:1.25rem;margin:0 0 4px}
   .sub{color:var(--mute);font-size:.9rem;margin:0 0 10px}
-  .method{border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:12px 16px;font-size:.85rem;margin:0 0 28px}
+  .sub a{color:var(--accent)}
+  .method{border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:12px 16px;font-size:.85rem;margin:0 0 12px}
   .method b{color:var(--accent)}
+  .rules{border:1px solid var(--field);border-radius:6px;padding:12px 16px;font-size:.85rem;margin:0 0 28px}
+  .rules h2{font-size:.95rem;margin:0 0 6px}
+  .rules ul{margin:0;padding-left:20px}
+  .rules li{margin:2px 0}
   section{margin-bottom:40px}
   h2{font-size:1rem;margin:0 0 4px}
   .cap{color:var(--mute);font-size:.83rem;margin:0 0 12px}
   pre.cfg{font:12px/1.5 "IBM Plex Mono",monospace;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:0 0 14px;overflow:auto}
-  figure{margin:0 0 8px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  figure{margin:0 0 10px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
   figure img{display:block;width:100%;height:auto;border:0}
   figcaption{padding:8px 14px;border-top:1px solid var(--line);color:var(--mute);font-size:.78rem}
-  .obs{border-left:3px solid var(--accent);background:var(--sel);padding:10px 14px;border-radius:0 6px 6px 0;font-size:.85rem;margin:12px 0 0}
+  .obs{border:1px solid var(--line);background:var(--sel);padding:10px 14px;border-radius:6px;font-size:.85rem;margin:12px 0 0}
   code{font-family:"IBM Plex Mono",monospace;font-size:.9em}
 </style></head><body><div class="board">
 
-<h1>ADR-0001 — preuves par captures réelles</h1>
-<p class="sub">Ce que devient le catalogue quand la structure en couches change — voir <code>docs/adr/0001-layers-configurables-yaml.md</code>. <b>Version interactive</b> (le YAML à gauche, le vrai catalogue cliquable à droite, 4 presets) : <a href="0001-demo/demo.html">0001-demo/demo.html</a>.</p>
+<h1>ADR-0001 — maquette front : couches optionnelles</h1>
+<p class="sub">Ce que voit l'utilisateur pour chacun des trois modes du front, preuve par captures réelles ; voir <code>docs/adr/0001-layers-configurables-yaml.md</code> et <code>docs/conventions.md</code>. Version interactive (YAML à gauche, vrai catalogue cliquable à droite) : <a href="0001-demo/demo.html">0001-demo/demo.html</a>.</p>
 
 <div class="method">
-  <b>Méthode</b> — chaque capture est le <b>vrai catalogue v2</b> rendu par le vrai <code>app.js</code>/<code>logic.js</code> dans un navigateur headless (viewport 1440×900, page entière). Seul <code>catalog.js</code> (les données générées) a été muté : <b>zéro ligne de code produit n'a changé</b>. Les placements ont été vérifiés fonctionnellement avec le vrai <code>logic.js</code> sous node. Les variantes vivent dans <code>/tmp/mock-4l</code> et <code>/tmp/mock-topo</code> ; captures dans <code>docs/adr/0001-captures/</code>.
+  <b>Méthode</b> — chaque capture est le <b>vrai catalogue v2</b> rendu par le vrai <code>app.js</code>/<code>logic.js</code> dans un navigateur headless (1440×900, page entière). Les captures des sections 3 à 6 proviennent du <b>code implémenté</b> (lot 3, <code>make ci</code> vert) ; seules les <b>données</b> ont été mutées : <code>layers: []</code> (style dbt) pour la section 5, ajout d'un contrat libre (<code>poc_churn_labels</code>, sans champ <code>layer</code>) pour la section 3. Zéro ligne de code produit n'a changé d'une capture à l'autre.
+</div>
+
+<div class="rules">
+  <h2>La règle front, en quatre phrases</h2>
+  <ul>
+    <li><b>Un seul axe à la fois.</b> <code>?group=layer</code> montre une colonne par couche ; <code>?group=flow</code> montre le sous-graphe du flux en DAG par profondeur, <b>sans aucune colonne de couche</b>. Jamais les deux.</li>
+    <li><b>La profondeur n'est jamais déclarée.</b> Elle se calcule des arêtes (<code>depthMap</code>) : c'est la structure lue du graphe, pas une colonne de plus.</li>
+    <li><b>Un contrat libre ne figure jamais dans une colonne de couche.</b> Vue couches : colonne « No layer » en dernière position ; registre et arbre : groupe « No layer ».</li>
+    <li><b>Les libellés viennent de la config.</b> « Sources / Core / Customer », « Bronze / Silver / Gold / Marts », rien du tout : Settings, accueil et colonnes suivent <code>dataprodex.config.yaml</code>.</li>
+  </ul>
 </div>
 
 <section>
-  <h2>1. Référence — 3 couches (build actuel, données non mutées)</h2>
-  <p class="cap">Vue Lineage par défaut : Sources → Core → Customer. C'est la configuration d'aujourd'hui, qui reste le défaut après migration.</p>
+  <h2>1. Vue par couches — le défaut d'aujourd'hui</h2>
+  <p class="cap">Trois colonnes dans l'ordre de la config, une par couche. Les règles structurelles du validateur (L002 préfixe, L004 lectures, L012/L020) s'appliquent.</p>
   <figure>
-    <img src="0001-captures/01-origine-3-couches-lineage.png" alt="Vue Lineage du catalogue : trois colonnes Sources, Core, Customer avec les 26 contrats de la démo">
+    <img src="0001-captures/01-origine-3-couches-lineage.png" alt="Vue Lineage : trois colonnes Sources, Core, Customer, 26 contrats">
     <figcaption><code>?view=lineage</code> · build réel, aucune mutation · 26 contrats</figcaption>
   </figure>
 </section>
 
 <section>
-  <h2>2. N = 4 couches, noms libres — bronze / silver / gold / marts</h2>
-  <p class="cap">Le même build, données mutées : la couche core est scindée en silver (marketing spend) et gold (règles métier), raw devient bronze, customer devient marts. Les ids des contrats sont renommés en conséquence (<code>core__ad_spend</code> → <code>silver__ad_spend</code>).</p>
+  <h2>2. Couches renommées — mêmes écrans, autre vocabulaire</h2>
+  <p class="cap">Le catalogue change de nom de couches par la seule config : zéro ligne de code, zéro contrat migré. Les colonnes portent les libellés déclarés.</p>
   <pre class="cfg">layers:
   - { id: bronze, label: Bronze, hint: ingested as-is }
   - { id: silver, label: Silver, hint: cleaned marketing spend }
-  - { id: gold,   label: Gold,   hint: shared business rules }
+  - { id: gold,   label: Gold,   hint: shared business rules, noPii: true }
   - { id: marts,  label: Marts,  hint: ready for analysis }</pre>
   <figure>
-    <img src="0001-captures/02-alt-4-couches-lineage.png" alt="Vue Lineage avec quatre colonnes Bronze, Silver, Gold, Marts — le layout en colonnes généralise à N couches">
-    <figcaption><code>?view=lineage</code> · <code>layersOf</code> = [bronze, silver, gold, marts] vérifié sous node · le graphe passe à 4 colonnes sans aucun changement de code</figcaption>
+    <img src="0001-captures/02-alt-4-couches-lineage.png" alt="Vue Lineage : quatre colonnes Bronze, Silver, Gold, Marts">
+    <figcaption><code>?view=lineage</code> · données mutées (4 couches) · le code est inchangé</figcaption>
   </figure>
-  <div class="obs">Preuve du point central de l'ADR : le layout « une colonne par couche » est déjà générique — il tient à 4 couches avec des noms libres, uniquement par les données.</div>
 </section>
 
 <section>
-  <h2>3. Sans couches — 1 couche déclarée, lineage par profondeur topologique</h2>
-  <p class="cap">Règle front de l'ADR (<code>layers.length &lt;= 1 → mode sans couches</code>) : ici le placement est émulé en données pures — chaque contrat reçoit comme « couche » sa <b>profondeur topologique réelle</b> (plus long chemin depuis une source), calculée sur les arêtes existantes du build, sans aucune arête inventée.</p>
-  <pre class="cfg">layers:
-  - { id: all, label: All }
-# emulation du placement lot 3 : layer := profondeur topologique (d0..d3, données réelles)
-settings: { default: { group: flow } }</pre>
+  <h2>3. Un contrat libre dans un catalogue couché</h2>
+  <p class="cap">Le POC <code>poc_churn_labels</code> n'a pas de champ <code>layer</code> : règles universelles seulement (ODCS, C0-C3, reprise de la clé hachée, marquages, L005). Il lit <code>core__customers</code> (permis). L'inverse, un contrat couché qui lirait un libre, est refusé par L004.</p>
+  <pre class="cfg"># contracts/poc_churn_labels.odcs.yaml — pas de customProperties layer
+reads: [core__customers]          # libre : il lit ce qu'il veut (L005 : pas de cycle)</pre>
   <figure>
-    <img src="0001-captures/03-sans-couches-topo-lineage.png" alt="Vue Lineage sans couches : quatre colonnes de profondeur topologique, core__customers au même niveau que les produits customer">
-    <figcaption><code>?view=lineage&amp;group=flow</code> · profondeurs réelles : 15 contrats en d0, 5 en d1, 4 en d2, 2 en d3 — <code>core__customers</code> (un core !) tombe en profondeur 2 avec les produits, <code>acquisition_monthly</code> et <code>audiences</code> en profondeur 3</figcaption>
+    <img src="0001-captures-impl/11-couches-contrat-libre-no-layer.png" alt="Vue Lineage par couches avec une quatrième colonne No layer contenant poc_churn_labels">
+    <figcaption><code>?view=lineage</code> · code réel, données réelles + 1 contrat libre ajouté · colonne « No layer » en dernière position</figcaption>
   </figure>
-  <div class="obs">La vue topologique n'est <b>pas</b> « les 3 colonnes sans les titres » : elle sépare les contrats autrement que les couches — <code>core__customers</code>, qui lit un autre core, recule d'un cran et rejoint la colonne des produits qui le lisent directement. C'est la différence réelle entre « grouper par convention » et « grouper par graphe ».</div>
-</section>
-
-<section>
-  <h2>4. Sans couches — registre groupé par flux métier</h2>
-  <p class="cap"><code>group=flow</code> devient le groupement par défaut du mode sans couches : le registre rend les vrais panneaux par flux avec la vraie table de registre (Owner, Sensitivity, checks) — pas un composant inventé.</p>
   <figure>
-    <img src="0001-captures/04-sans-couches-registre-flow.png" alt="Registre All contracts groupé par flux métier : acquisition, audiences, sales, avec les tables de registre réelles">
-    <figcaption><code>?view=contracts&amp;group=flow</code> · les contrats hors flux (sources, intermédiaires) restent en vue Lineage — la note « Sources and Core contracts are listed in the layer view » du vrai registre s'applique</figcaption>
+    <img src="0001-captures-impl/12-registre-couches-panneau-no-layer.png" alt="Registre par couches avec un panneau No layer d'un contrat">
+    <figcaption><code>?view=contracts</code> · registre : le panneau « No layer » (1 contract) ferme la marche après Customer</figcaption>
   </figure>
 </section>
 
 <section>
-  <h2>5. L'axe flow en premier plan — lineage du flux acquisition (sous-graphe filtré)</h2>
-  <p class="cap">Règle retenue (ADR) : <b>un seul axe à la fois</b>. En <code>group=flow</code>, la vue lineage d'un flux est le sous-graphe du DAG rendu <b>sans aucune colonne de couche</b> — placement par profondeur topologique, comme en mode sans couches. Les colonnes Sources/Core/Customer n'existent qu'en <code>group=layer</code>.</p>
-  <pre class="cfg"># docs/flows.yaml (inchangé) : acquisition — "Combien coûte un nouveau client par campagne ?"
-# group=flow -> sous-graphe du flux (produits + fermeture amont), DAG par profondeur, zero colonne de couche</pre>
+  <h2>4. Vue par flux métier — DAG par profondeur</h2>
+  <p class="cap">Avec un contrat sélectionné, le lineage devient le sous-graphe de son flux (produits du flux + fermeture amont, <code>flowClosure</code> : 18 contrats pour <code>acquisition</code>). Le placement suit la <b>profondeur topologique</b> : 0 = sources, 3 = produit. Aucune colonne de couche, aucun en-tête : la structure se lit des arêtes.</p>
   <figure>
-    <img src="0001-captures/05-flow-acquisition-sous-graphe.png" alt="Vue Lineage du flux acquisition : sous-graphe en DAG par profondeur topologique, sans colonnes de couches">
-    <figcaption><code>?view=lineage&amp;model=acquisition_monthly&amp;group=flow</code> · fermeture amont réelle : 18 contrats répartis en profondeurs 0/1/2/3 (12/4/1/1) · aucune colonne Sources/Core/Customer</figcaption>
+    <img src="0001-captures-impl/07-lineage-group-flow-sous-graphe-profondeur.png" alt="Sous-graphe du flux acquisition en DAG par profondeur topologique, sans colonnes de couche">
+    <figcaption><code>?view=lineage&amp;group=flow&amp;model=acquisition_monthly</code> · code réel · profondeurs 0 à 3, du raw au produit</figcaption>
   </figure>
-  <div class="obs">Le flux devient une entrée de navigation à part entière : le graphe ne montre que ce qui alimente la question métier, et l'axe de lecture est le DAG — pas un mélange flux + couches. C'est le même calcul que <code>build_corpus.py:10-27</code>, déplacé du build Python vers une vue du catalogue.</div>
 </section>
 
 <section>
-  <h2>6. Sans couches — la Trace du steward par profondeur topologique</h2>
-  <p class="cap">La surface la plus risquée du mode sans couches (ADR : « les steps de la Trace passent à la profondeur topologique »), prouvée sur la variante topo : la Trace de <code>audiences.customer_key</code> rend ses steps par profondeur au lieu de par couche, avec la classification intacte (déclarée C2, plus haute amont C3, jusqu'aux e-mails des sources externes).</p>
+  <h2>5. Sans couches du tout — adoption « dbt docs »</h2>
+  <p class="cap">Une équipe qui ne veut pas de couches déclare <code>layers: []</code> et ne met aucun champ <code>layer</code> : le validateur n'applique que les règles universelles. Le lineage devient le même DAG par profondeur ; le registre n'a qu'un groupe.</p>
+  <pre class="cfg">layers: []        # catalogue 100 % contrats libres
+# chaque contrat : id == name == fichier, reads libre, dataset libre</pre>
   <figure>
-    <img src="0001-captures/06-trace-steward-sans-couches.png" alt="Vue Trace du steward sans couches : steps par profondeur topologique, de audiences.customer_key jusqu'aux sources externes">
-    <figcaption><code>?view=trace&amp;model=audiences&amp;column=customer_key&amp;as=steward</code> · steps vérifiés sous node avec le vrai <code>logic.js</code> : <code>depth 3</code> → <code>depth 1</code> → <code>depth 0</code> → <code>Source system</code> (les niveaux vides sont sautés) · declared C2, highest C3</figcaption>
+    <img src="0001-captures-impl/08-lineage-sans-couches-dbt.png" alt="Lineage des 26 contrats sans aucune couche, DAG par profondeur">
+    <figcaption><code>?view=lineage</code> · données mutées : 26 contrats libres · DAG par profondeur, aucun en-tête de colonne</figcaption>
   </figure>
-  <div class="obs">La Trace ne devient pas un mur unique : les niveaux de profondeur remplacent les couches comme étapes de lecture, et la colonne reste traçable jusqu'aux e-mails des systèmes sources — la promesse gouvernance du catalogue tient sans couches.</div>
+  <figure>
+    <img src="0001-captures-impl/09-registre-sans-couches.png" alt="Registre avec un unique panneau No layer de 26 contrats et l'arbre No layer">
+    <figcaption><code>?view=contracts</code> · un seul panneau « No layer » ; l'arbre de gauche n'a qu'un groupe</figcaption>
+  </figure>
 </section>
 
 <section>
-  <h2>Limites visibles assumées</h2>
-  <p class="cap">Ces captures sont prises avec le code <b>actuel</b>, qui contient encore les références en dur que l'ADR-0001 (lot 3) liste : <code>rawIndex = indexOf("raw")</code> (<code>app.js:187,776</code>), repli de préfixe <code>raw__</code>/<code>core__</code> (<code>logic.js:24</code>), <code>aria-label</code> « one lane per layer » (<code>app.js:490</code>). Si un détail du rendu paraît incohérent dans les variantes mutées (arbre de gauche, libellés « Raw sources in tree »), c'est exactement le code que le lot 3 remplace — pas un artefact de la méthode.</p>
+  <h2>6. Trace du steward sans couches — étapes « Depth N »</h2>
+  <p class="cap">La Trace s'appuie sur les étapes de lecture. Sans couches, les étapes suivent la profondeur des colonnes (produit d'abord, sources à la fin) ; la gouvernance reste entière : classifications, marquages, PII directes.</p>
+  <figure>
+    <img src="0001-captures-impl/10-trace-steward-sans-couches.png" alt="Trace steward d'une colonne de comex_monthly avec étapes Depth 2, Depth 1, Depth 0 et Source system">
+    <figcaption><code>?as=steward&amp;view=trace&amp;model=comex_monthly&amp;column=net_revenue_amount</code> · étapes Depth 2 → Depth 0 → Source system</figcaption>
+  </figure>
+  <p class="obs">Dans un catalogue couché, la même Trace garde ses étapes par couche (Customer, Core, Sources) et ajoute une étape « No layer » si des contrats libres sont dans le chemin, jamais un mur unique.</p>
 </section>
 
 </div></body></html>
