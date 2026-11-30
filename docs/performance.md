@@ -14,8 +14,9 @@ Banc d'essai : clones renommés du corpus (graphe de références fermé, règle
 
 | Commande | Avant (1 066 contrats) | Après, à froid | Après, à chaud | Incrémental (1 modifié) |
 |---|---|---|---|---|
-| `make check` | 302 s | 42 s | 1,9 s | 1,9 s |
-| `make index` | 37 s | — | 0,6 s | — |
+| `make check` | 302 s | 40 s | 1,9 s | 1,9 s |
+| `make index` | 37 s | 1,9 s | 0,6 s | — |
+| `make catalog` (check + build) | ~310 s | ~46 s | ~8 s | — |
 
 Le profilage (cProfile) pointait trois causes :
 
@@ -124,6 +125,7 @@ Un contrat cassé ou invalide est détecté au premier passage comme en relisant
 cache ; la correction restaure le vert sans intervention (auto-invalidation).
 
 Limites connues : le premier passage à froid reste proportionnel au corpus
-(~40 s pour 1 066 contrats × 100 colonnes sur 8 cœurs) ; les règles de lineage
-elles-mêmes ne sont pas encore parallélisées (~1,5 s par tranche de 1 000 contrats,
-en single-cœur — piste si le besoin apparaît).
+(~40 s pour 1 066 contrats × 100 colonnes sur 8 cœurs ; l'index seul est à
+~2 s car il ne fait que parser) ; les règles de lineage elles-mêmes ne sont pas
+encore parallélisées (~1,5 s par tranche de 1 000 contrats, en single-cœur —
+piste si le besoin apparaît).
