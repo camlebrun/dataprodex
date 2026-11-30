@@ -136,9 +136,11 @@ main.fill>.filterbar,main.fill>.chips{padding:8px 16px;border-bottom:1px solid v
 .menu>summary.active{border-color:var(--accent);background:var(--sel)}
 .menu[open]>summary .icon{transform:rotate(180deg)}
 .pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:280px;max-height:min(60vh,420px);overflow:auto;padding:4px;border:1px solid var(--field);border-radius:4px;background:#fff;box-shadow:0 8px 24px rgba(23,33,43,.18)}
-.filtermenus .pop,#filters .pop{left:0;min-width:320px}
+/* Menus de la barre de filtres : larges comme leur contenu, rien n'est coupe.
+   Le cote d'ouverture (gauche ou droite du bouton) est choisi a l'ouverture pour rester a l'ecran. */
+.filtermenus .pop,#filters .pop{width:max-content;min-width:280px;max-width:min(480px,calc(100vw - 32px))}
 .pop fieldset{margin:0;padding:0;border:0}
-.pop label{display:flex;gap:8px;align-items:center;min-height:36px;padding:0 8px;border-radius:4px;cursor:pointer;min-width:240px}
+.pop label{display:flex;gap:8px;align-items:center;min-height:36px;padding:0 8px;border-radius:4px;cursor:pointer;white-space:nowrap}
 .pop label:hover{background:var(--surface)}
 .pop label span:last-child{margin-left:auto;padding-left:16px;color:var(--mute);font-variant-numeric:tabular-nums}
 .pop p{margin:4px 0 0;padding:8px 8px 4px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
@@ -172,16 +174,14 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .lk{fill:none;stroke:var(--field);stroke-width:1;opacity:.5}
 .lk.near{stroke:var(--accent);stroke-width:2;opacity:1}
 .graph.col .lk{opacity:.15}
-/* Aretes colonne a colonne */
-.cl{fill:none;stroke:var(--accent);stroke-width:1;opacity:.3}
-.cl.near{stroke:var(--accent);stroke-width:2;opacity:1}
-.graph.col .cl{opacity:.15}
+/* Aretes colonne a colonne : le chemin de la colonne choisie, vif au-dessus des aretes de table. */
+.cl{fill:none;stroke:var(--accent);stroke-width:2}
 .node,.lk,.cl{transition:opacity .15s ease-out}
-/* Lineage global, survol d'un noeud : son amont jusqu'aux sources en avant, le reste s'efface. */
+/* Lineage, survol d'un noeud : lui et ses voisins directs en avant, le reste s'efface. */
 .graph.hover .node:not(.hl){opacity:.3}
 .graph.hover .node.hl{border-color:var(--accent)}
-.graph.hover .lk:not(.hl),.graph.hover .cl:not(.hl){opacity:.08}
-.graph.hover .lk.hl,.graph.hover .cl.hl{stroke:var(--accent);stroke-width:2;opacity:1}
+.graph.hover .lk:not(.hl){opacity:.08}
+.graph.hover .lk.hl{stroke:var(--accent);stroke-width:2;opacity:1}
 .setting{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;min-height:52px;margin-bottom:8px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:#fff;text-align:left}
 .setting small{display:block}
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -213,7 +213,7 @@ select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);borde
   /* Menus de filtre : la largeur de la barre, pas celle du bouton. */
   .filterbar,.bar{position:relative}
   .menu{position:static}
-  .filtermenus .pop,#filters .pop,.pop{top:auto;left:8px;right:8px;min-width:0}
+  .filtermenus .pop,#filters .pop,.pop{top:auto;left:8px;right:8px;min-width:0;width:auto;max-width:none}
   .pop label{min-height:44px;white-space:normal}
   .menu>summary,.chip,.iconbtn{min-height:44px}
   .iconbtn{width:44px;height:44px}

@@ -483,14 +483,14 @@
       var i = visible(id).map(function (c) { return c.n; }).indexOf(name);
       return i < 0 ? pos[id].y + 24 : pos[id].y + 50 + i * 26 + 13;
     }
-    /* Aretes table a table et colonne a colonne : portent data-f/data-t, le survol d'un noeud y pose .hl. */
-    hoverLinks = graph.links.concat(graph.columnLinks.map(function (e) { return [e[0], null, e[2], null]; }));
+    /* Aretes table a table : portent data-f/data-t, le survol d'un noeud y pose .hl.
+       Les aretes de colonne impliquent toujours l'arete de table, le survol n'a pas besoin d'elles. */
+    hoverLinks = graph.links;
     var paths = graph.links.map(function (l) {
       var near = !active && (l[0] === state.model || l[1] === state.model);
       return '<path class="lk' + (near ? " near" : "") + '" data-f="' + esc(l[0]) + '" data-t="' + esc(l[1]) + '" d="' + curve(pos[l[0]], pos[l[0]].y + 24, pos[l[1]], pos[l[1]].y + 24) + '"/>';
     }).concat(graph.columnLinks.filter(function (e) { return pos[e[0]] && pos[e[2]]; }).map(function (e) {
-      var near = !active && (e[0] === state.model || e[2] === state.model);
-      return '<path class="cl' + (near ? " near" : "") + '" data-f="' + esc(e[0]) + '" data-t="' + esc(e[2]) + '" d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '"/>';
+      return '<path class="cl" data-f="' + esc(e[0]) + '" data-t="' + esc(e[2]) + '" d="' + curve(pos[e[0]], rowY(e[0], e[1]), pos[e[2]], rowY(e[2], e[3])) + '"/>';
     }));
     var nodes = graph.nodes.map(function (n) {
       var p = pos[n.id], t = data.tables[n.id];
@@ -524,30 +524,22 @@
       zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
 
-  /* Survol (ou focus clavier) d'un noeud du lineage global : le noeud, tout son amont
-     jusqu'aux sources et tout son aval jusqu'aux produits passent en avant,
-     le reste s'efface — le +model+ de dbt. */
+  /* Survol (ou focus clavier) d'un noeud du lineage : le noeud et ses voisins directs —
+     ce qui l'alimente, ce qu'il alimente — passent en avant, le reste s'efface.
+     Pas de fermeture transitive : sur un catalogue dense, tout finit relie au hub central
+     et la fermeture eclaire la quasi-totalite des tables, comme le +model+ de dbt ne le
+     ferait que sur un grappe clairsemee. */
   function lineageHover(graph) {
-    var feed = {}, fed = {};
-    hoverLinks.forEach(function (l) {
-      (feed[l[1]] = feed[l[1]] || []).push(l[0]);
-      (fed[l[0]] = fed[l[0]] || []).push(l[1]);
-    });
-    function connected(id) {
-      var seen = new Set([id]), queue = [id];
-      while (queue.length) {
-        var cur = queue.pop();
-        (feed[cur] || []).forEach(function (f) { if (!seen.has(f)) { seen.add(f); queue.push(f); } });
-        (fed[cur] || []).forEach(function (t) { if (!seen.has(t)) { seen.add(t); queue.push(t); } });
-      }
-      return seen;
-    }
     function each(selector, fn) { Array.prototype.forEach.call(graph.querySelectorAll(selector), fn); }
     function apply(id) {
-      var path = connected(id);
+      var near = new Set([id]);
+      hoverLinks.forEach(function (l) {
+        if (l[0] === id) near.add(l[1]);
+        if (l[1] === id) near.add(l[0]);
+      });
       graph.classList.add("hover");
-      each(".node", function (n) { n.classList.toggle("hl", path.has(n.dataset.id)); });
-      each("path.lk,path.cl", function (p) { p.classList.toggle("hl", path.has(p.dataset.f) && path.has(p.dataset.t)); });
+      each(".node", function (n) { n.classList.toggle("hl", near.has(n.dataset.id)); });
+      each("path.lk", function (p) { p.classList.toggle("hl", near.has(p.dataset.f) && near.has(p.dataset.t)); });
     }
     function clear() {
       graph.classList.remove("hover");
@@ -704,6 +696,22 @@
       if (m === except) ui.open[m.dataset.key] = true;
       else m.open = false;
     });
+  }
+  /* Panneau d'un menu : ouvert du cote du bouton ou il tient dans l'ecran. Les boutons changent
+     de cote selon la vue (lineage sans contrat : a gauche ; avec contrat : a droite), un cote fixe
+     en CSS sortirait de l'ecran dans l'un des deux cas. Le petit ecran reprend la regle CSS pleine largeur. */
+  function placeMenu(menu) {
+    var pop = menu.querySelector(".pop");
+    if (!pop) return;
+    if (narrow()) { pop.style.left = ""; pop.style.right = ""; return; }
+    var btn = menu.querySelector("summary").getBoundingClientRect();
+    pop.style.left = "0";
+    pop.style.right = "auto";
+    var w = pop.getBoundingClientRect().width;
+    if (window.innerWidth - btn.left < w && btn.right >= w) {
+      pop.style.left = "auto";
+      pop.style.right = "0";
+    }
   }
   function seeAll(type) {
     var text = $("search").value;
@@ -871,8 +879,9 @@
       main.innerHTML = lineageView();
       main.querySelector(".graph").scrollLeft = at[0];
       main.querySelector(".graph").scrollTop = at[1];
-      /* Scope Global seulement : This contract montre deja le lineage du contrat. */
-      if (!(ui.focus && state.model)) lineageHover(main.querySelector(".graph"));
+      /* Le survol s'applique dans les deux scopes : en mode This contract, il distingue
+         les voisins directs du noeud survole au sein du sous-graphe deja affiche. */
+      lineageHover(main.querySelector(".graph"));
     } else if (state.view === "ai") {
       main.innerHTML = '<div class="page"><h1>AI view</h1><label for="ask">Your question about the contracts</label><textarea id="ask" rows="3">' + esc(ui.ask) + "</textarea><p>" + button("primary", "ask", ui.asking ? "Asking…" : "Ask") + "</p>" +
         aiResult() + "</div>";
@@ -1037,6 +1046,7 @@
   document.addEventListener("toggle", function (event) {
     var key = event.target.dataset && event.target.dataset.key;
     if (key) ui.open[key] = event.target.open;
+    if (event.target.open && event.target.classList && event.target.classList.contains("menu")) placeMenu(event.target);
   }, true);
   document.addEventListener("change", function (event) {
     if (event.target.id === "querytable") queryDialog(Number(event.target.value));
