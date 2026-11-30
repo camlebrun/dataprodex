@@ -2,6 +2,8 @@
 
 Ce guide s'adresse aux personnes qui **consultent** le catalogue dataprodex : analystes, data stewards, toute personne qui cherche une table, vérifie une donnée ou revoit une classification. Aucune connaissance technique n'est requise.
 
+La documentation produit complète — concepts, guides par profil, fonctionnement interne, adoption — est en anglais dans [`docs/product/`](product/README.md) ; ce guide en reste la version française.
+
 ## Le catalogue en une minute
 
 Le catalogue recense les **data products** de l'entreprise : leurs tables, leurs colonnes, et le **lineage** — c'est-à-dire, pour chaque colonne, les colonnes amont dont elle est construite.

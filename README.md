@@ -11,6 +11,17 @@ dataprodex reads your [ODCS](https://github.com/bitol-io/open-data-contract-stan
 
 **What you see is what the contracts say.** If a lineage edge exists, it's because a contract declares it; nothing is measured or inferred at runtime.
 
+## Documentation
+
+The full product documentation lives in [`docs/product/`](docs/product/README.md): positioning, every concept, a guide per profile (analyst, steward), the pipeline under the hood, and a step-by-step adoption guide.
+
+- **Using the catalog** — [analyst guide](docs/product/03-analyst-guide.md), [steward guide](docs/product/04-steward-guide.md)
+- **Terms and concepts** — [concepts](docs/product/02-concepts.md)
+- **How it works** — [under the hood](docs/product/05-under-the-hood.md)
+- **Running it on your contracts** — [adopting dataprodex](docs/product/06-adopting-dataprodex.md)
+- **What it does not do** — [FAQ and limits](docs/product/07-faq-and-limits.md)
+- **Guide utilisateur en français** — [`docs/guide-utilisation.md`](docs/guide-utilisation.md)
+
 ## How it works
 
 ```mermaid
