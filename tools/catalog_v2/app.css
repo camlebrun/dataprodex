@@ -56,7 +56,6 @@ mark{padding:0;background:#ffe9a8;color:inherit}
 .regtable{table-layout:fixed;width:100%}
 .regtable th{white-space:nowrap}
 .regtable td:nth-child(3){white-space:nowrap}
-.flowlane{position:absolute;width:260px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
 #tree summary{display:flex;justify-content:space-between;list-style:none;min-height:34px;align-items:center;padding:0 8px;font-weight:700;cursor:pointer}
 /* Le selecteur de groupement de l'arbre n'est pas une entree de l'arbre. */
 #tree details button{display:block;width:100%;min-height:30px;padding:4px 8px 4px 24px;border:0;border-radius:4px;background:none;text-align:left;overflow-wrap:anywhere}

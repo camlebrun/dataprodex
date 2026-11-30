@@ -173,8 +173,8 @@ def _validate_layers(data: dict) -> tuple[dict, list[dict]]:
             if entry.get("noPii"):
                 item["noPii"] = True
             items.append(item)
-        if not items:
-            _fail("layers: déclarez au moins une couche (mode sans couches : une seule)")
+        # Liste vide valide : catalogue 100% libre (« dbt docs », ADR-0001 lot 3) — la
+        # structure se lit du graphe (transformSourceObjects), elle ne se déclare pas.
         for pos, item in enumerate(items):
             if item.get("noPii") and pos in (0, len(items) - 1):
                 _fail(f"layers.{item['id']}: noPii est interdit sur la première ou la dernière couche (il cible une couche intermédiaire)")

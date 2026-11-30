@@ -130,10 +130,9 @@ def load_contracts(root: Path, layers: Layers) -> tuple[list[Contract], list[Err
             continue
         layer = custom_prop(data, LAYER_PROP)
         declared = ", ".join(layers.ids)
-        if not isinstance(layer, str) or not layer:
-            errors.append(Err("L002", rel, f"champ layer manquant (customProperties, vendor dataprodex ; couches declarees : {declared})"))
-            layer = None
-        elif layers.idx(layer) is None:
+        if layer is None or layer == "":
+            layer = None  # contrat libre (ADR-0001 lot 3) : pas de couche declaree, regles universelles
+        elif not isinstance(layer, str) or layers.idx(layer) is None:
             errors.append(Err("L002", rel, f"layer '{layer}' inconnue (couches declarees : {declared})"))
             layer = None
         flows = custom_prop(data, FLOWS_PROP)
@@ -228,8 +227,6 @@ def check_count(contracts: list[Contract], layers: Layers) -> list[Err]:
 
 def check_naming(c: Contract, layers: Layers) -> list[Err]:
     errs = []
-    if c.layer is None:
-        return errs  # erreur L002 deja emise au chargement ; pas de nommage a controler sans couche
     stem = c.path.name[: -len(".odcs.yaml")]
     cid, name = c.cid, c.data.get("name")
     lid = c.layer
@@ -239,6 +236,10 @@ def check_naming(c: Contract, layers: Layers) -> list[Err]:
         errs.append(Err("L002", c.rel, f"name '{name}' different de id '{cid}'"))
     if not isinstance(cid, str):
         return errs + [Err("L002", c.rel, "id manquant ou non texte")]
+    if c.layer is None:  # contrat libre : nommage libre en snake_case
+        if not re.fullmatch(SNAKE, cid):
+            errs.append(Err("L002", c.rel, f"id '{cid}' ne respecte pas le snake_case"))
+        return errs
     if layers.is_source(lid):
         m = re.fullmatch(rf"{re.escape(lid)}__(?P<table>{SNAKE})__(?P<source>[a-z0-9]+)", cid)
         if not m:
@@ -271,10 +272,12 @@ def check_metadata(c: Contract, layers: Layers) -> list[Err]:
     domain = d.get("domain")  # champ metier libre (voir docs/conventions.md) : snake_case, plus d'echo de couche
     if not isinstance(domain, str) or not re.fullmatch(SNAKE, domain):
         errs.append(Err("L013", c.rel, f"domain '{domain}' : champ metier libre en snake_case requis"))
-    expected_dataset = layers.dataset(c.layer, c.source)
+    expected_dataset = layers.dataset(c.layer, c.source) if c.layer else None
     servers = d.get("servers") if isinstance(d.get("servers"), list) else []
     bq = [s for s in servers if isinstance(s, dict) and s.get("type") == "bigquery"]
-    if not bq or not any(s.get("dataset") == expected_dataset for s in bq):
+    if not bq:
+        errs.append(Err("L013", c.rel, "servers: au moins un serveur bigquery attendu"))
+    elif expected_dataset is not None and not any(s.get("dataset") == expected_dataset for s in bq):
         errs.append(Err("L013", c.rel, f"servers: serveur bigquery avec dataset '{expected_dataset}' attendu"))
     team = d.get("team")
     if not isinstance(team, dict) or team.get("name") != f"team-{domain}":
@@ -359,7 +362,7 @@ def check_property_names(c: Contract, layers: Layers) -> list[Err]:
         if not PROP_NAME_RE.match(name):
             errs.append(Err("L015", where, f"nom '{name}' : snake_case minuscule ASCII, commence par une lettre"))
             continue
-        if not (c.layer and layers.derived(c.layer)) or not p.top:
+        if (c.layer is not None and not layers.derived(c.layer)) or not p.top:
             continue
         ptype = str(p.node.get("physicalType", "")).upper()
         for kind, token, types in CUSTOMER_TYPE_RULES:
@@ -373,7 +376,7 @@ def check_property_names(c: Contract, layers: Layers) -> list[Err]:
 
 def check_customer_key_class(c: Contract, layers: Layers) -> list[Err]:
     errs: list[Err] = []
-    if not (c.layer and layers.derived(c.layer)):
+    if c.layer is not None and not layers.derived(c.layer):
         return errs
     for p in all_props(c):
         if not str(p.node.get("name", "")).endswith(HASHED_KEY):
@@ -440,14 +443,15 @@ def check_primary_key(c: Contract) -> list[Err]:
     ]
 
 
-def reuses_hashed_key(expr: str, name: str, srcs: list, by_id: dict[str, Contract], layers: Layers) -> bool:
-    """L012 : la cle hachee est reprise telle quelle d'une couche noPii (le hachage n'y est ecrit qu'une fois)."""
+def reuses_hashed_key(expr: str, name: str, srcs: list, by_id: dict[str, Contract], accept=None) -> bool:
+    """L012 : la cle hachee est reprise telle quelle (d'une couche noPii, ou de n'importe quel
+    contrat pour un contrat libre) ; le hachage n'est ecrit qu'a sa source."""
     if not re.fullmatch(rf"(?:\w+\.)?{re.escape(name)}", expr):
         return False
     matches = [REF_RE.match(str(src)) for src in srcs]
     return any(
         m and m["path"] == name and by_id.get(m["contract"])
-        and by_id[m["contract"]].layer in layers.no_pii_ids()
+        and (accept is None or by_id[m["contract"]].layer in accept)
         for m in matches
     )
 
@@ -515,10 +519,13 @@ def check_derived_fields(c: Contract, by_id: dict[str, Contract], layers: Layers
         name = str(n.get("name", ""))
         if name.endswith(HASHED_KEY) and p.top:
             norm = re.sub(r"\s+", "", expr) if expr_ok else ""
-            if layers.no_pii(c.layer):
+            if c.layer and layers.no_pii(c.layer):
                 if not core_key_is_canonical(c, norm, name):
                     errs.append(Err("L012", where, f"{name} doit suivre la regle canonique: {CUSTOMER_KEY_CANONICAL}"))
-            elif not reuses_hashed_key(norm, name, srcs, by_id, layers):
+            elif c.layer is None:
+                if not (core_key_is_canonical(c, norm, name) or reuses_hashed_key(norm, name, srcs, by_id)):
+                    errs.append(Err("L012", where, f"{name} doit suivre la regle canonique ou etre repris tel quel, sans le recalculer"))
+            elif not reuses_hashed_key(norm, name, srcs, by_id, accept=layers.no_pii_ids()):
                 errs.append(Err("L012", where, f"{name} doit etre repris tel quel d'une couche noPii, sans le recalculer"))
         for ref in srcs:
             m = REF_RE.match(ref) if isinstance(ref, str) else None
@@ -530,8 +537,9 @@ def check_derived_fields(c: Contract, by_id: dict[str, Contract], layers: Layers
                 errs.append(Err("L003", where, f"contrat '{m['contract']}' introuvable (reference '{ref}')"))
                 continue
             referenced.add(target.cid)
-            if target.layer not in layers.reads(c.layer):
-                errs.append(Err("L004", where, f"un {c.layer} ne reference que {layers.reads_label(c.layer)}, pas '{target.cid}'"))
+            if c.layer is not None and (target.layer is None or target.layer not in layers.reads(c.layer)):
+                what = "un contrat sans couche" if target.layer is None else f"'{target.cid}'"
+                errs.append(Err("L004", where, f"un {c.layer} ne reference que {layers.reads_label(c.layer)}, pas {what}"))
             obj = next((o for o in schema_objects(target) if o.get("name") == m["obj"]), None)
             if obj is None:
                 errs.append(Err("L003", where, f"objet de schema '{m['obj']}' introuvable dans '{target.cid}'"))
@@ -588,7 +596,7 @@ def check_markings(contracts: list[Contract], root: Path, layers: Layers) -> lis
             declared[(c.cid, p.path)] = {t for t in tags if t in vocabulary}
     edges = []
     for c in contracts:
-        if not (c.layer and layers.derived(c.layer)):
+        if c.layer is not None and not layers.derived(c.layer):
             continue
         for p in all_props(c):
             # Y compris les properties imbriquees : un marquage ne doit pas pouvoir se perdre
@@ -673,7 +681,12 @@ def run(root: Path, count: bool = True) -> list[Err]:
         errors += check_customer_key_class(c, layers)
         errors += check_flows(c, root)
         if c.layer is None:
-            continue  # L002 deja emis au chargement : aucune regle de couche ne peut s'appliquer
+            # contrat libre (ADR-0001 lot 3) : regles universelles + lineage, jamais de couche
+            errs, referenced = check_derived_fields(c, by_id, layers)
+            errors += errs
+            if isinstance(c.cid, str):
+                graph[c.cid] = referenced
+            continue
         if layers.is_source(c.layer):
             errors += check_raw_transform(c, layers)
         elif layers.derived(c.layer):

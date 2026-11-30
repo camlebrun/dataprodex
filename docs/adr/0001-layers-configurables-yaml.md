@@ -19,7 +19,7 @@ Analyse menée en réunion multi-agents (4 sous-agents spécialisés, lecture se
 |---|---|---|---|---|
 | **A — Layers renommables** : couches déclarées dans le YAML (liste ordonnée), règles dérivées de la position | 7/10 | 9/10 | M (~200-250 lignes, 9 fichiers) | **Retenue** |
 | **B — 100% custom** : plus de couches, DAG libre, groupement par flow/domain | 8/10 | 4/10 | L (3-4 semaines, ~640 lignes + migration des 26 contrats + UI) | Rejetée : supprime les garde-fous de gouvernance (L004/L006/L020/L012) qui sont le cœur du produit ; un customer pourrait lire un raw et recalculer `customer_key` |
-| **C — Hybride** : `layer` optionnel par contrat, règles allégées hors couches | 7/10 | 6/10 | M | En réserve (YAGNI) : `layer: null` rouvre le trou « other » (contrat qui échappe à toutes les règles) ; à n'envisager que sur un cas d'usage réel, avec politique d'audit |
+| **C — Hybride** : `layer` optionnel par contrat, règles allégées hors couches | 7/10 | 6/10 | M | **Retenue au lot 3** (adoption « dbt docs » : des équipes ne veulent pas déclarer de couches) avec sa politique : un contrat sans `layer` est **libre** — soumis à tout l'universel (ODCS, C0-C3, `customer_key`, marquages, L005, L003), échappant aux seules règles structurelles qui exigent une couche (L002 préfixe, L004 matrice, L006, L019/L020, dataset L013) ; le trou « other » reste fermé car « libre » est un état explicite du champ, pas un fallback de dossier, et la matrice L004 continue de lier les contrats couchés (qui ne peuvent pas référencer un contrat libre) |
 | **Axe flow** : business flow comme axe indépendant des couches | 8/10 | 7-8/10 | M (~3-4 j, surtout `app.js`) | **Retenu, combiné à A** : aujourd'hui le flow est soudé à la couche customer (dossier = flux, `validate_lineage.py:135-136`, L009) |
 
 ## Décision retenue
@@ -62,6 +62,8 @@ Un `reads:` explicite par couche n'est ajouté que si un cas réel l'exige — p
 
 **Une seule couche (`nL <= 1`) = mode structure libre** : la couche unique lit librement en elle-même (seule contrainte : L005, pas de cycle). Les règles structurelles s'éteignent faute de structure (L002 préfixe, L004 matrice de lecture, L006 contrat source, L019/L020 via `noPii` refusé hors couche intermédiaire) ; les règles universelles restent (schéma ODCS, L003/L007/L008/L010/L011/L013-L018/L021-L023, gouvernance `customer_key` L012/L016 adaptée : expression canonique ou reprise). Ce mode n'est pas un second chemin de code : le même validateur, les règles structurelles ne s'appliquent plus d'elles-mêmes.
 
+**`layer` est facultatif — contrat libre (adoption « dbt docs », lot 3)** : un contrat sans champ `layer` est un contrat **libre**. Il reste soumis à tout l'universel (ODCS, C0-C3, `customer_key` : canonique ou repris de n'importe quel contrat, marquages, descriptions, L005 pas de cycle, L003 références valides, L009 flux déclarés) mais échappe aux règles qui exigent une couche (L002 préfixe, L004 — il lit ce qu'il veut, L006, L019/L020, dataset L013) ; l'UI le rend dans le DAG par profondeur, jamais dans une colonne de couche. Un contrat couché ne peut pas référencer un contrat libre (L004) : la matrice des équipes structurées reste étanche. `layers: []` est valide : catalogue 100% libre, à la dbt docs — la structure se lit du graphe, elle ne se déclare pas.
+
 ### 2. Business flow : axe de premier plan, indépendant des couches
 
 - Registre inchangé : `docs/flows.yaml` (id, question, owner).
@@ -74,7 +76,7 @@ Schéma ODCS v3.2.0, codes de règles L001-L023, expression SHA256 de `customer_
 
 ## Invariants validés au chargement de la config
 
-ids de couches uniques, snake_case, non vides ; ordre déclaré = ordre d'affichage ; préfixes de nommage et datasets uniques par couche ; graphe de lecture acyclique (implicite par la dérivation positionnelle) ; au moins une couche source (index 0) ; champ `layer:` présent sur chaque contrat et désignant une couche déclarée (sinon L002) ; champ ↔ préfixe cohérents (L002) ; tout flux référencé par un champ `flows:` déclaré dans `docs/flows.yaml` (L009).
+ids de couches uniques, snake_case, non vides ; ordre déclaré = ordre d'affichage ; préfixes de nommage et datasets uniques par couche ; graphe de lecture acyclique (implicite par la dérivation positionnelle) ; zéro, une ou plusieurs couches (zéro = catalogue 100% libre) ; champ `layer` facultatif mais, s'il est présent, désignant une couche déclarée (sinon L002) ; champ ↔ préfixe cohérents (L002) ; tout flux référencé par un champ `flows:` déclaré dans `docs/flows.yaml` (L009).
 
 ## Conséquences
 

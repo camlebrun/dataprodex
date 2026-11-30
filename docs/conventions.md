@@ -15,8 +15,11 @@ customProperties:
   - { property: flows, value: [sales], vendor: dataprodex }   # produits finaux seulement
 ```
 
-- `layer` (obligatoire) : la couche du contrat. Inconnue ou absente → **L002** ; il n'existe pas
-  de contrat « hors couche » silencieux.
+- `layer` (facultatif) : la couche du contrat. Inconnue → **L002** ; absente → **contrat libre**
+  (mode « dbt docs », ADR-0001) : les règles structurelles s'éteignent (L002 préfixe, L004,
+  L006, L019/L020, dataset L013), les règles universelles restent (ODCS, C0-C3, `customer_key`
+  canonique ou repris, marquages, L003/L005/L007/L008/L009, `id == name == fichier`).
+  Un contrat couché ne peut pas référencer un contrat libre (**L004**) — l'inverse est permis.
 - `flows` (liste) : les flux métiers du contrat ; chacun doit être déclaré dans le fichier des
   flux (`paths.flows`, défaut `docs/flows.yaml`) → **L009**.
 - **Les dossiers ne sont jamais lus** : `contracts/` peut être organisé librement (l'arborescence
@@ -57,6 +60,12 @@ Le format hérité `{<id>: {label, hint}}` reste valide : il habille le triptyqu
 (seule contrainte L005 : pas de cycle), nommage libre ; L002 préfixe, L004, L006, L019/L020
 s'éteignent faute de structure ; tout le reste reste (ODCS, C0-C3, `customer_key`, marquages,
 L023). Pas de second mode de code : les règles structurelles ne s'appliquent plus d'elles-mêmes.
+
+**`layers: []`** est valide : catalogue 100 % contrats libres. Les deux modes se mélangent —
+dans un catalogue couché, les contrats libres restent libres (jamais rattachés à une couche),
+le validateur applique à chacun son régime. En front : les libres ne figurent jamais dans une
+colonne de couche (panneau/groupe « No layer » en vue couches), et le graphe en mode flux ou
+sans couches se lit par **profondeur topologique** — calculée des arêtes, jamais déclarée.
 
 Invariants validés au chargement (erreur immédiate) : ids uniques snake_case, `noPii` interdit
 sur la première ou la dernière couche, clés inconnues rejetées, `counts`/`systems` limités aux

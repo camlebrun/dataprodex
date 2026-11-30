@@ -109,14 +109,17 @@ def _mini_projet(tmp_path: Path, layer: str | None, flows: str = ""):
         f"status: active\ndomain: sales\n{cp}", encoding="utf-8")
 
 
-def test_couche_inconnue_et_champ_manquant_l002(tmp_path):
-    """Fermeture du trou « autre » : pas de couche = L002 explicite, jamais de traitement alleger."""
+def test_couche_inconnue_l002_et_contrat_libre(tmp_path):
+    """Couche declaree mais inconnue = L002 (typo) ; champ absent = contrat libre, aucune erreur L002."""
     _mini_projet(tmp_path, layer="silver")  # couche non declaree (config sans layers: -> defauts)
     errors = run(tmp_path, count=False)
-    assert [e.code for e in errors if e.code == "L002"] and any("inconnue" in e.message for e in errors)
-    _mini_projet(tmp_path, layer=None)  # champ layer absent
+    assert any(e.code == "L002" and "inconnue" in e.message for e in errors)
+    _mini_projet(tmp_path, layer=None)  # champ layer absent : contrat libre (dbt docs, ADR lot 3)
     errors = run(tmp_path, count=False)
-    assert any(e.code == "L002" and "layer manquant" in e.message for e in errors)
+    assert not [e for e in errors if e.code == "L002"]
+    idx = build_index(tmp_path)
+    assert "layer" not in idx["contracts"][0]  # libre : pas de couche dans l'index
+    assert idx["layers"] == []  # catalogue 100% libre
 
 
 def test_scenario_renommage_core_vers_silver(tmp_path):

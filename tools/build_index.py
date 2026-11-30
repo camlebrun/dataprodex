@@ -78,6 +78,8 @@ def build_index(root: Path) -> dict:
     entries = []
     for c in sorted(contracts, key=lambda c: c.rel):
         entry = {"id": c.cid, "name": c.data.get("name"), "domain": c.data.get("domain"), "layer": c.layer, "path": c.rel}
+        if c.layer is None:
+            del entry["layer"]  # contrat libre (ADR-0001 lot 3) : pas de couche, pas de cle
         reads = reads_of.get(c.cid, [])
         if reads:
             entry["reads"] = reads
@@ -100,7 +102,8 @@ def build_index(root: Path) -> dict:
         # Couches que lit le flux : union des couches lisibles par celles de ses produits.
         reads = []
         for pid in products:
-            for lid in layers.reads(by_id_layer.get(pid)):
+            product_layer = by_id_layer.get(pid)
+            for lid in (layers.reads(product_layer) if product_layer else []):
                 if lid not in reads:
                     reads.append(lid)
         flows.append({
@@ -111,7 +114,7 @@ def build_index(root: Path) -> dict:
             "products": products,
         })
     # Ordre des couches pour le catalogue : celui de la config (dataprodex.config.yaml, layers:).
-    found = {e["layer"] for e in entries}
+    found = {e["layer"] for e in entries if "layer" in e}
     return {
         "apiVersion": "dataprodex/v1", "kind": "CatalogIndex",
         "layers": [l for l in layers.ids if l in found],
