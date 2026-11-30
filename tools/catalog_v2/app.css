@@ -177,7 +177,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 /* Aretes colonne a colonne : le chemin de la colonne choisie, vif au-dessus des aretes de table. */
 .cl{fill:none;stroke:var(--accent);stroke-width:2}
 .node,.lk,.cl{transition:opacity .15s ease-out}
-/* Lineage, survol d'un noeud : lui et ses voisins directs en avant, le reste s'efface. */
+/* Lineage, survol d'un noeud : lui, tout son amont et tout son aval en avant, le reste s'efface. */
 .graph.hover .node:not(.hl){opacity:.3}
 .graph.hover .node.hl{border-color:var(--accent)}
 .graph.hover .lk:not(.hl){opacity:.08}

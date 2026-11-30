@@ -524,19 +524,31 @@
       zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
 
-  /* Survol (ou focus clavier) d'un noeud du lineage : le noeud et ses voisins directs —
-     ce qui l'alimente, ce qu'il alimente — passent en avant, le reste s'efface.
-     Pas de fermeture transitive : sur un catalogue dense, tout finit relie au hub central
-     et la fermeture eclaire la quasi-totalite des tables, comme le +model+ de dbt ne le
-     ferait que sur un grappe clairsemee. */
+  /* Survol (ou focus clavier) d'un noeud du lineage : le noeud, tout ce dont il depend
+     (amont, jusqu'aux sources) et tout ce qui depend de lui (aval, jusqu'aux produits)
+     passent en avant, le reste s'efface — le +model+ de dbt.
+     Chaque direction est fermee depuis le noeud survole seulement : propager dans les
+     deux sens depuis chaque noeud atteint remonterait les raws soeurs des contrats aval
+     et, sur un catalogue dense, eclairerait la quasi-totalite des tables. */
   function lineageHover(graph) {
+    var feed = {}, fed = {};
+    hoverLinks.forEach(function (l) {
+      (feed[l[1]] = feed[l[1]] || []).push(l[0]);
+      (fed[l[0]] = fed[l[0]] || []).push(l[1]);
+    });
+    function closure(id, next) {
+      var seen = new Set(), queue = [id];
+      while (queue.length) {
+        var cur = queue.pop();
+        (next[cur] || []).forEach(function (x) { if (!seen.has(x)) { seen.add(x); queue.push(x); } });
+      }
+      return seen;
+    }
     function each(selector, fn) { Array.prototype.forEach.call(graph.querySelectorAll(selector), fn); }
     function apply(id) {
       var near = new Set([id]);
-      hoverLinks.forEach(function (l) {
-        if (l[0] === id) near.add(l[1]);
-        if (l[1] === id) near.add(l[0]);
-      });
+      closure(id, feed).forEach(function (x) { near.add(x); });
+      closure(id, fed).forEach(function (x) { near.add(x); });
       graph.classList.add("hover");
       each(".node", function (n) { n.classList.toggle("hl", near.has(n.dataset.id)); });
       each("path.lk", function (p) { p.classList.toggle("hl", near.has(p.dataset.f) && near.has(p.dataset.t)); });
