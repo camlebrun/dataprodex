@@ -45,7 +45,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
-from tools.common import CONTRACT_GLOB, REPO_ROOT, Layers, contracts_dir, find_contracts, load_flows, load_yaml, resolve_layers
+from tools.common import (
+    CONTRACT_GLOB, REPO_ROOT, Layers, Parsed, contracts_dir, find_contracts, load_flows,
+    load_yaml, parse_contracts, resolve_layers,
+)
 
 STATUSES = ("proposed", "draft", "active", "deprecated", "retired")
 CLASSIFICATIONS = ("C0", "C1", "C2", "C3", "TBD")  # confidentialite : public, interne, confidentiel, restreint ; TBD = pas encore tranchee
@@ -115,16 +118,17 @@ class Prop:
     top: bool  # property de premier niveau d'un objet
 
 
-def load_contracts(root: Path, layers: Layers) -> tuple[list[Contract], list[Err]]:
-    """Charge les contrats ; la couche vient du champ customProperties.layer, jamais du dossier."""
+def load_contracts(root: Path, layers: Layers, parsed: list[Parsed] | None = None) -> tuple[list[Contract], list[Err]]:
+    """Charge les contrats ; la couche vient du champ customProperties.layer, jamais du dossier.
+    `parsed` (tools.common.parse_contracts) evite de relire les fichiers quand un
+    appelant du meme process les a deja parses (tools/check.py)."""
     contracts, errors = [], []
-    for p in find_contracts(root):
-        rel = p.relative_to(root).as_posix()
-        try:
-            data = load_yaml(p)
-        except Exception as exc:  # noqa: BLE001
-            errors.append(Err("L002", rel, f"YAML illisible: {exc}"))
+    for pc in parsed if parsed is not None else parse_contracts(root):
+        rel = pc.path.relative_to(root).as_posix()
+        if pc.error is not None:
+            errors.append(Err("L002", rel, f"YAML illisible: {pc.error}"))
             continue
+        data = pc.data
         if not isinstance(data, dict):
             errors.append(Err("L002", rel, "le contrat doit etre un objet YAML"))
             continue
@@ -144,7 +148,7 @@ def load_contracts(root: Path, layers: Layers) -> tuple[list[Contract], list[Err
             flows = []
         cid = data.get("id")
         source = cid.split("__")[2] if isinstance(cid, str) and cid.count("__") >= 2 else ""
-        contracts.append(Contract(p, rel, data, layer, list(flows), source))
+        contracts.append(Contract(pc.path, rel, data, layer, list(flows), source))
     return contracts, errors
 
 
@@ -548,21 +552,21 @@ def check_derived_fields(c: Contract, by_id: dict[str, Contract], layers: Layers
     return errs, referenced
 
 
-def check_flows(c: Contract, root: Path) -> list[Err]:
-    """L009 : les flux declares par le contrat (customProperties.flows) existent dans le fichier des flux."""
-    allowed = tuple(load_flows(root))
+def check_flows(c: Contract, allowed: frozenset[str]) -> list[Err]:
+    """L009 : les flux declares par le contrat (customProperties.flows) existent dans le fichier des flux.
+    `allowed` : ids declares (frozenset(load_flows(root))), charges une fois pour tout le corpus."""
     return [
-        Err("L009", c.rel, f"flux '{flow}' non declare dans le fichier des flux (paths.flows ; attendu parmi {', '.join(allowed)})")
+        Err("L009", c.rel, f"flux '{flow}' non declare dans le fichier des flux (paths.flows ; attendu parmi {', '.join(sorted(allowed))})")
         for flow in c.flows
         if flow not in allowed
     ]
 
 
-def check_index(root: Path) -> list[Err]:
+def check_index(root: Path, parsed: list[Parsed] | None = None, layers: Layers | None = None) -> list[Err]:
     """L023 : contracts-index.yaml doit etre exactement le rendu de tools/build_index.py."""
     from tools.build_index import build_index, render_index  # import local : evite le cycle d'imports
     try:
-        want = render_index(build_index(root))
+        want = render_index(build_index(root, parsed=parsed, layers=layers))
     except SystemExit as exc:
         return [Err("L023", "docs/flows.yaml", str(exc))]
     target = root / "contracts-index.yaml"
@@ -664,12 +668,16 @@ def find_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
 # ---------------------------------------------------------------- orchestration
 
 
-def run(root: Path, count: bool = True) -> list[Err]:
-    layers = resolve_layers(root)
-    contracts, errors = load_contracts(root, layers)
+def run(root: Path, count: bool = True, parsed: list[Parsed] | None = None, layers: Layers | None = None) -> list[Err]:
+    """`parsed`/`layers` deja disponibles dans le process appelant (tools/check.py) :
+    passes tels quels, les contrats ne sont relus ni revalide une seconde fois."""
+    if layers is None:
+        layers = resolve_layers(root)
+    contracts, errors = load_contracts(root, layers, parsed)
     by_id = {c.cid: c for c in contracts if isinstance(c.cid, str)}
     if count:
         errors += check_count(contracts, layers)
+    flows_declared = frozenset(load_flows(root))
     graph: dict[str, set[str]] = {}
     for c in contracts:
         errors += check_naming(c, layers)
@@ -679,7 +687,7 @@ def run(root: Path, count: bool = True) -> list[Err]:
         errors += check_pii(c)
         errors += check_property_names(c, layers)
         errors += check_customer_key_class(c, layers)
-        errors += check_flows(c, root)
+        errors += check_flows(c, flows_declared)
         if c.layer is None:
             # contrat libre (ADR-0001 lot 3) : regles universelles + lineage, jamais de couche
             errs, referenced = check_derived_fields(c, by_id, layers)
@@ -704,7 +712,7 @@ def run(root: Path, count: bool = True) -> list[Err]:
     errors += check_markings(contracts, root, layers)
     for c in contracts:
         errors += check_snapshot_column(c)
-    errors += check_index(root)
+    errors += check_index(root, parsed=parsed, layers=layers)
     return errors
 
 

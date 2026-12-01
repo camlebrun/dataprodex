@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from tools.common import REPO_ROOT, flows_file, load_flows, resolve_layers
+from tools.common import Layers, Parsed, REPO_ROOT, flows_file, load_flows, parse_contracts, resolve_layers
 from tools.validate_lineage import REF_RE, all_props, load_contracts, sources_of
 
 HEADER = """\
@@ -40,10 +40,12 @@ def _reads(c, known: set[str]) -> list[str]:
     return sorted(out)
 
 
-def build_index(root: Path) -> dict:
-    """Index dérivé des contrats + de docs/flows.yaml : une entrée par contrat + la section flows."""
-    layers = resolve_layers(root)
-    contracts, errors = load_contracts(root, layers)
+def build_index(root: Path, parsed: list[Parsed] | None = None, layers: Layers | None = None) -> dict:
+    """Index dérivé des contrats + de docs/flows.yaml : une entrée par contrat + la section flows.
+    `parsed` : contrats déjà parsés dans le process appelant (validation, catalogue)."""
+    if layers is None:
+        layers = resolve_layers(root)
+    contracts, errors = load_contracts(root, layers, parsed)
     bad = [e for e in errors if e.code == "L002"]
     if bad:
         raise SystemExit("ERREUR: " + " ; ".join(str(e) for e in bad))
