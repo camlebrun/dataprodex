@@ -356,7 +356,9 @@
       '</div>' + tableIds(id).map(function (fqn) {
         return '<p class="tableid"><span class="mute">Table ID:</span> <code>' + esc(fqn) + "</code> " + button("secondary", "copyid", "Copy", attr("fqn", fqn) + ' aria-label="Copy table ID ' + esc(fqn) + '"') + "</p>";
       }).join("") + '<span id="idcopied" aria-live="polite"></span><p lang="fr">' + esc(t.parts.purpose) + '</p><div class="row">' +
-      [["One row is", t.grain], ["Owner", t.team], ["Status", t.status], ["Version", t.version], ["Highest level", maxLevel(id)]]
+      [["One row is", t.grain], ["Owner", t.team], ["Status", t.status], ["Version", t.version], ["Highest level", maxLevel(id)],
+       ["Quality checks", t.checks.length ? plural(t.checks.length, "check") + " declared" : ""],
+       ["Service levels", t.sla.length ? plural(t.sla.length, "service level") + " declared" : ""]]
         .filter(function (x) { return x[1]; }).map(function (x) { return '<span><span class="mute">' + x[0] + ":</span> <strong>" + esc(x[1]) + "</strong></span>"; }).join("") + "</div>" + (tableMarks(id).length ? "<div>" + marks(tableMarks(id)) + "</div>" : "") + "</div>";
     if (bad.length) {
       html += '<details class="alert" open><summary>Forbidden classification: ' + plural(bad.length, "column") + " below the data " + (bad.length === 1 ? "it comes" : "they come") + " from" + demoNote() + "</summary><ul>" +
@@ -376,17 +378,27 @@
     if (t.parts.limitations) html += panel("limits", "Limitations, read before use", "", '<div class="inner" lang="fr">' + esc(t.parts.limitations) + "</div>", true);
     var potential = count("pii_potential");
     html += panel("columns", "Columns", plural(t.cols.length, "column") + ", " + count("pii") + " direct PII, " + count("pseudonymized") + " pseudonymised" + (potential ? ", " + potential + " potential" : ""), columnsTable(id), true);
+    /* ---------- Data quality : regles et SLA declarees dans le contrat, jamais executes ici. ---------- */
+    var dims = {};
+    t.checks.forEach(function (k) { if (k.dim) dims[k.dim] = (dims[k.dim] || 0) + 1; });
+    var dimSummary = Object.keys(dims).sort(function (a, b) { return dims[b] - dims[a] || (a < b ? -1 : 1); })
+      .map(function (d) { return '<span class="mark">' + esc(d) + " " + dims[d] + "</span>"; }).join("");
     if (t.checks.length) {
-      html += panel("checks", "Quality checks", t.checks.length + " declared, not run", '<ul class="checks">' + t.checks.map(function (k) {
-        return "<li><div><strong>" + esc(k.col || "Whole table") + '</strong> <span class="mark">' + esc(k.sev) + "</span>" + (k.dim ? '<span class="mark">' + esc(k.dim) + "</span>" : "") +
-          '</div><div lang="fr">' + esc(k.d || k.name) + "</div>" + (k.rule ? '<div class="mute">Expected: <code>' + esc(L.ruleText(data, k.rule)) + "</code></div>" : "") +
-          (ui.sql && k.q ? "<pre>" + esc(k.q) + "</pre>" : "") + "</li>";
-      }).join("") + "</ul>", false);
+      html += panel("checks", "Data quality", plural(t.checks.length, "check") + " declared, not run",
+        '<div class="inner"><p class="row">' + dimSummary + '</p><p class="mute">Declared in the contract; dataprodex does not run them. Fixing a rule means changing the contract, by pull request.</p></div>' +
+        '<ul class="checks">' + t.checks.map(function (k) {
+          /* Une regle de colonne ouvre la ligne de cette colonne dans la table Columns (action "result", URL partageable). */
+          var scope = k.col ? button("link", "result", esc(k.col), attr("model", id) + attr("column", k.col)) : "Whole table";
+          return "<li><div><strong>" + scope + "</strong> " + (k.sev ? '<span class="mark">' + esc(k.sev) + "</span>" : "") +
+            (k.dim ? '<span class="mark">' + esc(k.dim) + "</span>" : "") +
+            '</div><div lang="fr">' + esc(k.d || k.name) + "</div>" + (k.rule ? '<div class="mute">Expected: <code>' + esc(L.ruleText(data, k.rule)) + "</code></div>" : "") +
+            (ui.sql && k.q ? "<pre>" + esc(k.q) + "</pre>" : "") + "</li>";
+        }).join("") + "</ul>", true);
     }
     if (t.sla.length) {
       html += panel("sla", "Service levels", "declared", '<div class="inner">' + pairs(t.sla.map(function (s) {
         return [s[0] + ": " + s[1] + " " + (s[2] || ""), (s[3] || "") + (s[4] ? " Applies to " + s[4] + "." : "")];
-      })) + "</div>", false);
+      })) + "</div>", true);
     }
     html += panel("owner", "Ownership and location", "", '<div class="inner">' + pairs([["Domain", t.domain], ["Business flow", t.flow], ["Table", t.fqn], ["Object type", t.type], ["Load strategy", t.load], ["Contract file", t.path]]
       .concat(t.support.map(function (s) { return ["Contact (" + (s[0] || "support") + ")", String(s[1] || "").replace("mailto:", "")]; }))) + "</div>", false);
