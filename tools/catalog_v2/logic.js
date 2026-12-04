@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VIEWS = ["info", "lineage", "trace", "ai", "search", "contracts"];
+  var VIEWS = ["info", "home", "lineage", "trace", "ai", "search", "contracts"];
   var TYPES = ["all", "contracts", "columns"];
   var LAYERS = ["Sources", "Core", "Customer"];
   var LAYER_IDS = ["raw", "core", "customer"];

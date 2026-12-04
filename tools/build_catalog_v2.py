@@ -357,6 +357,10 @@ def write_single(out: Path, payload: str) -> None:
             f"fonts/{fname.name}",
             "data:font/woff2;base64," + base64.b64encode(fname.read_bytes()).decode("ascii"))
     doc = doc.replace('<link rel="stylesheet" href="fonts.css">', "<style>\n" + fonts_css + "\n</style>")
+    # Les polices embarquees en data: URIs restent une redistribution : le texte de
+    # licence SIL OFL les accompagne dans le fichier meme.
+    ofl = (ASSETS / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    doc = doc.replace("</head>", "<!--\n" + ofl + "\n-->\n</head>")
     fav = quote((ASSETS / "favicon.svg").read_text(encoding="utf-8"), safe="")
     doc = doc.replace('href="favicon.svg"', 'href="data:image/svg+xml,' + fav + '"')
     parts = {"catalog.js": f"window.CATALOG={payload};\n"}

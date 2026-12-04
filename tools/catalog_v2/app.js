@@ -231,6 +231,75 @@
       rows.map(contractRow).join("") + "</tbody></table>");
   }
 
+  /* ---------- Tableaux de bord par profil (?view=home) ---------- */
+  /* La vitrine mene ici : un tableau de bord par profil, memes donnees, question differente.
+     Chiffres et blocs restent declares (contracts, tables de sortie, PII, checks) et la
+     verite « declared, not measured » reste dite ; rien ne depend du navigateur ni de la
+     forme des contrats (repli registre sans flux metier). */
+  function dashboardHead(steward) {
+    var customers = ids.filter(function (id) { return !!L.flowOf(data, id); }).length;
+    var direct = 0, checks = 0;
+    ids.forEach(function (id) {
+      data.tables[id].cols.forEach(function (c) { if ((c.pii || []).indexOf("pii") >= 0) direct++; });
+      checks += data.tables[id].checks.length;
+    });
+    var stats = [["Contracts", ids.length], ["Customer tables", customers], ["Direct PII columns", direct], ["Quality checks declared", checks]]
+      .map(function (x) { return '<span><span class="mute">' + x[0] + ':</span> <strong>' + esc(x[1]) + "</strong></span>"; }).join("");
+    return '<div><h1>' + (steward ? "To review" : "Find the right table") + '</h1><p class="row">' + stats + "</p>" +
+      '<p class="mute">Declared in the contracts, nothing here is measured.</p></div>';
+  }
+
+  /* Donnees personnelles le long du lineage : chaque couche ouvre le registre reduit a elle.
+     Le grand chiffre n'apparait que s'il y a des colonnes a compter ; sinon la couche dit
+     sa verite (« No direct PII », « None declared ») en taille normale. */
+  function personalBlock() {
+    var layers = L.personalByLayer(data);
+    if (!layers.length) return "";  /* catalogue sans couches (ADR-0001) : pas d'axe par couche */
+    return panel("homePersonal", "Personal data along the lineage",
+      L.layersOf(data).map(function (_, i) { return esc(L.layerLabel(data, i)); }).join(" \u2192 "),
+      '<div class="cols3">' + layers.map(function (s) {
+        var body = "<strong>" + esc(s.layer) + "</strong>" +
+          (s.direct ? '<span class="big">' + s.direct + "</span>direct PII columns"
+            : '<span class="none">' + (s.pseudo ? "No direct PII" : "None declared") + "</span>") +
+          (s.pseudo ? '<div class="mute">' + plural(s.pseudo, "pseudonymised column") + "</div>" : "");
+        return button("step", "layercontracts", body, attr("layer", s.layer));
+      }).join("") + "</div>", true);
+  }
+
+  /* Point de depart de l'analyste : les tables de sortie ; sans flux metier declares, le
+     tableau de bord ne disparait pas — il propose le registre entier. */
+  function customerTables() {
+    var customers = ids.filter(function (id) { return !!L.flowOf(data, id); });
+    if (!customers.length) {
+      return panel("homeAll", "All contracts", "no business flow declared",
+        contractTable("All contracts, dashboard", ids), true);
+    }
+    var ids2 = L.layersOf(data);
+    var title = (ids2.length ? L.layerLabel(data, ids2.length - 1) : "Analysis") + " tables";
+    return panel("homeCustomers", title, "the starting point for analysis",
+      scroller(title, '<table class="home"><thead><tr><th scope="col">Name</th><th scope="col">What it holds</th><th scope="col">Personal data</th><th scope="col">Comes from</th><th scope="col">Notice</th></tr></thead><tbody>' +
+      customers.map(function (id) {
+        var t = data.tables[id];
+        var up = L.upstreamOf(data, id);
+        var direct = t.cols.filter(function (c) { return (c.pii || []).indexOf("pii") >= 0; }).length;
+        var pseudo = t.cols.filter(function (c) { return (c.pii || []).indexOf("pseudonymized") >= 0; }).length;
+        var notice = (flagged(id).length ? '<span class="mark bad">Forbidden</span>' : "") + marks(tableMarks(id));
+        return '<tr class="clickable" data-do="open"' + attr("model", id) + '><td class="name">' +
+          button("link", "open", esc(id), attr("model", id)) + '</td><td data-l="What it holds" lang="fr">' + esc(String(t.parts.purpose || "").split(". ")[0]) +
+          '</td><td data-l="Personal data">' +
+          esc(direct ? plural(direct, "direct PII column") : pseudo ? plural(pseudo, "pseudonymised column") : "None declared") +
+          '</td><td data-l="Comes from">' + plural(up.sources, "source") + ", " + plural(up.core, "core table") + " " +
+          button("link", "lineage", "Lineage", attr("model", id)) + '</td><td>' + notice + '</td></tr>';
+      }).join("") + "</tbody></table>"), true);
+  }
+
+  function dashboardView() {
+    var steward = ui.profile === "steward";
+    var html = '<div class="page">' + dashboardHead(steward);
+    if (steward) return html + reviewPanels(true) + personalBlock() + "</div>";
+    return html + alertHtml("homealert") + customerTables() + personalBlock() + "</div>";
+  }
+
   /* ---------- Accueil : la vitrine du produit ---------- */
   /* Aucune donnee des contrats n'y figure : la vitrine dit ce que dataprodex fait,
      comment il marche et ce qu'il ne fera jamais. Le catalogue commence au clic —
@@ -1007,6 +1076,8 @@
         aiResult() + "</div>";
     } else if (state.view === "search") {
       main.innerHTML = searchView();
+    } else if (state.view === "home") {
+      main.innerHTML = dashboardView();
     } else if (state.view === "contracts") {
       main.innerHTML = register();
     } else if (state.view === "trace") {
@@ -1015,7 +1086,7 @@
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
-    if (state.view === "info" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
+    if (state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
     document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
@@ -1030,11 +1101,11 @@
   var actions = {
     home: function () { ui.filter = ""; $("search").value = ""; closePalette(); go({ model: null, column: null, view: "info" }); },
     /* Entrer dans le catalogue sous un profil choisi depuis la vitrine : le choix devient
-       le profil memoire, et la vue d'entree suit le profil (registre ou Trace). */
+       le profil memoire, et chacun tombe sur son tableau de bord (?view=home). */
     homeas: function (el) {
       ui.profile = el.dataset.profileId;
       store("profile", ui.profile);
-      go({ model: null, column: null, view: ui.profile === "steward" ? "trace" : "contracts" });
+      go({ model: null, column: null, view: "home" });
     },
     view: function (el) { go({ view: el.dataset.view }); },
     tree: function () { ui.tree = !ui.tree; render(); },

@@ -27,7 +27,11 @@ On change de profil dans **Settings**. L'accueil est **la vitrine du produit** :
 
 ### L'accueil : la vitrine
 
-L'accueil présente le produit et propose deux entrées à égalité : **« Analyst »** (registre) et **« Data steward »** (vue Trace) — les deux voient le même catalogue. La recherche de l'en-tête (touche `/`) couvre contrats, colonnes et descriptions. Chaque affirmation de la page est vraie pour n'importe quel jeu de contrats : lineage colonne par colonne déclaré dans les contrats, classification et marquages par colonne, catalogue en lecture seule (corriger = une pull request), rien mesuré ni exécuté. Un build qui n'expose qu'un profil n'affiche qu'un bouton « Open the catalog ».
+L'accueil présente le produit et propose deux entrées à égalité : **« Analyst »** et **« Data steward »** — les deux mènent à un tableau de bord (`?view=home`), même URL, mêmes données, question différente. La recherche de l'en-tête (touche `/`) couvre contrats, colonnes et descriptions. Chaque affirmation de la page est vraie pour n'importe quel jeu de contrats : lineage colonne par colonne déclaré dans les contrats, classification et marquages par colonne, catalogue en lecture seule (corriger = une pull request), rien mesuré ni exécuté. Un build qui n'expose qu'un profil n'affiche qu'un bouton « Open the catalog ».
+
+### Le tableau de bord analyste « Find the right table »
+
+Il liste les **tables de la dernière couche** (« Analysis tables » / « Customer tables ») : le point de départ naturel d'une analyse. Pour chaque table : ce qu'elle contient, ses données personnelles déclarées, ses sources, et un lien direct vers son lineage. Sans flux métier déclaré, il propose le registre entier. Un bloc « Personal data along the lineage » montre les colonnes à données personnelles à chaque étage, des sources aux produits — chaque étage ouvre le registre réduit à lui. Les chiffres du catalogue (contrats, tables de sortie, colonnes PII directes, contrôles qualité déclarés) sont en tête, avec la mention « Declared in the contracts, nothing here is measured ».
 
 Un bloc « Personal data along the lineage » montre combien de colonnes à données personnelles existent à chaque étage, des sources aux produits — chaque étage ouvre le registre réduit à lui.
 

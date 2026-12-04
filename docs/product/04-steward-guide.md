@@ -19,11 +19,11 @@ contract, by pull request.
 - [Diffusion markings](#diffusion-markings)
 - [Your daily loop, in short](#your-daily-loop-in-short)
 
-## The Trace view: the review lists
+## The steward dashboard: the review lists
 
-The home page is the product's landing — no catalog data on it. Your starting point is the
-**Trace** tab (steward only): opened without a column, it lists the columns to examine,
-each with its reason:
+The home page is the product's landing — no catalog data on it. The **Data steward** button
+opens your dashboard ("To review"): the columns to examine, each with its reason (the Trace
+tab opened without a column shows the same lists):
 
 | Review list | What it flags | Where a row takes you |
 |---|---|---|

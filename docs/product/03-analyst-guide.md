@@ -22,9 +22,11 @@ Terms in bold are defined in [02-concepts.md](02-concepts.md).
 ## Where you land: the home page
 
 The home page is the product's landing — the same for everyone, with no catalog data on it.
-It tells what dataprodex does, how it works, and what it will never do. Enter through the
-**Analyst** button (the register); the search field in the top bar (<kbd>/</kbd>) covers
-contracts, columns, and descriptions straight away.
+It tells what dataprodex does, how it works, and what it will never do. The **Analyst**
+button opens your dashboard ("Find the right table"): the final-layer tables with what they
+hold, their personal data and sources, the "Personal data along the lineage" block, and the
+catalog's declared numbers. The search field in the top bar (<kbd>/</kbd>) covers contracts,
+columns, and descriptions straight away.
 
 ## Finding a table
 
