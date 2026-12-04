@@ -1110,6 +1110,8 @@
     view: function (el) { go({ view: el.dataset.view }); },
     tree: function () { ui.tree = !ui.tree; render(); },
     open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
+    /* Une couche du bloc « Personal data along the lineage » ouvre le registre reduit a elle. */
+    layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
     alllayers: function () { go({ view: "contracts", layer: [] }, true); },
     /* Reglage Settings : groupement par defaut, memorise et applique tout de suite. */
