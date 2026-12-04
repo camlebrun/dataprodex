@@ -30,7 +30,7 @@ from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts,
 
 ASSETS = Path(__file__).parent / "catalog_v2"
 DEFAULT_OUT = REPO_ROOT / "dist" / "catalog-v2"
-STATIC = ("index.html", "404.html", "brand.html", "app.css", "app.js", "logic.js", "search.js", "favicon.svg")
+STATIC = ("index.html", "404.html", "brand.html", "app.css", "app.js", "logic.js", "search.js", "favicon.svg", "fonts.css")
 DB_NAMES = {"bigquery": "BigQuery", "snowflake": "Snowflake", "postgres": "PostgreSQL", "databricks": "Databricks"}
 BIGQUERY_URL = "https://console.cloud.google.com/bigquery?project={project}&p={project}&d={dataset}&t={table}&page=table"
 # Echelle connue, de la moins a la plus sensible. La comparaison, le filtre et les requetes reposent
@@ -349,6 +349,18 @@ def write_single(out: Path, payload: str) -> None:
     doc = (ASSETS / "index.html").read_text(encoding="utf-8")
     doc = doc.replace('<link rel="stylesheet" href="app.css">',
                       "<style>\n" + (ASSETS / "app.css").read_text(encoding="utf-8") + "\n</style>")
+    # Polices inlinees en data: URIs : le mono-fichier reste ouvrable seul, hors ligne.
+    import base64
+    fonts_css = (ASSETS / "fonts.css").read_text(encoding="utf-8")
+    for fname in sorted((ASSETS / "fonts").glob("*.woff2")):
+        fonts_css = fonts_css.replace(
+            f"fonts/{fname.name}",
+            "data:font/woff2;base64," + base64.b64encode(fname.read_bytes()).decode("ascii"))
+    doc = doc.replace('<link rel="stylesheet" href="fonts.css">', "<style>\n" + fonts_css + "\n</style>")
+    # Les polices embarquees en data: URIs restent une redistribution : le texte de
+    # licence SIL OFL les accompagne dans le fichier meme.
+    ofl = (ASSETS / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    doc = doc.replace("</head>", "<!--\n" + ofl + "\n-->\n</head>")
     fav = quote((ASSETS / "favicon.svg").read_text(encoding="utf-8"), safe="")
     doc = doc.replace('href="favicon.svg"', 'href="data:image/svg+xml,' + fav + '"')
     parts = {"catalog.js": f"window.CATALOG={payload};\n"}
@@ -383,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     for name in STATIC:
         shutil.copyfile(ASSETS / name, args.out / name)
+    # Polices auto-hebergees (SIL OFL) : aucun appel reseau au rendu.
+    shutil.copytree(ASSETS / "fonts", args.out / "fonts", dirs_exist_ok=True)
     # Pages Function de la vue IA (facultative, demo) : functions/api/ask.js + le moteur de
     # recherche qu'elle importe. Les secrets (MISTRAL_API_KEY, AI_DEMO_PASSWORD) restent cote
     # Cloudflare, hors du depot.

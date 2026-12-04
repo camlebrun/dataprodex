@@ -18,16 +18,20 @@ L'interface est en anglais ; le contenu des contrats (descriptions, finalités) 
 
 Le catalogue sert deux usages, sans jamais séparer les données :
 
-- **Analyste** — « *Find the right table* » : l'accueil part des produits finaux, prêts pour l'analyse.
-- **Data steward** — « *To review* » : l'accueil part des colonnes à revoir, chacune avec son motif, et donne accès à la vue **Trace**.
+- **Analyste** — trouver la bonne table, vérifier si on peut l'utiliser, d'où viennent ses colonnes.
+- **Data steward** — revoir les colonnes à examiner et tracer une classification dans le lineage ; la vue **Trace** lui est réservée.
 
-On change de profil dans **Settings**. Le profil ne change que l'accueil et l'accès à la vue Trace : les pages, les données et les vues sont strictement les mêmes. Un analyste qui ouvre un lien vers la vue Trace obtient une page 404 explicite — c'est voulu.
+On change de profil dans **Settings**. L'accueil est **la vitrine du produit** : ce que dataprodex fait, comment il marche, ce qu'il ne fera jamais — aucune donnée des contrats n'y figure, et la page est la même pour tous. Le profil ne change que l'accès à la vue Trace (un lien de revue y mène pour le steward, sinon il ouvre la fiche de la colonne). Un analyste qui ouvre un lien vers la vue Trace obtient une page 404 explicite — c'est voulu.
 
 ## Trouver une table
 
-### L'accueil analyste
+### L'accueil : la vitrine
 
-L'accueil liste les **tables de la dernière couche** (« Analysis tables » / « Customer tables ») : le point de départ naturel d'une analyse. Pour chaque table : ce qu'elle contient, ses données personnelles déclarées, ses sources, et un lien direct vers son lineage.
+L'accueil présente le produit et propose deux entrées à égalité : **« Analyst »** et **« Data steward »** — les deux mènent à un tableau de bord (`?view=home`), même URL, mêmes données, question différente. La recherche de l'en-tête (touche `/`) couvre contrats, colonnes et descriptions. Chaque affirmation de la page est vraie pour n'importe quel jeu de contrats : lineage colonne par colonne déclaré dans les contrats, classification et marquages par colonne, catalogue en lecture seule (corriger = une pull request), rien mesuré ni exécuté. Un build qui n'expose qu'un profil n'affiche qu'un bouton « Open the catalog ».
+
+### Le tableau de bord analyste « Find the right table »
+
+Il liste les **tables de la dernière couche** (« Analysis tables » / « Customer tables ») : le point de départ naturel d'une analyse. Pour chaque table : ce qu'elle contient, ses données personnelles déclarées, ses sources, et un lien direct vers son lineage. Sans flux métier déclaré, il propose le registre entier. Un bloc « Personal data along the lineage » montre les colonnes à données personnelles à chaque étage, des sources aux produits — chaque étage ouvre le registre réduit à lui. Les chiffres du catalogue (contrats, tables de sortie, colonnes PII directes, contrôles qualité déclarés) sont en tête, avec la mention « Declared in the contracts, nothing here is measured ».
 
 Un bloc « Personal data along the lineage » montre combien de colonnes à données personnelles existent à chaque étage, des sources aux produits — chaque étage ouvre le registre réduit à lui.
 
@@ -116,11 +120,11 @@ Ces filtres **informent** : un marquage ou une classification dit ce qu'une donn
 
 ## Le métier du steward : revoir et tracer
 
-### L'accueil steward
+### Les colonnes à revoir
 
-L'accueil « To review » liste les colonnes à examiner, chacune avec **son motif** :
+L'onglet **Trace** (steward uniquement), ouvert sans colonne, liste les colonnes à examiner, chacune avec **son motif** :
 
-- **Classified below its source** — colonnes déclarées sous la classification de leurs colonnes amont. Chaque ligne ouvre la trace de la colonne.
+- **Classified below its source** — colonnes déclarées sous la classification de leurs colonnes amont. Chaque ligne ouvre la trace de la colonne (la fiche de la colonne pour un analyste).
 - **Classification TBD** — colonnes dont la classification n'est pas encore décidée (avis en cours) : à trancher, la trace montre l'amont pour décider.
 - **Potential personal data** — colonnes à confirmer : PII potentielle déclarée mais non tranchée. La ligne ouvre la fiche à la bonne colonne.
 - **Missing markings** — colonnes qui devraient porter un marquage de diffusion et ne le portent pas.
@@ -137,7 +141,7 @@ La vue **Trace** (steward uniquement) retrace une colonne à travers toutes les 
 
 ### Les signaux Forbidden
 
-Le badge `Forbidden` apparaît à trois endroits : sur les lignes du registre, sur les fiches de contrat, et dans les alertes de l'accueil. Il désigne toujours la même chose : au moins une colonne est déclarée avec une classification inférieure à celle des colonnes dont elle provient. La cause est dans le contrat, pas dans le catalogue — et le catalogue ne la corrige pas tout seul.
+Le badge `Forbidden` apparaît à trois endroits : sur les lignes du registre, sur les fiches de contrat, et dans l'alerte repliée du registre. Il désigne toujours la même chose : au moins une colonne est déclarée avec une classification inférieure à celle des colonnes dont elle provient. La cause est dans le contrat, pas dans le catalogue — et le catalogue ne la corrige pas tout seul.
 
 ### Les marquages de diffusion
 

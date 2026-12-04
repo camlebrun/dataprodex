@@ -32,7 +32,7 @@
     focus: true, zoom: 0, expanded: {},
     ai: stored("ai", !!cfg.ai), classFilter: stored("classFilter", cfg.classFilter !== false), sql: stored("sql", !!cfg.sql),
     treeRaw: stored("treeRaw", cfg.treeRaw !== false), groupDefault: stored("group", cfg.group || "layer"),
-    profile: L.resolveProfile(data, location.search, stored("profile", null)), recent: stored("recent", [])
+    profile: L.resolveProfile(data, location.search, stored("profile", null))
   };
   /* ?show= d'un lien vers le registre ou le lineage. */
   if (ui.classFilter) ui.filter = state.show || "";
@@ -150,17 +150,9 @@
     if (next.view === "contracts" && next.source === undefined) next.source = (state.view === "contracts" && state.source) || [];
     if (next.model !== state.model) { ui.expanded = {}; ui.zoom = 0; ui.focus = true; }
     state = next;
-    remember(next.model);
     try { history[replace ? "replaceState" : "pushState"](null, "", L.toUrl(data, state, ui.profile)); } catch (e) { /* file:// */ }
     render();
     if (!replace) $("main").scrollTop = 0;
-  }
-
-  /* Consultes recemment : ce navigateur seulement, 5 au plus, pour l'accueil analyste. */
-  function remember(model) {
-    if (!model || !Object.prototype.hasOwnProperty.call(data.tables, model)) return;
-    ui.recent = [model].concat(ui.recent.filter(function (id) { return id !== model; })).slice(0, 5);
-    store("recent", ui.recent);
   }
 
   /* ---------- Registre ---------- */
@@ -239,44 +231,49 @@
       rows.map(contractRow).join("") + "</tbody></table>");
   }
 
-  /* ---------- Accueil ---------- */
-  /* Donnees personnelles le long du lineage : chaque couche ouvre le registre reduit a elle. */
+  /* ---------- Tableaux de bord par profil (?view=home) ---------- */
+  /* La vitrine mene ici : un tableau de bord par profil, memes donnees, question differente.
+     Chiffres et blocs restent declares (contracts, tables de sortie, PII, checks) et la
+     verite « declared, not measured » reste dite ; rien ne depend du navigateur ni de la
+     forme des contrats (repli registre sans flux metier). */
+  function dashboardHead(steward) {
+    var customers = ids.filter(function (id) { return !!L.flowOf(data, id); }).length;
+    var direct = 0, checks = 0;
+    ids.forEach(function (id) {
+      data.tables[id].cols.forEach(function (c) { if ((c.pii || []).indexOf("pii") >= 0) direct++; });
+      checks += data.tables[id].checks.length;
+    });
+    var stats = [["Contracts", ids.length], ["Customer tables", customers], ["Direct PII columns", direct], ["Quality checks declared", checks]]
+      .map(function (x) { return '<span><span class="mute">' + x[0] + ':</span> <strong>' + esc(x[1]) + "</strong></span>"; }).join("");
+    return '<div><h1>' + (steward ? "To review" : "Find the right table") + '</h1><p class="row">' + stats + "</p>" +
+      '<p class="mute">Declared in the contracts, nothing here is measured.</p></div>';
+  }
+
+  /* Donnees personnelles le long du lineage : chaque couche ouvre le registre reduit a elle.
+     Le grand chiffre n'apparait que s'il y a des colonnes a compter ; sinon la couche dit
+     sa verite (« No direct PII », « None declared ») en taille normale. */
   function personalBlock() {
     var layers = L.personalByLayer(data);
     if (!layers.length) return "";  /* catalogue sans couches (ADR-0001) : pas d'axe par couche */
     return panel("homePersonal", "Personal data along the lineage",
       L.layersOf(data).map(function (_, i) { return esc(L.layerLabel(data, i)); }).join(" \u2192 "),
       '<div class="cols3">' + layers.map(function (s) {
-        return button("step", "layercontracts",
-          "<strong>" + esc(s.layer) + '</strong><span class="big">' + s.direct + "</span>direct PII columns" +
-          '<div class="mute">' + plural(s.pseudo, "pseudonymised column") + "</div>", attr("layer", s.layer));
+        var body = "<strong>" + esc(s.layer) + "</strong>" +
+          (s.direct ? '<span class="big">' + s.direct + "</span>direct PII columns"
+            : '<span class="none">' + (s.pseudo ? "No direct PII" : "None declared") + "</span>") +
+          (s.pseudo ? '<div class="mute">' + plural(s.pseudo, "pseudonymised column") + "</div>" : "");
+        return button("step", "layercontracts", body, attr("layer", s.layer));
       }).join("") + "</div>", true);
   }
 
-  /* Chaque ligne dit son motif et ouvre la preuve : la trace, ou la fiche a la colonne (action
-     "result") pour une PII potentielle, dont la mention n'apparait que la. */
-  function reviewRows(list, action) {
-    if (!list.length) return '<p class="inner">Nothing to review.</p>';
-    return '<table class="review"><tbody>' + list.map(function (r) {
-      var open = attr("model", r.table) + attr("column", r.col);
-      return '<tr class="clickable" data-do="' + action + '"' + open + '><td class="name">' +
-        button("link", action, esc(r.table + "." + r.col), open) + "</td><td>" + esc(r.why) + '</td><td class="go">' +
-        button("link", action, action === "trace" ? "Trace" : "Open column", open) + "</td></tr>";
-    }).join("") + "</tbody></table>";
-  }
-
-  function reviewPanels() {
-    var lists = L.review(data);
-    return panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, "trace"), true) +
-      panel("homeTbd", "Classification TBD", plural(lists.tbd.length, "column") + " to decide", reviewRows(lists.tbd, "trace"), true) +
-      panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "result"), true) +
-      panel("homeMissing", "Missing markings", plural(lists.missing.length, "column") + " to fix", reviewRows(lists.missing, "trace"), true);
-  }
-
+  /* Point de depart de l'analyste : les tables de sortie ; sans flux metier declares, le
+     tableau de bord ne disparait pas — il propose le registre entier. */
   function customerTables() {
     var customers = ids.filter(function (id) { return !!L.flowOf(data, id); });
-    if (!customers.length) return "";
-    /* Les produits : la derniere couche quand il y en a (son libelle), sinon les contrats a flux. */
+    if (!customers.length) {
+      return panel("homeAll", "All contracts", "no business flow declared",
+        contractTable("All contracts, dashboard", ids), true);
+    }
     var ids2 = L.layersOf(data);
     var title = (ids2.length ? L.layerLabel(data, ids2.length - 1) : "Analysis") + " tables";
     return panel("homeCustomers", title, "the starting point for analysis",
@@ -292,23 +289,115 @@
           '</td><td data-l="Personal data">' +
           esc(direct ? plural(direct, "direct PII column") : pseudo ? plural(pseudo, "pseudonymised column") : "None declared") +
           '</td><td data-l="Comes from">' + plural(up.sources, "source") + ", " + plural(up.core, "core table") + " " +
-          button("link", "lineage", "Lineage", attr("model", id)) + "</td><td>" + notice + "</td></tr>";
+          button("link", "lineage", "Lineage", attr("model", id)) + '</td><td>' + notice + '</td></tr>';
       }).join("") + "</tbody></table>"), true);
   }
 
-  /* Un accueil par profil : memes donnees, une question differente. */
-  function homeView() {
+  function dashboardView() {
     var steward = ui.profile === "steward";
-    var html = '<div class="page"><div><h1>' + (steward ? "To review" : "Find the right table") + '</h1><p class="mute">' + ids.length +
-      " contracts. Declared in the contracts, nothing here is measured.</p></div>";
-    if (steward) return html + reviewPanels() + personalBlock() + "</div>";
-    html += alertHtml("homealert") + customerTables() + personalBlock();
-    var recent = ui.recent.filter(function (id) { return Object.prototype.hasOwnProperty.call(data.tables, id); });
-    if (recent.length) {
-      html += panel("recent", "Recently viewed", "this browser only",
-        '<div class="inner"><p>' + recent.map(function (id) { return button("link", "open", esc(id), attr("model", id)); }).join(" \u00b7 ") + '</p></div>', true);
-    }
-    return html + "</div>";
+    var html = '<div class="page">' + dashboardHead(steward);
+    if (steward) return html + reviewPanels(true) + personalBlock() + "</div>";
+    return html + alertHtml("homealert") + customerTables() + personalBlock() + "</div>";
+  }
+
+  /* ---------- Accueil : la vitrine du produit ---------- */
+  /* Aucune donnee des contrats n'y figure : la vitrine dit ce que dataprodex fait,
+     comment il marche et ce qu'il ne fera jamais. Le catalogue commence au clic —
+     « Open the catalog » ou la recherche. Meme page pour les deux profils. */
+  function landingFigure() {
+    return '<figure><svg viewBox="0 0 480 300" role="img" aria-label="Column-level lineage: a source column declared into a shared model, then into a product table">' +
+      '<rect x="8" y="26" width="140" height="76" fill="#fff" stroke="var(--field)" rx="4"/>' +
+      '<rect x="8" y="26" width="140" height="24" fill="var(--surface)" rx="4"/>' +
+      '<text x="16" y="42" font-size="13" font-weight="700" fill="var(--ink)">source system</text>' +
+      '<rect x="16" y="54" width="124" height="20" fill="var(--sel)" rx="2"/>' +
+      '<text x="22" y="68" font-size="13" font-family="var(--mono, IBM Plex Mono, monospace)" fill="var(--accent)">raw column</text>' +
+      '<rect x="16" y="78" width="124" height="20" fill="none" stroke="var(--line)" rx="2"/>' +
+      '<text x="22" y="92" font-size="13" font-family="var(--mono, IBM Plex Mono, monospace)" fill="var(--mute)">raw column</text>' +
+      '<rect x="170" y="88" width="140" height="76" fill="#fff" stroke="var(--field)" rx="4"/>' +
+      '<rect x="170" y="88" width="140" height="24" fill="var(--surface)" rx="4"/>' +
+      '<text x="178" y="104" font-size="13" font-weight="700" fill="var(--ink)">shared model</text>' +
+      '<rect x="178" y="116" width="124" height="20" fill="var(--sel)" rx="2"/>' +
+      '<text x="184" y="130" font-size="13" font-family="var(--mono, IBM Plex Mono, monospace)" fill="var(--accent)">computed column</text>' +
+      '<rect x="178" y="140" width="124" height="20" fill="none" stroke="var(--line)" rx="2"/>' +
+      '<text x="184" y="154" font-size="13" font-family="var(--mono, IBM Plex Mono, monospace)" fill="var(--mute)">computed column</text>' +
+      '<rect x="332" y="150" width="140" height="76" fill="#fff" stroke="var(--accent)" stroke-width="2" rx="4"/>' +
+      '<rect x="332" y="150" width="140" height="24" fill="var(--sel)" rx="4"/>' +
+      '<text x="340" y="166" font-size="13" font-weight="700" fill="var(--ink)">product table</text>' +
+      '<rect x="340" y="178" width="124" height="20" fill="var(--sel)" rx="2"/>' +
+      '<text x="346" y="192" font-size="13" font-family="var(--mono, IBM Plex Mono, monospace)" fill="var(--accent)">product column</text>' +
+      '<rect x="340" y="202" width="124" height="20" fill="none" stroke="var(--line)" rx="2"/>' +
+      '<text x="346" y="216" font-size="13" font-family="var(--mono, IBM Plex Mono, monospace)" fill="var(--mute)">product column</text>' +
+      /* Un seul style de trait : toutes les aretes sont declarees, l'accent marque le
+         chemin mis en avant, le pointille n'existe pas ici. */
+      '<path d="M148 64 C162 64 156 126 170 126" fill="none" stroke="var(--accent)" stroke-width="1.5"/>' +
+      '<path d="M148 88 C162 88 156 150 170 150" fill="none" stroke="var(--field)" stroke-width="1"/>' +
+      '<path d="M310 126 C324 126 318 188 332 188" fill="none" stroke="var(--accent)" stroke-width="1.5"/>' +
+      '<path d="M310 150 C324 150 318 212 332 212" fill="none" stroke="var(--field)" stroke-width="1"/>' +
+      '<g transform="translate(196,248)"><rect width="28" height="28" rx="7" fill="var(--accent)"/><circle cx="14" cy="14" r="5.5" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M17.2 14 12.7 11.3v5.4Z" fill="#fff"/></g>' +
+      '<text x="234" y="267" font-size="13" fill="var(--mute)">every edge declared, none guessed</text>' +
+      '</svg><figcaption>Column-level lineage: the catalog draws what the contracts declare — nothing more.</figcaption></figure>';
+  }
+
+  /* Entrees de la vitrine : le build a deux profils -> deux boutons egaux, chacun entre
+     dans le catalogue sous son profil (registre pour l'analyste, Trace pour le steward,
+     URL ?as=steward pour que le lien survive au garde-fou serveur). Sinon, un seul bouton.
+     Aucun champ de recherche ici : celui de l'en-tete, avec sa palette, est l'unique. */
+  function homeActions() {
+    var profiles = data.profiles && data.profiles.length > 1;
+    if (!profiles) return '<div class="hero-actions">' + button("primary", "contracts", "Open the catalog") + "</div>";
+    return '<div class="hero-actions">' +
+      button("primary", "homeas", "Analyst", attr("profile-id", "analyst")) +
+      button("primary", "homeas", "Data steward", attr("profile-id", "steward")) +
+      '</div><p class="hero-note">Both profiles see the same catalog — the data steward also gets the Trace view. Switch anytime in Settings.</p>';
+  }
+
+  function homeView() {
+    return '<div class="page landing">' +
+      '<section class="hero"><h1>Data contracts you can <em>actually read</em>.</h1>' +
+      '<p>dataprodex turns your ODCS data contracts into a catalog your whole team can browse: every table, every column, every lineage edge. What you see is what the contracts say.</p>' +
+      homeActions() + "</section>" +
+      '<section class="statement"><h2>Find the right table before you query it.</h2>' +
+      '<p class="lead">What a table holds, who owns it, what one row is, which quality checks come with it — written in the contract, shown on the page.</p>' +
+      '<p>No guessing from column names, no tribal knowledge — and the declared limitations to read before you use it.</p></section>' +
+      '<section class="statement"><h2>Follow any column back to its source.</h2>' +
+      '<p class="lead">Column-level lineage, from the source systems through the shared models to the product tables.</p>' +
+      '<p>An edge exists because a contract declares it — never because someone remembers a pipeline. Pick a column, read its whole story.</p></section>' +
+      '<section class="statement"><h2>See what you are holding.</h2>' +
+      '<p class="lead">Classification, personal data and diffusion markings, declared per column — and the review lists that catch what is still undecided.</p>' +
+      '<p>A marking informs. It does not protect. The interface keeps saying so, because a catalog that reassures is a catalog that lies.</p></section>' +
+      landingFigure() +
+      '<section class="statement"><h2>Your contracts, read as written.</h2>' +
+      '<ol class="flow"><li><b>ODCS contracts</b><span>YAML, one per data product, versioned like code.</span></li>' +
+      '<li><b>Validated, then built</b><span>Official JSON Schema, lineage rules, then a static build.</span></li>' +
+      '<li><b>A catalog anyone can open</b><span>Plain files. No backend, no login, no cost.</span></li></ol></section>' +
+      '<section class="band"><h2>What it will never do</h2>' +
+      '<p><span class="no">Run anything.</span> Quality checks, freshness, usage: nothing is measured here. The page shows what your contracts declare — declared, not run.</p>' +
+      '<p><span class="no">Write anything.</span> The catalog is read-only by design. To correct it, correct the contracts — by pull request.</p>' +
+      '<p><span class="no">Protect anything.</span> A profile or a marking tells you what the data is. Guarding it happens in your warehouse, not on this page.</p></section>' +
+      '<section class="close"><h2>The contracts are the catalog.</h2><p>Everything is one click away.</p>' +
+      button("primary", "contracts", "Open the catalog") + "</section></div>";
+  }
+
+  /* Le lien d'une revue ouvre la preuve : la trace pour le steward, la fiche a la colonne
+     (action "result") sinon — la vue Trace lui est interdite. Une PII potentielle ouvre
+     toujours la fiche : sa mention n'apparait que la. */
+  function reviewRows(list, action) {
+    if (!list.length) return '<p class="inner">Nothing to review.</p>';
+    return '<table class="review"><tbody>' + list.map(function (r) {
+      var open = attr("model", r.table) + attr("column", r.col);
+      return '<tr class="clickable" data-do="' + action + '"' + open + '><td class="name">' +
+        button("link", action, esc(r.table + "." + r.col), open) + "</td><td>" + esc(r.why) + '</td><td class="go">' +
+        button("link", action, action === "trace" ? "Trace" : "Open column", open) + "</td></tr>";
+    }).join("") + "</tbody></table>";
+  }
+
+  function reviewPanels(traceAction) {
+    var act = traceAction ? "trace" : "result";
+    var lists = L.review(data);
+    return panel("homeBelow", "Classified below its source", plural(lists.below.length, "column") + " to fix", reviewRows(lists.below, act), true) +
+      panel("homeTbd", "Classification TBD", plural(lists.tbd.length, "column") + " to decide", reviewRows(lists.tbd, act), true) +
+      panel("homePotential", "Potential personal data", plural(lists.potential.length, "column") + " to decide", reviewRows(lists.potential, "result"), true) +
+      panel("homeMissing", "Missing markings", plural(lists.missing.length, "column") + " to fix", reviewRows(lists.missing, act), true);
   }
 
   /* ---------- Model Info ---------- */
@@ -678,7 +767,7 @@
       }).join("") + '</div><p class="mute">Default grouping of the register and the left bar. The ?group= URL parameter overrides it.</p>' +
       (profiles.length ? "<h3>Profile</h3>" + '<div class="themes">' + profiles.map(function (p) {
         return button("", "profile", esc(p === "steward" ? "Data steward" : "Analyst"), attr("profile-id", p) + ' aria-pressed="' + (ui.profile === p) + '"');
-      }).join("") + '</div><p class="mute">Changes the home page and adds the Trace tab for data stewards. The catalog is the same for both profiles; an analyst opening a Trace link gets a 404.</p>' : "");
+      }).join("") + '</div><p class="mute">Adds the Trace tab for data stewards. The home page is the same for both profiles; an analyst opening a Trace link gets a 404.</p>' : "");
   }
 
   function queryDialog(index) {
@@ -909,13 +998,21 @@
 
   function render() {
     if (state.view === "ai" && !ui.ai) state.view = "info";
+    /* La vitrine n'affiche aucune donnee des contrats : le bandeau de sous-corpus (noms,
+       compteurs) n'y parait pas. Il reste visible sur toutes les vues du catalogue. */
+    if (data.corpus) $("corpus").hidden = !state.model && state.view === "info";
     /* La vue Trace est l'outil du steward : un analyste qui y arrive sans rechargement
        (bascule de profil, lien ancien en file://) voit la page 404 ; en acces direct par
        URL, c'est le garde-fou serveur (functions/[[path]].js) qui repond 404. */
     var denied = state.view === "trace" && ui.profile !== "steward";
     /* Sans contrat, le premier onglet est le registre ; l'accueil (?) n'est l'onglet d'aucune vue. */
     var views = L.viewsFor(data, ui.profile, !!state.model, ui.ai);
-    $("tabs").innerHTML = views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
+    /* La vitrine ne rend ni la barre ni les onglets : ses boutons d'entree suffisent, et
+       l'onglet Trace ne doit pas trahir le profil du steward sur une page identique
+       pour tous — ni a l'ecran ni dans le DOM. */
+    var vitrine = !state.model && state.view === "info";
+    document.querySelector(".bar").hidden = vitrine;
+    $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
     /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
     $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
@@ -979,15 +1076,17 @@
         aiResult() + "</div>";
     } else if (state.view === "search") {
       main.innerHTML = searchView();
+    } else if (state.view === "home") {
+      main.innerHTML = dashboardView();
     } else if (state.view === "contracts") {
       main.innerHTML = register();
     } else if (state.view === "trace") {
       main.innerHTML = denied ? notFoundView() : state.model ? traceView(state.model) : '<div class="page"><div><h1>Trace</h1><p class="mute">Pick a column to review, or open any contract from ' +
-        button("link", "contracts", "All contracts") + ".</p></div>" + reviewPanels() + "</div>";
+        button("link", "contracts", "All contracts") + ".</p></div>" + reviewPanels(true) + "</div>";
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
-    if (state.view === "info" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
+    if (state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
     document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
@@ -1001,10 +1100,17 @@
 
   var actions = {
     home: function () { ui.filter = ""; $("search").value = ""; closePalette(); go({ model: null, column: null, view: "info" }); },
+    /* Entrer dans le catalogue sous un profil choisi depuis la vitrine : le choix devient
+       le profil memoire, et chacun tombe sur son tableau de bord (?view=home). */
+    homeas: function (el) {
+      ui.profile = el.dataset.profileId;
+      store("profile", ui.profile);
+      go({ model: null, column: null, view: "home" });
+    },
     view: function (el) { go({ view: el.dataset.view }); },
     tree: function () { ui.tree = !ui.tree; render(); },
     open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
-    /* Une couche de l'accueil ouvre le registre reduit a elle. */
+    /* Une couche du bloc « Personal data along the lineage » ouvre le registre reduit a elle. */
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
     alllayers: function () { go({ view: "contracts", layer: [] }, true); },
@@ -1218,7 +1324,6 @@
     render();
     reveal();
   });
-  remember(state.model);
   render();
   reveal();
 })();

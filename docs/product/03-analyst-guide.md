@@ -19,14 +19,14 @@ Terms in bold are defined in [02-concepts.md](02-concepts.md).
 - [Sharing what you found](#sharing-what-you-found)
 - [When something looks wrong](#when-something-looks-wrong)
 
-## Where you land: the analyst home
+## Where you land: the home page
 
-The analyst home lists the **final-layer tables** ("Analysis tables") — the natural starting
-point of an analysis. For each table: what it holds, its declared personal data, its sources,
-and a direct link to its lineage.
-
-A "Personal data along the lineage" block shows how many personal-data columns exist at each
-stage, from sources to products; each stage opens the register narrowed to it.
+The home page is the product's landing — the same for everyone, with no catalog data on it.
+It tells what dataprodex does, how it works, and what it will never do. The **Analyst**
+button opens your dashboard ("Find the right table"): the final-layer tables with what they
+hold, their personal data and sources, the "Personal data along the lineage" block, and the
+catalog's declared numbers. The search field in the top bar (<kbd>/</kbd>) covers contracts,
+columns, and descriptions straight away.
 
 ## Finding a table
 
@@ -138,7 +138,7 @@ The *Data* filter restricts by sensitivity:
 
 | Setting | Effect |
 |---|---|
-| Profile | Analyst or Data steward — changes the home page and Trace access |
+| Profile | Analyst or Data steward — adds the Trace tab for stewards; the home page stays the same |
 | Group by | Layer or Business flow — grouping of register, tree, and lineage |
 | Source layer in tree | Show (or not) the source contracts in the side tree, flow view |
 | Show SQL | Show declared SQL expressions under columns and checks |
