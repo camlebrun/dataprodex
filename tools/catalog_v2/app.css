@@ -66,7 +66,6 @@ main.fill{display:flex;flex-direction:column;overflow:hidden}
 #side{width:360px;flex:none;overflow:auto;padding:16px;border-left:1px solid var(--line);background:var(--surface)}
 .page{padding:20px 24px;display:flex;flex-direction:column;gap:12px}
 .review td.go{text-align:right;white-space:nowrap}
-table.home td.name{width:210px}
 .trace .grow td.meta{width:130px;text-align:right}
 #tree .treetoggle{display:none}
 h1{margin:0;font-size:24px;overflow-wrap:anywhere}
@@ -197,13 +196,37 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .themes button{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--field);border-radius:4px;background:#fff}
 .themes button[aria-pressed=true]{border:2px solid var(--accent);font-weight:700}
-/* Accueil : donnees personnelles le long du lineage, une colonne par couche. */
-.cols3{display:grid;grid-template-columns:repeat(3,1fr)}
-.step{display:block;width:100%;padding:12px 16px;border:0;border-right:1px solid var(--line);background:none;text-align:left}
-.step:hover{background:var(--surface)}
-.step strong{display:block}
-.step .big{display:block;margin:2px 0;font-size:24px;font-weight:700}
-.step:last-child{border-right:0}
+/* Accueil : la vitrine du produit — aucune donnee de contrat, le catalogue commence au clic. */
+.page.landing{max-width:880px;margin:0 auto;gap:0}
+.landing .hero{padding:72px 0 56px}
+.landing h1{font-size:clamp(40px,6vw,72px);line-height:1.04;letter-spacing:-.03em}
+.landing h1 em{font-style:normal;color:var(--accent)}
+.landing .hero>p{max-width:62ch;margin:28px 0 0;font-size:17px;line-height:1.6;color:var(--mute)}
+.landing .hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:36px 0 0}
+/* Deux entrees de profil a egalite : meme taille, meme accent, meme ecart. */
+.landing .hero-note{margin:14px 0 0;font-size:13px;color:var(--mute)}
+.landing .primary{min-height:48px;padding:0 24px;font-size:15px}
+.landing .statement{padding:64px 0;border-top:1px solid var(--line)}
+.landing .statement h2{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.15;letter-spacing:-.02em;max-width:24ch}
+.landing .statement .lead{max-width:65ch;margin:14px 0 0;font-size:16px;line-height:1.6;color:var(--ink);font-weight:600}
+.landing .statement p:not(.lead){max-width:65ch;margin:12px 0 0;font-size:15px;line-height:1.6;color:var(--mute)}
+/* Illustration du lineage : un seul style d'arete (declairee), l'accent marque le chemin
+   mis en avant. Elle ne depend pas des contrats : libelles generiques, couleurs par tokens. */
+.landing figure{margin:0;padding:64px 0;border-top:1px solid var(--line);text-align:center}
+.landing figure svg{max-width:480px;width:100%;height:auto}
+.landing figcaption{margin-top:14px;font-size:13px;color:var(--mute)}
+.landing .flow{display:flex;flex-wrap:wrap;gap:12px 24px;margin:32px 0 0;padding:0;list-style:none}
+.landing .flow li{max-width:24ch}
+.landing .flow li+li::before{content:"\2192";margin-right:20px;color:var(--accent);font-weight:700}
+.landing .flow b{display:block;font:600 13px "IBM Plex Mono",ui-monospace,monospace;margin-bottom:4px}
+.landing .flow span{display:block;font-size:13px;color:var(--mute);line-height:1.5}
+.landing .band{margin-top:64px;padding:44px 32px;background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.landing .band h2{margin:0 0 14px;font-size:24px;letter-spacing:-.02em}
+.landing .band p{max-width:68ch;margin:0 0 10px;font-size:15px;line-height:1.6;color:var(--mute)}
+.landing .band .no{color:var(--ink);font-weight:600}
+.landing .close{padding:72px 0 80px;text-align:center}
+.landing .close h2{margin:0 0 8px;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em}
+.landing .close p{margin:0 0 28px;color:var(--mute)}
 #side table{font-size:13px}
 #side th,#side td{padding:6px 8px 6px 0}
 dialog{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:20px;border:0;border-radius:8px;color:var(--ink)}
@@ -237,11 +260,11 @@ select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);borde
   main.fill{height:80vh}
   .search{flex-direction:column}
   .facets{width:auto}
-  table.columns thead,table.regtable thead,table.home thead{display:none}
-  table.columns tbody,table.columns tr,table.columns td,table.regtable,table.regtable tbody,table.regtable tr,table.regtable td,table.home,table.home tbody,table.home tr,table.home td,
+  table.columns thead,table.regtable thead{display:none}
+  table.columns tbody,table.columns tr,table.columns td,table.regtable,table.regtable tbody,table.regtable tr,table.regtable td,
   table.review,table.review tbody,table.review tr,table.review td,.trace .grow table,.trace .grow tbody,.trace .grow tr,.trace .grow td{display:block;width:auto}
-  table.columns td,table.regtable td,table.home td,table.review td,.trace .grow td{border-top:0;padding-block:3px}
-  table.columns tr,table.regtable tr,table.home tr,table.review tr,.trace .grow tr{border-top:1px solid var(--line);padding:6px 0}
+  table.columns td,table.regtable td,table.review td,.trace .grow td{border-top:0;padding-block:3px}
+  table.columns tr,table.regtable tr,table.review tr,.trace .grow tr{border-top:1px solid var(--line);padding:6px 0}
   .regtable colgroup{display:none}
   .regtable td:nth-child(3){white-space:normal}
   td[data-l]::before{content:attr(data-l) ": ";color:var(--mute)}
@@ -251,11 +274,16 @@ select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--field);borde
   #tree .treetoggle{display:inline-flex;width:auto;min-height:44px;padding:0 14px}
   #tree.closed{max-height:none;flex:none}
   #tree.closed>:not(.treetoggle){display:none}
-  .cols3{grid-template-columns:1fr}
-  .step{border-right:0;border-bottom:1px solid var(--line)}
-  .step:last-child{border-bottom:0}
 }
 /* Page 404 in-app (vue Trace interdite a un analyste) : meme habillage que 404.html. */
 .nf{align-items:center;justify-content:center;text-align:center;max-width:36em;margin:auto}
 .nf .code{font-size:72px;font-weight:700;line-height:1;color:var(--accent);letter-spacing:-.02em}
 .nf p{margin:0}
+/* Vitrine : resserrer la respiration sur petit ecran. */
+@media (max-width:700px){
+  .landing .hero{padding:40px 0 32px}
+  .landing .statement{padding:40px 0}
+  .landing figure{padding:40px 0}
+  .landing .band{margin-top:40px;padding:32px 20px}
+  .landing .close{padding:48px 0 56px}
+}

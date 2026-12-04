@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/brand/hero.svg" alt="dataprodex — data contracts you can actually read" width="880"></p>
+<p align="center"><img src="docs/brand/hero.svg" alt="dataprodex — data contracts you can actually read, shown as the catalog home page" width="880"></p>
 
 <p align="center">
   <a href="https://github.com/bitol-io/open-data-contract-standard/tree/v3.2.0"><img src="https://img.shields.io/badge/standard-ODCS%20v3.2.0-4b2fbf" alt="ODCS v3.2.0"></a>
@@ -100,7 +100,7 @@ Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camilleleb
 - **Filters** on the register and the lineage: by source system (the source and everything derived from it) and by kind of data (`?source=`, `?show=`, shareable).
 - **Lineage**, column by column: every column lists the upstream columns it is built from.
 - **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build. `classification: TBD` (undecided) feeds the steward's "Classification TBD" review list and stays out of the starting query.
-- **Two home pages**: analysts start from the customer tables; data stewards start from the columns to review, each with its reason, and trace a column's declared classification against the highest upstream one.
+- **A product home page**: what dataprodex does, how it works, and what it will never do — no catalog data on it, the same page for everyone. The catalog itself is one click away ("Open the catalog") or one `/` search; the data steward's review lists live in the Trace view.
 - **Group by layer or by business flow**: `?view=contracts&group=flow` groups the Customer products by business flow in the register and in the side tree (flows declared in `docs/flows.yaml`); `group=layer` (default) is the Sources → Core → Customer view. Pure display parameter, read-only: the UI has no write action.
 - **Filter by source**: checkboxes on the register and the lineage (`?source=shopify&source=pos`); the graph narrows to the selected sources and everything downstream. Layer-agnostic: layers, flows and the source systems come from the generated index, so a project with more (or fewer) layers works out of the box.
 - **SaaS-grade 404s**: unknown views and paths serve a styled 404 page, not a blank one. The Trace view is steward-only: without `?as=steward`, the Pages Function answers 404, and an analyst who reaches it in-app sees the same page.
@@ -136,7 +136,7 @@ Cost: €0 on Cloudflare (free Pages plan); a few cents per question on the Mist
 
 ## Brand
 
-One color (`#4b2fbf`), two typefaces (IBM Plex Sans and Mono, SIL OFL), flat style. The full board — logo, palette with verified contrast, typography, mockups — ships with the site: [demo-dataprodex.camillelebrun.fr/brand](https://demo-dataprodex.camillelebrun.fr/brand). Its source is `tools/catalog_v2/brand.html`; this README's banner is `docs/brand/hero.svg`.
+One color (`#4b2fbf`), one logo (the "o" sign — the ring and its arrow, from the favicon to the README banner), two typefaces (IBM Plex Sans and Mono, SIL OFL), flat style. The full board — logo, palette with verified contrast, typography, mockups — ships with the site: [demo-dataprodex.camillelebrun.fr/brand](https://demo-dataprodex.camillelebrun.fr/brand). Its source is `tools/catalog_v2/brand.html`; this README's banner is `docs/brand/hero.svg`, a flat mockup of the catalog home page.
 
 ## Repository layout
 

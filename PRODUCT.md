@@ -28,7 +28,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 - Les contrats sont écrits en YAML, validés (schéma officiel et règles de lineage), puis modifiés par pull request. Le catalogue ne permet aucune écriture.
 - Le build produit un site à héberger sur n'importe quel serveur de fichiers, ou un fichier HTML unique.
 - L'adoptant règle la couleur d'accent, les libellés des couches, les chemins des contrats et les réglages par défaut dans `dataprodex.config.yaml`.
-- Un build peut proposer les deux profils (choix dans Settings, ou `?as=steward`) ou un seul. Seul le profil change l'accueil et l'accès à la vue Trace ; les données sont les mêmes.
+- Un build peut proposer les deux profils (choix dans Settings, ou `?as=steward`) ou un seul. L'accueil est la vitrine du produit, sans aucune donnée des contrats, identique pour tous ; le profil ne change que l'accès à la vue Trace (un lien de revue ouvre la trace pour le steward, sinon la fiche de la colonne).
 
 ## Capabilities and Constraints
 
@@ -46,7 +46,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 - Un seul accent, `#4b2fbf` par défaut (configurable par l'adoptant). Pas de seconde couleur de marque ni de dégradé.
 - Deux familles : IBM Plex Sans et IBM Plex Mono (SIL OFL).
 - Style plat : bordures 1 px, petits rayons, pas d'ombre sur les logos.
-- Deux logos aux rôles distincts : le signe « o » dans l'interface, l'emblème « One » sur les grandes surfaces.
+- Un seul logo, le signe « o » (l'anneau et sa flèche) : du favicon aux grandes surfaces, jamais d'emblème concurrent.
 - Référence : `tools/catalog_v2/brand.html`. La cible et les attributs de marque qui y figurent en pied de page restent à valider.
 
 ## Evidence on Hand

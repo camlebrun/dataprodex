@@ -12,20 +12,22 @@ contract, by pull request.
 
 ## On this page
 
-- [The steward home: "To review"](#the-steward-home-to-review)
+- [The Trace view: the review lists](#the-trace-view-the-review-lists)
 - [The Trace view](#the-trace-view)
 - [Forbidden classification signals](#forbidden-classification-signals)
 - [Classification TBD](#classification-tbd)
 - [Diffusion markings](#diffusion-markings)
 - [Your daily loop, in short](#your-daily-loop-in-short)
 
-## The steward home: "To review"
+## The Trace view: the review lists
 
-The home page lists the columns to examine, each with its reason:
+The home page is the product's landing — no catalog data on it. Your starting point is the
+**Trace** tab (steward only): opened without a column, it lists the columns to examine,
+each with its reason:
 
 | Review list | What it flags | Where a row takes you |
 |---|---|---|
-| **Classified below its source** | Columns declared with a classification lower than the upstream columns they are built from | The column's trace |
+| **Classified below its source** | Columns declared with a classification lower than the upstream columns they are built from | The column's trace (the column page for an analyst) |
 | **Classification TBD** | Columns whose classification is not decided yet (an opinion is pending) | The trace, showing the upstream classifications to decide against |
 | **Potential personal data** | Columns flagged `pii_potential`, declared but not confirmed | The contract page, focused on the right column |
 | **Missing markings** | Columns that should carry a diffusion marking and do not | The column |

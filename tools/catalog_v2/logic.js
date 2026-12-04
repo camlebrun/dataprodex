@@ -138,7 +138,11 @@
     if (!model || !Object.prototype.hasOwnProperty.call(data.tables, model)) model = null;
     var name = params.get("column");
     var view = params.get("view");
-    if (VIEWS.indexOf(view) < 0 || (!model && view === "trace")) view = "info";
+    /* Trace sans contrat : accueil de la vue (listes de revue) — l'entree steward de la
+       vitrine (?as=steward&view=trace) survit ainsi au rechargement et aux liens partages.
+       Le garde-fou reste entier : un analyste qui l'ouvre voit la page 404 in-app, et le
+       serveur repond 404 sans ?as=steward. */
+    if (VIEWS.indexOf(view) < 0) view = "info";
     var state = { model: model, column: model && column(data, model, name) ? name : null, view: view };
     /* group absent de l'URL : null, la valeur par defaut (Settings, memoire) est resolue par resolveGroup. */
     state.group = GROUPS.indexOf(params.get("group")) >= 0 ? params.get("group") : null;
