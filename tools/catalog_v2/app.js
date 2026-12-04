@@ -929,13 +929,21 @@
 
   function render() {
     if (state.view === "ai" && !ui.ai) state.view = "info";
+    /* La vitrine n'affiche aucune donnee des contrats : le bandeau de sous-corpus (noms,
+       compteurs) n'y parait pas. Il reste visible sur toutes les vues du catalogue. */
+    if (data.corpus) $("corpus").hidden = !state.model && state.view === "info";
     /* La vue Trace est l'outil du steward : un analyste qui y arrive sans rechargement
        (bascule de profil, lien ancien en file://) voit la page 404 ; en acces direct par
        URL, c'est le garde-fou serveur (functions/[[path]].js) qui repond 404. */
     var denied = state.view === "trace" && ui.profile !== "steward";
     /* Sans contrat, le premier onglet est le registre ; l'accueil (?) n'est l'onglet d'aucune vue. */
     var views = L.viewsFor(data, ui.profile, !!state.model, ui.ai);
-    $("tabs").innerHTML = views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
+    /* La vitrine ne rend ni la barre ni les onglets : ses boutons d'entree suffisent, et
+       l'onglet Trace ne doit pas trahir le profil du steward sur une page identique
+       pour tous — ni a l'ecran ni dans le DOM. */
+    var vitrine = !state.model && state.view === "info";
+    document.querySelector(".bar").hidden = vitrine;
+    $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
     /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
     $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;

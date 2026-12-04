@@ -137,7 +137,7 @@ La vue **Trace** (steward uniquement) retrace une colonne à travers toutes les 
 
 ### Les signaux Forbidden
 
-Le badge `Forbidden` apparaît à trois endroits : sur les lignes du registre, sur les fiches de contrat, et dans les alertes de l'accueil. Il désigne toujours la même chose : au moins une colonne est déclarée avec une classification inférieure à celle des colonnes dont elle provient. La cause est dans le contrat, pas dans le catalogue — et le catalogue ne la corrige pas tout seul.
+Le badge `Forbidden` apparaît à trois endroits : sur les lignes du registre, sur les fiches de contrat, et dans l'alerte repliée du registre. Il désigne toujours la même chose : au moins une colonne est déclarée avec une classification inférieure à celle des colonnes dont elle provient. La cause est dans le contrat, pas dans le catalogue — et le catalogue ne la corrige pas tout seul.
 
 ### Les marquages de diffusion
 
