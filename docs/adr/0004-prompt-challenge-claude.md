@@ -47,6 +47,28 @@ La décision acceptée de `docs/adr/0004-couche-kpi-odps-ossie.md`, en cinq poin
 
 ## Attaques attendues — cherche au minimum ces lignes, et d'autres si tu les vois
 
+### Attaques de fondation (le socle lui-même, rien n'est au-dessus du challenge)
+
+- **ODCS est-il le bon socle ?** Le produit lit ODCS v3.2.0 et rien d'autre. Attaques : (a)
+  ODPS accepte `product.contract.type: ODCS | DCS` — le Data Contract Specification
+  (écosystème datacontract-cli) est-il le futur, et faut-il le lire aussi, ou à la place ?
+  (b) Ossie porte datasets, champs, relations — pourrait-il porter le schéma et rendre ODCS
+  superflu ? Vérifie ce que chaque spec porte réellement (qualité par colonne, SLA, serveurs,
+  équipe, lineage déclarée, prix contrat, classification) avant de conclure — et attaque ma
+  prétention qu'Ossie ne remplace pas ODCS si elle ne tient pas.
+- **Trois fichiers, trop lourds ?** ODCS (table) + ODPS (offre) + à terme Ossie (sens) : un
+  adoptant doit-il vraiment maintenir deux fichiers par produit, trois demain ? Le principe
+  « marcher chez un adoptant » (AGENTS.md, principe 4) survit-il à ce coût ? L'invariant
+  « absence = build identique » suffit-il à le rendre acceptable ?
+- **« Zéro format maison » — l'interdit lui-même.** Position du dépôt : jamais notre
+  standard ; nos extensions passent par le mécanisme prévu (`customProperties[].vendor:
+  dataprodex`, RFC-0035) ; le marché valide ODCS (registre Collibra, datacontract-cli
+  natif, alignement OpenMetadata). Si tu penses qu'un format maison gagne malgré tout,
+  attaque-le frontalement : dis le coût complet (adoption, maintenance, crédibilité) et
+  pourquoi le gain le paie. Autocensure interdite ici aussi.
+
+### Attaques sur la couche KPI (ADR-0003 + ADR-0004)
+
 - **L'argument d'autorité interne** : « un catalogue n'est pas un moteur sémantique » est
   une affirmation, pas une preuve. Contre-exemples possibles : Atlan et Collibra portent
   leurs KPI au glossaire ; OpenMetadata a une entité metrics. Sont-ils dans le mauvais, et
