@@ -55,4 +55,4 @@ Un marquage se transmet aux colonnes dérivées. Il informe, il ne protège pas 
 - Chercher une table ou une colonne avec `/` (ou `Ctrl+K`).
 - Survoler un nœud du lineage : tout ce dont il dépend et tout ce qui dépend de lui s'éclairent, le reste s'efface.
 - Ouvrir un contrat pour voir ses colonnes, d'où vient chacune, et la requête de départ prête à copier.
-- Le profil (Settings) bascule entre l'analyste, qui cherche la bonne table, et le data steward, qui corrige les classifications.
+- Le profil (Settings) bascule entre l'analyste, qui cherche la bonne table, le data steward, qui corrige les classifications, et le décideur métier, qui lit la marketplace et la couche KPI déclarée.

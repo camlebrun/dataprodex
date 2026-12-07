@@ -27,8 +27,8 @@ sur ses propres contrats.
    c'est utile (« Declared in the contracts »).
 2. **Ne jamais rassurer à tort** : un profil ou un marquage informe et ne protège rien ;
    chaque écran dit ce que l'outil ne fait pas.
-3. **Deux profils à égalité** (analyste self-serve, data steward) : mêmes pages,
-   mêmes données.
+3. **Trois profils à égalité** (analyste self-serve, data steward, décideur métier) : mêmes pages,
+   mêmes données ; la couche KPI (ADR-0003) est disponible partout, jamais réservée à un profil.
 4. **Marcher chez un adoptant** : rien de propre à la démo n'est nécessaire au
    fonctionnement ; l'adoptant règle accent, couches et chemins dans
    `dataprodex.config.yaml`.
