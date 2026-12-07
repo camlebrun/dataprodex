@@ -18,7 +18,7 @@ def test_config_chargee_et_valide():
     assert cfg["layers"]["raw"]["hint"] == "source tables"
     assert cfg["settings"]["default"]["group"] == "layer"
     assert cfg["settings"]["default"]["treeRaw"] is True
-    assert cfg["paths"] == {"contracts": "contracts", "flows": "docs/flows.yaml", "markings": "docs/markings.yaml"}
+    assert cfg["paths"] == {"contracts": "example", "flows": "docs/flows.yaml", "markings": "docs/markings.yaml"}
 
 
 def test_config_absente_valeurs_par_defaut(tmp_path):
