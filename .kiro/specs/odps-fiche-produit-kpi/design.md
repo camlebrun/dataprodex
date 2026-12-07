@@ -117,3 +117,28 @@ Absence de `paths.odps` → build identique octet pour octet (invariant, testé 
 
 Pas de mesure runtime, pas de backend/auth/tracking, pas de facturation, pas de gating KPI par
 profil, pas d'export catalogue ODPS (lot 2), pas de nouvelle couleur/police/emoji.
+
+## Open decisions — tranchées le 2026-12-07
+
+Décisions validées après deux maquettes — `docs/adr/0003-maquette.html` (écrans isolés) puis
+`docs/adr/0003-maquette-v2.html` (shell réel du catalogue : onglets, registre à 6 colonnes,
+arbre, Model Info) — vérifiées au rendu réel CDP (recette
+`.vibe/skills/catalog-craft/verify-rendu.md` ; 32/32 asserts, hit-test, clavier, 390 px ;
+captures dans `docs/adr/0003-captures/`), et passées au cadre de décision : principes >
+précédents > personas > preuves, porte à un ou deux sens.
+
+| # | Décision | Verdict retenu | Ce qui tranche |
+|---|---|---|---|
+| D1 | Où vit la fiche produit | **Option A : greffée dans Model Info** — le clic registre ouvre la même page enrichie (panneaux ODPS, contexte, `productStrategy`, table des colonnes) ; pas de nouvel onglet, rien de retiré | Principe 3 (mêmes pages, trois profils) ; le clic registre mène déjà à `info` (`app.js:1112`) |
+| D2 | Lineage en `?group=kpi` | **Même traitement que l'axe flow** : sous-graphe des contributeurs de la KPI + fermeture amont, dessiné par profondeur | Précédent flow (`app.js:527`), ADR-0001 (un seul axe à la fois) |
+| D3 | Produits sans sidecar dans l'axe kpi | **Section « No strategy declared » qui les liste** ; ils restent aussi dans les vues layer/flow | Req. 3.3 (lecture littérale) + besoin de revue steward/adoptant ; écart assumé avec le précédent flow (exclusion + note) |
+| D4 | Accès dans le dashboard métier | **Chaque KPI card lie vers la section Data access de la fiche produit** | Persona décideur métier : « comment l'obtenir » est la question suivante |
+
+Décisions différées (porte à un sens, évidence à produire par le lot 4 et la démo publique) :
+
+- **Vocabulaire « marketplace »** : gardé, défini à l'écran (« dataprodex does not sell, meter
+  or gate access »). Falsification : si un testeur non initié s'attend à une transaction, le
+  mot change. À revoir avant la démo publique.
+- **Lot 2 — export ODPS** : le pont ODCS↔ODPS est inoccupé côté marché (lecture du
+  2026-12-07), rien n'est prouvé côté demande. ADR dédié après le lot 4, déclenché par une
+  réaction du marché (issue, fork, courriel démo).

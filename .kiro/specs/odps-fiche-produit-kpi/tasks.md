@@ -26,10 +26,10 @@ Feature : fiche produit ODPS (marketplace) + couche KPI, 3 profils. ADR-0003, sp
 ## Lot 3 — UI catalogue (axe KPI, fiche produit, 3 profils)
 
 - [ ] 3.1 `logic.js` : `GROUPS` gagne `kpi`, `PROFILES` gagne `business`, `resolveGroup`/`toUrl` couvrent `?group=kpi` et `?as=business` — Réf. Req. 3.4, 5.1
-- [ ] 3.2 `app.js` : registre + arbre en `?group=kpi` (roll-up par `contributesToKPI.id`, un seul axe à la fois, « No strategy declared ») — Réf. Req. 3.1–3.3
-- [ ] 3.3 `app.js` : fiche produit marketplace (champs ODPS + `context` du contrat + `price` contrat étiqueté + section `productStrategy` ; `relatedKPIs` informatives ; `esc()` partout) — Réf. Req. 4
+- [ ] 3.2 `app.js` : registre + arbre en `?group=kpi` (roll-up par `contributesToKPI.id`, un seul axe à la fois, « No strategy declared ») — Réf. Req. 3.1–3.3 — tranché D3/D2 : les produits sans sidecar forment une section « No strategy declared » ; l'axe s'exprime en sections (les 6 colonnes du registre restent), jamais en colonne ; le lineage en axe kpi suit le traitement flow (sous-graphe des contributeurs + fermeture amont, par profondeur)
+- [ ] 3.3 `app.js` : fiche produit marketplace (champs ODPS + `context` du contrat + `price` contrat étiqueté + section `productStrategy` ; `relatedKPIs` informatives ; `esc()` partout) — Réf. Req. 4 — tranché D1 : la fiche est greffée dans Model Info (panneaux ODPS au-dessus des colonnes existantes), pas de nouvel onglet
 - [ ] 3.4 Vitrine : un bouton à égalité par profil (Analyst / Data steward / Business) — Réf. Req. 5.5
-- [ ] 3.5 Dashboard métier `?view=home&as=business` : questions des flux + KPI déclarés qui y répondent — Réf. Req. 5.3
+- [ ] 3.5 Dashboard métier `?view=home&as=business` : questions des flux + KPI déclarés qui y répondent — Réf. Req. 5.3 — tranché D4 : chaque KPI card lie vers la section Data access de la fiche produit
 - [ ] 3.6 Garde-fous d'UI : Trace reste steward-only (404), KPI jamais gérée par profil, cibles ≥ 34 px, focus visible, clavier = souris, 390 px — Réf. Req. 5.2, 5.4
 - [ ] 3.7 `node --check` + `test_logic.mjs` verts sur les nouveaux chemins — Réf. Req. 7.1
 
