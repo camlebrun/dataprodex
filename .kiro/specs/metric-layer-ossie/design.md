@@ -1,5 +1,14 @@
 # Design — Metric layer (Apache Ossie)
 
+## Compléments (ADR-0004)
+
+| Module | Rôle |
+|---|---|
+| `tools/metrics.py` | Forme interne, jointure, résolution, aval |
+| `tools/metrics_ossie01.py` | Ossie 0.1.x JSON vers la forme interne |
+| `tools/metrics_dbt.py` | YAML dbt vers la forme interne |
+| `tools/common.py` | `namespace()`, `qualified()` pour les entrepôts |
+
 ## Flux
 
 ```

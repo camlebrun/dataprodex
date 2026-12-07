@@ -5,7 +5,8 @@ pas, calcule les ecarts de classification et les requetes de depart, puis copie 
 tools/catalog_v2/. Sortie : dist/catalog-v2/.
 
 Variables d'environnement :
-  CATALOG_DB_TYPE         bigquery (defaut), snowflake, postgres, databricks
+  CATALOG_DB_TYPE         bigquery, snowflake, postgres, clickhouse, databricks
+                          (defaut : le type de serveur des contrats s'il est unique, sinon bigquery)
   CATALOG_DB_CONSOLE_URL  gabarit de lien, avec {project}, {dataset}, {table}
 """
 from __future__ import annotations
@@ -20,19 +21,20 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from tools.metrics import build_metrics
+from tools.metrics import build_metrics, find_duplicates
 from tools.manifest import build_manifest
 from tools.build_config import load_config
 from tools.build_index import build_index, render_index
 from tools.build_corpus import contract_closure, filter_data, filter_index, upstream_closure
-from tools.common import REPO_ROOT, load_markings, load_yaml
+from tools.common import REPO_ROOT, load_markings, load_yaml, qualified
 from tools.common import resolve_layers
 from tools.validate_lineage import CUSTOMER_KEY_RE, custom_prop, load_contracts, schema_objects
 
 ASSETS = Path(__file__).parent / "catalog_v2"
 DEFAULT_OUT = REPO_ROOT / "dist" / "catalog-v2"
 STATIC = ("index.html", "404.html", "brand.html", "app.css", "app.js", "logic.js", "search.js", "favicon.svg", "fonts.css")
-DB_NAMES = {"bigquery": "BigQuery", "snowflake": "Snowflake", "postgres": "PostgreSQL", "databricks": "Databricks"}
+DB_NAMES = {"bigquery": "BigQuery", "snowflake": "Snowflake", "postgres": "PostgreSQL", "clickhouse": "ClickHouse",
+            "databricks": "Databricks"}
 BIGQUERY_URL = "https://console.cloud.google.com/bigquery?project={project}&p={project}&d={dataset}&t={table}&page=table"
 # Echelle connue, de la moins a la plus sensible. La comparaison, le filtre et les requetes reposent
 # dessus : un niveau hors echelle doit arreter la generation, jamais passer en silence.
@@ -120,56 +122,28 @@ def _guidance(contract: dict, objects: list) -> list[dict]:
     return out
 
 
-def _metrics(root: Path, folder: str | None, manifest: dict, objects: dict, edges: list) -> list[dict]:
-    """Metriques Ossie jointes aux tables des contrats ; vide sans paths.ossie ni modele."""
+def _metrics(root: Path, folder: str | None, manifest: dict, objects: dict, edges: list,
+             strict: bool = False) -> tuple[list[dict], list[dict]]:
+    """Metriques Ossie jointes aux tables des contrats ; vide sans paths.ossie ni modele.
+    Les modeles ecartes (S001/S003/S004) sont listes pour la page Metrics (Req. 11)."""
     if not folder:
-        return []
+        return [], []
     tables = []
     for tid, node in manifest["nodes"].items():
         for obj in objects[tid]:
             prefix = f"{obj.get('name')}." if len(objects[tid]) > 1 else ""
             columns = {str(p.get("physicalName") or p["name"]).lower(): prefix + p["name"]
                        for p in obj.get("properties") or []}
-            source = f"{node.get('database')}.{node.get('schema')}.{obj.get('physicalName') or obj.get('name')}"
+            source = qualified(node.get("database"), node.get("schema"), obj.get("physicalName") or obj.get("name"))
             tables.append((source, tid, columns))
-    metrics, warnings = build_metrics(root / folder, tables, edges)
+    metrics, warnings, left_out = build_metrics(root / folder, tables, edges, strict)
     for warning in warnings:
         print(f"[METRICS] {warning}", file=sys.stderr)
-    return metrics
+    for item in left_out:
+        print(f"[METRICS] {item['reason']}", file=sys.stderr)
+    return metrics, left_out
 
 
-DIMENSION_TYPES = ("string", "text", "varchar", "bool", "boolean", "date", "datetime", "timestamp")
-
-
-def _composer(metrics: list, tables: dict, objects: dict, manifest: dict, db_type: str, shorts: dict) -> dict:
-    """Ce qu'il faut pour composer une requete, par contrat a un seul objet. Memes exclusions que
-    la requete de depart : une colonne ecartee n'entre ni dans une metrique ni dans un decoupage."""
-    out = {}
-    for metric in metrics:
-        contracts = {d["contract"] for d in metric["datasets"]}
-        tid = next(iter(contracts), None)
-        if not metric["compiled"] or tid is None or len(objects[tid]) != 1 or not tables[tid]["queries"]:
-            continue
-        cols = tables[tid]["cols"]
-        excluded = {c["n"] for c in cols if _exclusion(c, cols, shorts)}
-        if excluded & {c["column"] for c in metric["columns"]}:
-            continue
-        metric["compose"] = tid
-        node = manifest["nodes"][tid]
-        name = objects[tid][0].get("physicalName") or objects[tid][0].get("name")
-        project, dataset = node.get("database"), node.get("schema")
-        target = {"bigquery": f"`{project}.{dataset}.{name}`",
-                  "databricks": f"`{project}`.`{dataset}`.`{name}`"}.get(db_type, f'"{dataset}"."{name}"')
-        allowed = {}
-        for check in tables[tid]["checks"]:
-            values = (json.loads(check["rule"] or "{}").get("arguments") or {}).get("validValues")
-            if values and check["col"]:
-                allowed[check["col"]] = [str(v) for v in values]
-        out[tid] = {"target": target, "dims": [
-            {"n": c["n"], "t": c["t"], "values": allowed.get(c["n"], [])} for c in cols
-            if "." not in c["n"] and c["n"] not in excluded and not c.get("pk") and not c.get("pii")
-            and str(c.get("t")).lower() in DIMENSION_TYPES]}
-    return out
 
 
 AGGREGATE_RE = re.compile(r"\b(SUM|COUNT|AVG|MIN|MAX|LOGICAL_AND|LOGICAL_OR)\s*\(", re.IGNORECASE)
@@ -319,10 +293,28 @@ def _exclusion(column: dict, cols: list, shorts: dict) -> str | None:
     return None
 
 
+def _target(db_type: str, base: str | None, schema: str | None, name: str) -> str:
+    """Nom de table tel qu'on l'ecrit dans un FROM."""
+    if db_type == "bigquery":
+        return f"`{qualified(base, schema, name)}`"
+    if db_type == "snowflake":  # sans guillemets : Snowflake met alors les noms en majuscules
+        return qualified(base, schema, name)
+    if db_type in ("clickhouse", "databricks"):
+        return ".".join(f"`{x}`" for x in (base, schema, name) if x)
+    return ".".join(f'"{x}"' for x in (schema, name) if x)
+
+
+def _dialect(servers: list) -> str:
+    """Dialecte deduit des contrats quand CATALOG_DB_TYPE n'est pas donne."""
+    types = {"postgres" if s.get("type") == "postgresql" else s.get("type") for s in servers if s.get("type")}
+    only = types.pop() if len(types) == 1 else None
+    return only if only in DB_NAMES else "bigquery"
+
+
 def _queries(table: dict, objects: list, fqn_parts: tuple, db_type: str, console_url: str,
              shorts: dict) -> list[dict]:
     project, dataset = fqn_parts
-    if not project or not dataset:
+    if not project:
         return []
     multi = len(objects) > 1
     template = console_url or (BIGQUERY_URL if db_type == "bigquery" else "")
@@ -335,12 +327,7 @@ def _queries(table: dict, objects: list, fqn_parts: tuple, db_type: str, console
         excluded = [{"col": c["n"], "why": why} for c in top if (why := _exclusion(c, cols, shorts))]
         left_out = {e["col"] for e in excluded}
         picked = [c["n"] for c in top if c["n"] not in left_out]
-        if db_type == "bigquery":
-            target = f"`{project}.{dataset}.{name}`"
-        elif db_type == "databricks":
-            target = f"`{project}`.`{dataset}`.`{name}`"
-        else:
-            target = f'"{dataset}"."{name}"'
+        target = _target(db_type, project, dataset, name)
         lines = []
         grain = obj.get("dataGranularityDescription")
         if grain:
@@ -349,7 +336,7 @@ def _queries(table: dict, objects: list, fqn_parts: tuple, db_type: str, console
             lines.append("-- Left out: " + ", ".join(e["col"] for e in excluded))
         if not picked:
             # Tout est restreint : on le dit, on ne propose aucune requete.
-            queries.append({"table": name, "fqn": f"{project}.{dataset}.{name}", "sql": "", "excluded": excluded, "url": ""})
+            queries.append({"table": name, "fqn": qualified(project, dataset, name), "sql": "", "excluded": excluded, "url": ""})
             continue
         lines += ["SELECT\n  " + ",\n  ".join(picked), f"FROM {target}"]
         # Filtre « dernière date » : reserve aux instantanes declares par l'objet
@@ -357,19 +344,20 @@ def _queries(table: dict, objects: list, fqn_parts: tuple, db_type: str, console
         snapshot = custom_prop(obj, "snapshotColumn")
         if snapshot:
             if snapshot not in {c["n"] for c in top}:
-                raise SystemExit(f"snapshotColumn '{snapshot}' introuvable dans {project}.{dataset}.{name}")
+                raise SystemExit(f"snapshotColumn '{snapshot}' introuvable dans {qualified(project, dataset, name)}")
             lines.append(f"WHERE {snapshot} = (SELECT MAX({snapshot}) FROM {target}) -- latest {snapshot} only")
         lines.append("LIMIT 100;")
         url = template
         for key, value in (("project", project), ("dataset", dataset), ("table", name)):
-            url = url.replace("{" + key + "}", quote(value, safe=""))
-        queries.append({"table": name, "fqn": f"{project}.{dataset}.{name}", "sql": "\n".join(lines),
+            url = url.replace("{" + key + "}", quote(str(value or ""), safe=""))
+        queries.append({"table": name, "fqn": qualified(project, dataset, name), "sql": "\n".join(lines),
                         "excluded": excluded, "url": url})
     return queries
 
 
-def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", profile: str = "") -> dict:
-    if db_type not in DB_NAMES:
+def build_data(root: Path, db_type: str = "", console_url: str = "", profile: str = "",
+               strict: bool = False) -> dict:
+    if db_type and db_type not in DB_NAMES:
         raise SystemExit(f"CATALOG_DB_TYPE inconnu : {db_type!r} (attendu : {', '.join(DB_NAMES)})")
     if console_url and not console_url.startswith("https://"):
         raise SystemExit("CATALOG_DB_CONSOLE_URL doit commencer par https://")
@@ -379,6 +367,7 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
     manifest = build_manifest(root)
     layers = resolve_layers(root)
     contracts = {c.cid: c for c in load_contracts(root, layers)[0]}
+    db_type = db_type or _dialect([s for c in contracts.values() for s in c.data.get("servers") or []])
     index = build_index(root)  # section flows + flux de chaque produit customer (vue ?group=flow)
     edges = [[e["source"], e["sourceColumn"], e["target"], e["targetColumn"]] for e in manifest["lineage"]["edges"]]
 
@@ -434,12 +423,15 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
                                     db_type, console_url, shorts)
 
     config = load_config(root)
-    metrics = _metrics(root, config["paths"].get("ossie"), manifest, objects, edges)
+    metrics, metrics_left_out = _metrics(root, config["paths"].get("ossie"), manifest, objects, edges, strict)
     _already_computed(metrics, tables, edges)
-    composer = _composer(metrics, tables, objects, manifest, db_type, shorts)
+    metric_duplicates = find_duplicates(metrics)  # Req. 12 : texte seulement, l'ecran le dit
     context = root / "docs" / "business-context.md"
     return {
-        **({"metrics": metrics, "composer": composer} if metrics else {}),
+        # Sans modele ni modele ecarte : aucune cle, sortie octet pour octet identique (Req. 1.1).
+        **({"metrics": metrics} if metrics or metrics_left_out else {}),
+        **({"metricsLeftOut": metrics_left_out} if metrics_left_out else {}),
+        **({"metricsDuplicates": metric_duplicates} if metric_duplicates else {}),
         "db": DB_NAMES[db_type],
         "profiles": list(profiles),
         "markings": markings,
@@ -490,11 +482,13 @@ def main(argv: list[str] | None = None) -> int:
     subset.add_argument("--contract", help="sous-corpus d'un contrat : lui et tous les contrats qui l'alimentent")
     ap.add_argument("--open", action="store_true", help="ouvre le catalogue dans le navigateur")
     ap.add_argument("--profile", help="profil de vue unique (analyst ou steward) ; sans l'option, le site porte les deux")
+    ap.add_argument("--strict", action="store_true",
+                    help="un modele semantique fautif (S001/S003/S004) fait echouer le build au lieu d'etre ecarte")
     ap.add_argument("--single", action="store_true", help="emet en plus le mono-fichier dataprodex.html (CSS, JS et donnees inlines)")
     args = ap.parse_args(argv)
 
-    data = build_data(args.root, os.environ.get("CATALOG_DB_TYPE") or "bigquery",
-                      os.environ.get("CATALOG_DB_CONSOLE_URL") or "", args.profile or "")
+    data = build_data(args.root, os.environ.get("CATALOG_DB_TYPE") or "",
+                      os.environ.get("CATALOG_DB_CONSOLE_URL") or "", args.profile or "", args.strict)
     index = build_index(args.root)
     subset_id = args.flow or args.contract
     if subset_id:

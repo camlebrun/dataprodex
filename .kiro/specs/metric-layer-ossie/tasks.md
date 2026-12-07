@@ -1,28 +1,20 @@
-# Tasks — Metric layer (Apache Ossie)
+# Tasks — Metric layer
 
-Après la spec `odcs-context`.
+## Fait (non commité)
+- [x] Lecture Ossie 0.3.0.dev0, jointure, colonnes lues, aval (Req. 1 à 3)
+- [x] Entrepôts (Req. 10)
+- [x] Ossie 0.1.x JSON et YAML dbt (Req. 7)
+- [x] Composeur supprimé, fiche métrique (Req. 8.1, 8.3)
+- [x] Modèle sémantique dbt dans la démo (`docs/semantic/marketing.yml`, doc dbt 1.12), propriétaire déclaré
 
-## Lot 0 — Préalable
-- [x] 0.1 Réparer les 4 tests qui cherchent encore `contracts/` (migration vers `example/`)
-- [ ] 0.2 Passer un export d'un convertisseur (dbt) dans le schéma figé
+## À faire, dans l'ordre
+- [x] T1 Modèle fautif écarté et signalé, option `--strict` (Req. 11)
+- [x] T2 Propriétaire `config.meta.owner` (Req. 9)
+- [x] T3 Bouton « Copy formula » (Req. 8.2)
+- [x] T4 Doublons : `make metrics-check` et section sur la page Metrics (Req. 12)
+- [x] T5 Rendu réel, clavier, 390 px sur les écrans touchés (Req. 5.2)
+- [x] T6 `PRODUCT.md`, `docs/product/`, deux phrases de l'ADR-0003, serveurs dans `docs/conventions.md`
 
-## Lot 1 — Lecture et validation
-- [x] 1.1 Copier le schéma dans `schema/ossie-0.3.0.dev0.json` (commit `66438e7`) — Req. 1.2
-- [x] 1.2 `paths.ossie` dans la configuration (grep des appelants de `paths` avant) — Req. 1.1
-- [x] 1.3 `tools/metrics.py` : S001 à S005, jointure sur les tables — Req. 1, 2
-- [x] 1.4 Tests : chaque code, et « sans modèle = build identique » — Req. 1.1
-
-## Lot 2 — Build
-- [x] 2.1 Colonnes lues et produits en aval depuis le lineage déclaré — Req. 3
-- [x] 2.2 Clé `metrics` dans le payload, golden vert — Req. 5.1
-
-## Lot 3 — Interface
-- [x] 3.1 `logic.js` : vue et URL, tests `test_logic.mjs` — Req. 4
-- [x] 3.2 Liste et détail des métriques — Req. 4.1, 4.2, 4.4, 4.5
-- [x] 3.3 Section sur la fiche contrat — Req. 4.3
-
-## Lot 4 — Démo et preuves
-- [x] 4.1 Modèle de démo dans `docs/semantic/` — Req. 6
-- [x] 4.2 Rendu réel, clavier, 390 px — Req. 5.2
-- [ ] 4.3 Docs produit et guide
-- [ ] 4.4 Test de besoin : montrer l'écran à trois personnes et noter ce qu'elles en font
+## Dépend du propriétaire
+- [ ] Un vrai projet dbt et un entrepôt réel pour essai
+- [ ] Montrer la fiche à trois personnes

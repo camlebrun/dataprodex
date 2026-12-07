@@ -89,9 +89,6 @@ details.panel>summary span:last-child{font-weight:400}
 .checks li{padding:10px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .checks li:first-child{border-top:0}
 .checks pre{max-width:96ch;margin-bottom:0}
-.composer fieldset{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;min-width:0}
-.composer .choice{display:inline-flex;gap:8px;align-items:center;min-height:34px;overflow-wrap:anywhere}
-.composer select,.composer input[type=text]{min-height:34px;border:1px solid var(--field);border-radius:4px;background:#fff;font:inherit;max-width:100%}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:0;padding:0;list-style:none}
 .cards li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border:1px solid var(--line);border-radius:4px;overflow-wrap:anywhere}
 .cards p{margin:0}

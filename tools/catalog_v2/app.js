@@ -463,51 +463,34 @@
       return '<div class="mute">' + esc(d.dialect) + "</div><pre>" + esc(d.expression) + "</pre>";
     }).join("");
   }
-  /* Composeur : une metrique et un decoupage donnent un SQL a copier. */
-  function composed() {
-    return { pick: state.metric ? [state.metric] : state.pick, by: state.by, grain: state.grain, where: state.where, is: state.is };
+  /* Req. 8.2 : copie l'expression declaree, telle quelle, rien d'autre. Pas d'expression,
+     pas de bouton. Une expression par dialecte a son propre bouton. Aucune requete n'est
+     composee ici : une variante est une autre metrique declaree. */
+  function metricCopy(m) {
+    var exprs = m.sql ? [[m.sql, "Copy formula"]] : [];
+    (m.dialects || []).forEach(function (d) { exprs.push([d.expression, "Copy formula (" + esc(d.dialect) + ")"]); });
+    if (!exprs.length) return "";
+    return '<p class="row">' + exprs.map(function (e) {
+      return button("secondary", "copyformula", e[1], attr("formula", e[0]));
+    }).join("") + '<span id="formulacopied" aria-live="polite"></span></p>';
   }
-  function composerForm() {
-    var s = L.selection(data, composed().pick, state.by, state.grain, state.where, state.is);
-    var listed = L.metricsFor(data);
-    var table = null;
-    listed.forEach(function (m) { if (s.pick.indexOf(L.metricKey(m)) >= 0) table = m.compose; });
-    var box = function (kind, value, label, checked) {
-      var id = "q-" + kind + "-" + value;
-      return '<label class="choice"><input type="checkbox" id="' + esc(id) + '" data-compose="' + kind + '" value="' + esc(value) + '"' + (checked ? " checked" : "") + "> <span>" + esc(label) + "</span></label>";
-    };
-    if (!table) return '<p class="mute">Choose a metric below with "Add to query". You get the SQL to run in your warehouse.</p>';
-    var html = state.metric ? "" : "<fieldset><legend>I want, from " + esc(table) + "</legend>" + listed.filter(function (m) { return m.compose === table; }).map(function (m) {
-      return box("pick", L.metricKey(m), m.label, s.pick.indexOf(L.metricKey(m)) >= 0);
-    }).join("") + "</fieldset>";
-    var t = data.tables[table], c = data.composer[table];
-    var dated = c.dims.some(function (d) { return s.by.indexOf(d.n) >= 0 && /^(date|datetime|timestamp)/i.test(d.t); });
-    var select = function (kind, label, options, value) {
-      return '<label class="choice">' + label + ' <select id="q-' + kind + '" data-compose="' + kind + '">' + options.map(function (o) {
-        return '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + ">" + esc(o || "no filter") + "</option>";
-      }).join("") + "</select></label>";
-    };
-    var values = (c.dims.filter(function (d) { return d.n === s.where; })[0] || {}).values || [];
-    html += "<fieldset><legend>Split by</legend>" + c.dims.map(function (d) { return box("by", d.n, d.n, s.by.indexOf(d.n) >= 0); }).join("") +
-      (dated ? select("grain", "Date grain", L.GRAINS, s.grain) : "") + "</fieldset><fieldset><legend>Filter</legend>" +
-      select("where", "Column", [""].concat(c.dims.map(function (d) { return d.n; })), s.where || "") +
-      (s.where ? '<label class="choice">Equals <input type="text" id="q-is" data-compose="is" list="q-values" value="' + esc(s.is) + '"></label><datalist id="q-values">' +
-        values.map(function (v) { return '<option value="' + esc(v) + '">'; }).join("") + "</datalist>" : "") + "</fieldset>";
-    var sql = L.composeSql(data, composed());
-    var levels = [];
-    listed.forEach(function (m) {
-      if (s.pick.indexOf(L.metricKey(m)) < 0) return;
-      m.columns.map(function (x) { return x.column; }).concat(s.by, s.where || []).forEach(function (name) {
-        t.cols.forEach(function (col) { if (col.n === name && col.c) levels.push(col.c); });
-      });
-    });
-    var constraints = (t.guidance || []).reduce(function (all, g) { return all.concat(g.constraints); }, []);
-    var url = (t.queries[0] || {}).url;
-    return html + "<pre>" + esc(sql) + '</pre><p class="mute">Generated from the declarations. Not executed, not checked against your warehouse.</p>' +
-      '<p class="row">' + button("primary", "copycomposed", "Copy query") + (url ? '<a class="secondary" href="' + esc(url) + '" target="_blank" rel="noopener">Open in ' + esc(data.db) + "</a>" : "") + '<span id="composed" aria-live="polite"></span></p>' +
-      "<h3>Before you run it</h3><ul>" + constraints.map(function (x) { return '<li lang="fr">' + esc(x) + "</li>"; }).join("") +
-      (t.parts.limitations ? '<li lang="fr">' + esc(t.parts.limitations) + "</li>" : "") +
-      (levels.length ? "<li>Reads columns classified up to " + esc(levels.sort().pop()) + ". This informs, it protects nothing.</li>" : "") + "</ul>";
+  /* Ce que lit la metrique : table, colonnes, precautions du contrat. Aucune requete n'est composee
+     ni decoupee ici : une variante est une autre metrique declaree. */
+  function metricSource(m) {
+    if (!m.datasets.length) return '<p class="mute">No table referenced.</p>';
+    return m.datasets.map(function (d) {
+      if (!d.contract) return "<p>" + esc(d.name) + ': <span class="mark">Not covered by a contract</span></p>';
+      var t = data.tables[d.contract];
+      var read = t.cols.filter(function (c) { return m.columns.some(function (x) { return x.contract === d.contract && x.column === c.n; }); });
+      var personal = t.cols.filter(function (c) { return (c.pii || []).length; }).map(function (c) { return c.n; });
+      var cautions = (t.guidance || []).reduce(function (all, g) { return all.concat(g.constraints); }, []).concat(t.parts.limitations || [])
+        .map(function (x) { return '<li lang="fr">' + esc(x) + "</li>"; });
+      if (personal.length) cautions.push("<li>Personal data in this table: " + esc(personal.join(", ")) + ". This informs, it protects nothing.</li>");
+      return "<h3><code>" + esc(t.fqn || d.contract) + "</code></h3><p>Contract " + button("link", "open", esc(d.contract), attr("model", d.contract)) + "</p>" +
+        "<ul>" + read.map(function (c) {
+          return "<li>" + button("link", "result", esc(c.n), attr("model", d.contract) + attr("column", c.n)) + (c.c ? ' <span class="mark">' + esc(c.c) + "</span>" : "") + "</li>";
+        }).join("") + "</ul>" + (cautions.length ? "<h4>Cautions from the contract</h4><ul>" + cautions.join("") + "</ul>" : "");
+    }).join("");
   }
 
   /* Vue d'ensemble : une carte par metrique, rangee par table lue. */
@@ -519,35 +502,52 @@
     });
     return Object.keys(groups).map(function (key) {
       return "<h3>" + esc(key) + ' <span class="mute">' + plural(groups[key].length, "metric") + '</span></h3><ul class="cards">' + groups[key].map(function (m) {
-        var id = L.metricKey(m);
         return "<li><div><strong>" + metricLink(m) + "</strong></div>" + (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
           '<p class="mute">' + (m.resolved ? plural(m.columns.length, "column") + " read, " + plural(m.downstream.length, "product") + " downstream" : "Columns and downstream products unknown") + "</p>" +
-          (m.compose ? button("secondary", "usemetric", "Add to query", attr("metric", id) + ' aria-label="Add ' + esc(m.label) + ' to the query"')
-            : '<span class="mark">' + (!m.resolved ? "Columns not fully resolved" : m.datasets.length > 1 ? "Spans several tables" : "Restricted columns") + "</span>") + "</li>";
+          (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</li>";
       }).join("") + "</ul>";
     }).join("");
   }
   function metricsSummary() {
     var all = L.metricsFor(data), tables = {};
     all.forEach(function (m) { m.datasets.forEach(function (d) { if (d.contract) tables[d.contract] = true; }); });
-    return "<p><strong>" + plural(all.length, "metric") + "</strong> on " + plural(Object.keys(tables).length, "table") + ", <strong>" +
-      all.filter(function (m) { return m.compose; }).length + "</strong> ready to query.</p>";
+    return "<p><strong>" + plural(all.length, "metric") + "</strong> on " + plural(Object.keys(tables).length, "table") + ".</p>";
+  }
+  /* Modeles ecartes au build (Req. 11) : un modele fautif n'arrete pas le build, il est
+     signale ici ; --strict restaure l'echec. Le message du build reste dans sa langue. */
+  function leftOutSection() {
+    var left = data.metricsLeftOut || [];
+    if (!left.length) return "";
+    return '</section><section><h2>Left out of the build</h2><p class="mute">A faulty model does not stop the build: it is left out and listed here. Run the build with --strict to fail instead.</p><ul>' +
+      left.map(function (x) { return "<li><code>" + esc(x.file) + '</code> <span lang="fr">' + esc(x.reason) + "</span></li>"; }).join("") + "</ul>";
+  }
+  /* Doublons de definitions (Req. 12), compares en texte au build : la comparaison ne prouve
+     pas l'equivalence, la limite est ecrite a cote des constats. */
+  function duplicatesSection() {
+    var dupes = data.metricsDuplicates || [];
+    if (!dupes.length) return "";
+    return '</section><section><h2>Possible duplicates</h2><p class="mute">Text comparison only: equivalent calculations written differently are not detected.</p><ul>' +
+      dupes.map(function (d) {
+        return "<li><strong>" + esc(d.kind) + "</strong><ul>" + d.metrics.map(function (m) {
+          return "<li>" + metricLink({ model: m.model, dataset: m.dataset, name: m.name, label: m.label }) + ' <span class="mute">(' + esc(m.key) + ")</span><pre>" + esc(m.expression) + "</pre></li>";
+        }).join("") + "</ul></li>";
+      }).join("") + "</ul>";
   }
 
   function metricsView() {
     var m = (data.metrics || []).filter(function (x) { return L.metricKey(x) === state.metric; })[0];
-    if (!m) return '<div class="page metric-links"><div><h1>Metrics</h1>' + metricsSummary() + METRICS_NOTE + '</div><section class="composer" id="composer"><h2>Build your query</h2>' + composerForm() + "</section><section><h2>All metrics</h2>" + metricCards() + "</section></div>";
+    if (!m) return '<div class="page metric-links"><div><h1>Metrics</h1>' + metricsSummary() + METRICS_NOTE + "</div><section><h2>All metrics</h2>" + metricCards() + leftOutSection() + duplicatesSection() + "</section></div>";
     var contract = function (id) { return button("link", "open", esc(id), attr("model", id)); };
     var column = function (c) { return button("link", "result", esc(c.contract + "." + c.column), attr("model", c.contract) + attr("column", c.column)); };
     var list = function (items, empty) { return items.length ? "<ul>" + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" : '<p class="mute">' + empty + "</p>"; };
-    var query = m.compose ? '<section class="composer"><h2>Get this number</h2>' + composerForm() + "</section>"
-      : '<p><span class="mark">' + (!m.resolved ? "Columns not fully resolved" : m.datasets.length > 1 ? "Spans several tables" : "Restricted columns") + "</span> No query is generated for this metric.</p>";
     var computed = !m.resolved ? "<p>Unknown: the columns are not fully resolved.</p>" : !m.computed.length ? '<p class="mute">No aggregated column declared downstream.</p>' :
       scroller("Columns already aggregated downstream", '<table class="columns"><thead><tr><th scope="col">Column</th><th scope="col">One row is</th><th scope="col">Declared expression</th></tr></thead><tbody>' + m.computed.map(function (c) {
         return "<tr><td>" + column(c) + (c.same ? ' <span class="mark">Same expression text</span>' : "") + '</td><td lang="fr">' + esc(data.tables[c.contract].grain) + "</td><td><code>" + esc(c.expr) + "</code></td></tr>";
       }).join("") + "</tbody></table>");
     return '<div class="page metric-links"><div><p>' + button("link", "view", "All metrics", attr("view", "metrics")) + "</p><h1>" + esc(m.label) + "</h1>" +
-      (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") + metricExpression(m) + METRICS_NOTE + "</div>" + query +
+      (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
+      '<p><span class="mute">Owner:</span> ' + (m.owner ? "<strong>" + esc(m.owner) + "</strong>" : '<span class="mute">not declared</span>') + "</p>" +
+      metricExpression(m) + metricCopy(m) + METRICS_NOTE + "</div><section><h2>Reads from</h2>" + metricSource(m) + "</section>" +
       '<section><h2>Already computed somewhere?</h2><p class="mute">Aggregated columns built from the same data. Side by side, not proven equivalent: filters and grain may differ.</p>' + computed + "</section>" +
       panel("metricLineage", "Where it comes from and goes", plural(m.columns.length, "column") + " read", '<div class="inner"><h3>Datasets</h3>' +
         list(m.datasets.map(function (d) { return esc(d.name) + ": " + (d.contract ? contract(d.contract) : '<span class="mark">Not covered by a contract</span>'); }), "No dataset referenced") +
@@ -1235,15 +1235,7 @@
     view: function (el) { go({ view: el.dataset.view }); },
     tree: function () { ui.tree = !ui.tree; render(); },
     open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || state.view === "metrics" || !state.model ? "info" : state.view }); },
-    metric: function (el) {
-      var key = el.dataset.metric;
-      var m = data.metrics.filter(function (x) { return L.metricKey(x) === key; })[0];
-      var dims = m && m.compose ? data.composer[m.compose].dims : [];
-      var date = dims.filter(function (d) { return /^date/i.test(d.t); })[0];
-      var patch = L.selection(data, [key], date ? [date.n] : []);
-      patch.view = "metrics"; patch.metric = key; patch.column = null;
-      go(patch);
-    },
+    metric: function (el) { go({ view: "metrics", metric: el.dataset.metric, column: null }); },
     /* Une couche du bloc « Personal data along the lineage » ouvre le registre reduit a elle. */
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
@@ -1315,16 +1307,8 @@
     closequery: function () { $("query").close(); },
     copysql: function () { copy($("sql").textContent, "sqlcopied", "Query copied"); },
     copylink: function () { copy(location.href, "copied", "Link copied"); },
-    usemetric: function (el) {
-      var picked = (state.pick || []).filter(function (k) { return k !== el.dataset.metric; });
-      var next = L.selection(data, [el.dataset.metric].concat(picked), state.by, state.grain, state.where, state.is);
-      if (next.pick.length === 1) next = L.selection(data, next.pick);
-      go(next, true);
-      $("composer").scrollIntoView();
-      focusOn("q-pick-" + el.dataset.metric);
-    },
-    copycomposed: function () { copy(L.composeSql(data, composed()), "composed", "Query copied"); },
     copyid: function (el) { copy(el.dataset.fqn, "idcopied", "Table ID copied"); },
+    copyformula: function (el) { copy(el.dataset.formula, "formulacopied", "Formula copied"); },
     ask: function () {
       ui.ask = $("ask").value;
       var question = ui.ask.trim();
@@ -1445,19 +1429,6 @@
       $("search").focus();
     }
     $("search").select();
-  });
-  document.addEventListener("change", function (event) {
-    var kind = event.target.dataset && event.target.dataset.compose;
-    if (!kind) return;
-    var value = event.target.value, id = event.target.id;
-    var next = { pick: composed().pick || [], by: state.by || [], grain: state.grain, where: state.where, is: state.is };
-    if (kind === "pick" || kind === "by") next[kind] = next[kind].filter(function (v) { return v !== value; }).concat(event.target.checked ? [value] : []);
-    else next[kind] = value;
-    if (kind === "where") next.is = "";
-    var patch = L.selection(data, next.pick, next.by, next.grain, next.where, next.is);
-    patch.metric = state.metric;
-    go(patch, true);
-    focusOn(id);
   });
   document.addEventListener("change", function (event) {
     var name = event.target.dataset && event.target.dataset.facet;

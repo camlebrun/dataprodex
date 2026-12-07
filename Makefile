@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve golden ci
+.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve golden ci metrics-check
 
 install:
 	python3 -m venv $(VENV)
@@ -37,6 +37,11 @@ ci: check test golden
 # Gate de qualite du build (ADR-0001) : determinisme, coherence du dist, fraicheur de l'index.
 golden: venv
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/check_golden.py
+
+# Doublons de definitions de metriques (Req. 12) : sortie JSON deterministe, code non nul
+# si un doublon est trouve — une CI d'adoptant peut bloquer dessus. Comparaison de texte.
+metrics-check: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/metrics_check.py $(ARGS)
 
 # Controle pendant la construction du repo (decompte desactive).
 check-wip: venv

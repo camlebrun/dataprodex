@@ -1,6 +1,8 @@
-# Requirements — Metric layer (Apache Ossie)
+# Requirements — Metric layer (dbt et Apache Ossie)
 
-Décision : `docs/adr/0003-metric-layer-ossie.md`.
+Décisions : `docs/adr/0003-metric-layer-ossie.md`, `docs/adr/0004-kpi-gouverne-ossie-odps.md`.
+Les Req. 1 à 6 décrivent Ossie `0.3.0.dev0` ; les Req. 7 à 12 les complètent et priment en cas de
+contradiction.
 
 ## Question servie
 
@@ -69,7 +71,51 @@ Les références suivent la section « Name Resolution » de la spec Ossie.
 3. At least one metric SHALL read `core__sales_events` and have declared downstream products,
    so both profiles can follow the same path.
 
+## Req. 7 — Autres formats
+
+1. Under `paths.ossie`, the build SHALL also read `*.json` Ossie `0.1.0`/`0.1.1` documents
+   (validated against `schema/ossie-0.1.1.json`; only `ANSI_SQL` is analysed) and dbt YAML with
+   `semantic_model` under `models` or top-level `metrics`.
+2. A dbt model SHALL match a contract table by physical table name.
+3. WHEN a dbt metric cannot be translated faithfully (filter, cumulative, conversion, offset,
+   unknown aggregation) THEN its declared text SHALL be shown and it SHALL be unresolved.
+
+## Req. 8 — Aucune variante
+
+1. No screen SHALL compose, split, filter or re-grain a metric, nor produce a query for it.
+2. A button SHALL copy the declared expression, unchanged, and nothing else. WHEN there is no
+   expression THEN no button SHALL appear.
+3. The metric page SHALL show the qualified table name, contract, columns read with their
+   classification, contract cautions and the table's personal-data columns.
+
+## Req. 9 — Propriétaire
+
+1. WHEN a dbt metric declares `config.meta.owner` THEN the page SHALL show it.
+2. Otherwise the page SHALL show "Owner: not declared". The contract team SHALL NOT be used.
+
+## Req. 10 — Entrepôts
+
+Voir `.kiro/specs/multi-warehouse/requirements.md`.
+
+## Req. 11 — Un modèle fautif n'arrête pas le build
+
+1. WHEN a model file is invalid, has an unsupported version, an ambiguous source or a duplicate
+   model name THEN that model SHALL be left out, the build SHALL succeed and warn with the code
+   (S001, S003, S004), and the Metrics page SHALL list the left-out file and the reason.
+2. WITH `--strict` the build SHALL fail instead.
+3. This replaces the "fail the build" clauses of Req. 1 and Req. 2.
+
+## Req. 12 — Doublons
+
+1. A command `make metrics-check` SHALL report, deterministically and as JSON: metrics with the
+   same name or label and different expressions, and metrics with the same compiled expression
+   over the same columns under different names.
+2. It SHALL exit non-zero when it finds any, so a CI can block.
+3. The Metrics page SHALL show the findings with "Text comparison only: equivalent calculations
+   written differently are not detected."
+
 ## Hors périmètre
 
-Valeurs calculées, exécution de SQL, cibles et promesses, ODPS, unité et responsable de métrique,
-profil métier, groupement `?group=` par métrique, recherche sur les métriques, export (le composeur a sa spec : `metric-composer`), vérification de la syntaxe SQL des expressions, ontologie et interfaces de requête Ossie.
+Valeurs calculées, exécution de SQL, dimensions et découpages, cibles et promesses, ODPS, unité,
+profil métier, recherche sur les métriques, ancienne spec dbt (`semantic_models` et `measures`),
+exécution de dbt, ontologie.

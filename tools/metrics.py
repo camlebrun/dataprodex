@@ -1,4 +1,4 @@
-"""Modeles Apache Ossie : validation, jointure avec les contrats, colonnes lues, aval.
+"""Modeles Apache Ossie et fichiers semantiques dbt : validation, jointure avec les contrats, colonnes lues, aval.
 
 Seul module qui connait la forme Ossie (ADR-0003). Rien n'est execute ni calcule, et il n'y a
 pas d'analyseur SQL : seules les formes de « Name Resolution » sont reconnues, tout le reste
@@ -13,6 +13,9 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
+
+from tools import metrics_ossie01
+from tools.metrics_dbt import is_semantic, to_model
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schema" / "ossie-0.3.0.dev0.json"
 VERSION = "0.3.0.dev0"
@@ -149,19 +152,63 @@ def _downstream(columns: set, edges: list, own: set) -> list[str]:
     return sorted({table for table, _ in seen} - own)
 
 
-def build_metrics(folder: Path, tables: list, edges: list) -> tuple[list[dict], list[str]]:
-    """`tables` : (source physique, id de contrat, {colonne physique en minuscules: colonne du catalogue})."""
+def _dbt_models(folder: Path, tables: list) -> tuple[list[tuple[Path, dict]], list[tuple[Path, str]]]:
+    """(modeles, fichiers ecartes) : un YAML de projet dbt fautif est ecarte et signale (Req. 11)."""
+    out, errors = [], []
+    for path in sorted([*folder.rglob("*.yml"), *folder.rglob("*.yaml")]):
+        if path.name.endswith(".ossie.yaml"):
+            continue
+        try:
+            data = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
+        except yaml.YAMLError as exc:
+            errors.append((path, f"S001 {path.name}: {exc}"))
+            continue
+        if is_semantic(data):
+            name = "_".join(path.relative_to(folder).with_suffix("").parts)
+            out.append((path, to_model(name, data, tables)))
+    return out, errors
+
+
+def build_metrics(folder: Path, tables: list, edges: list, strict: bool = False
+                  ) -> tuple[list[dict], list[str], list[dict]]:
+    """`tables` : (source physique, id de contrat, {colonne physique en minuscules: colonne du catalogue}).
+
+    Retourne (metriques, avertissements S002/S005, modeles ecartes). Un modele fautif (S001,
+    S003, S004) est ecarte et signale, le build reussit ; `strict` le fait echouer (Req. 11).
+    """
     paths = sorted(folder.rglob("*.ossie.yaml"))
-    if not paths:
-        return [], []
+    dbt, dbt_errors = _dbt_models(folder, tables)
+    ossie01, ossie01_errors = metrics_ossie01.load(folder)
+    errors = dbt_errors + ossie01_errors
+    if not paths and not dbt and not ossie01 and not errors:
+        return [], [], []
     validator = Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
-    out, warnings, names = [], [], {}
+    out, warnings, left_out, names = [], [], [], {}
+
+    def give_up(path: Path, reason: str) -> None:
+        if strict:
+            raise SystemExit(reason)
+        left_out.append({"file": path.name, "reason": reason})
+
+    for path, reason in errors:
+        give_up(path, reason)
+    models = []
     for path in paths:
-        model = _load(path, validator)
+        try:
+            models.append((path, _load(path, validator)))
+        except SystemExit as exc:
+            give_up(path, str(exc))
+    models += dbt + ossie01
+    for path, model in models:
         if model["name"] in names:
-            raise SystemExit(f"S004 {path.name}: modele {model['name']!r} deja declare par {names[model['name']]}")
+            give_up(path, f"S004 {path.name}: modele {model['name']!r} deja declare par {names[model['name']]}")
+            continue
+        try:
+            datasets = {d["name"].lower(): _dataset(d, tables, path, warnings) for d in model["datasets"]}
+        except SystemExit as exc:
+            give_up(path, str(exc))
+            continue
         names[model["name"]] = path.name
-        datasets = {d["name"].lower(): _dataset(d, tables, path, warnings) for d in model["datasets"]}
         scoped = [(m, datasets[d["name"].lower()]) for d in model["datasets"] for m in d.get("metrics") or []]
         for metric, own in scoped + [(m, None) for m in model.get("metrics") or []]:
             expression = metric["expression"]
@@ -172,6 +219,7 @@ def build_metrics(folder: Path, tables: list, edges: list) -> tuple[list[dict], 
                 "model": model["name"], "dataset": own["name"] if own else None, "name": metric["name"],
                 "label": metric.get("display_name") or metric["name"], "datatype": metric.get("datatype"),
                 "description": metric.get("description"),
+                "owner": metric.get("owner"),  # Req. 9 : config.meta.owner (dbt), sinon rien
                 "hidden": bool((metric.get("extended_metadata") or {}).get("hidden")),
                 "sql": sql, "dialects": expression.get("nonportable_dialects") or [],
                 "datasets": linked,
@@ -181,4 +229,49 @@ def build_metrics(folder: Path, tables: list, edges: list) -> tuple[list[dict], 
                 if sql and resolved and len({d["contract"] for d in linked}) == 1 else None,
                 "downstream": _downstream(columns, edges, {d["contract"] for d in linked}),
             })
-    return out, warnings
+    return out, warnings, left_out
+
+
+def find_duplicates(metrics: list[dict]) -> list[dict]:
+    """Doublons de definitions par comparaison de texte (Req. 12), jamais de sens :
+
+    - meme nom ou label avec des expressions declarees differentes ;
+    - meme expression compilee sur les memes colonnes sous deux noms.
+
+    La comparaison ne prouve pas l'equivalence : l'ecran qui affiche ces constats le dit.
+    """
+    def flat(text: str | None) -> str:
+        return re.sub(r"\s+", "", text or "").lower()
+
+    def identity(m: dict) -> tuple:
+        return (m["model"], m["dataset"], m["name"])
+
+    def declared(m: dict) -> str:
+        return m["sql"] or " ".join(d["expression"] for d in m["dialects"])
+
+    def entry(m: dict) -> dict:
+        return {"key": ".".join(str(x) for x in identity(m) if x), "label": m["label"],
+                "model": m["model"], "dataset": m["dataset"], "name": m["name"],
+                "expression": declared(m), "compiled": m["compiled"]}
+
+    findings = []
+    by_word: dict[str, list] = {}
+    for m in metrics:
+        for word in {m["name"].lower(), m["label"].lower()}:
+            by_word.setdefault(word, []).append(m)
+    for word in sorted(by_word):
+        group = by_word[word]
+        if len(group) > 1 and len({flat(declared(m)) for m in group}) > 1:
+            findings.append({"kind": "same name or label, different expressions",
+                             "metrics": [entry(m) for m in group]})
+    by_calc: dict[tuple, list] = {}
+    for m in metrics:
+        if m["compiled"]:
+            calc = (flat(m["compiled"]), tuple((c["contract"], c["column"]) for c in m["columns"]))
+            by_calc.setdefault(calc, []).append(m)
+    for calc in sorted(by_calc, key=lambda k: (k[0], k[1])):
+        group = by_calc[calc]
+        if len(group) > 1 and len({m["name"].lower() for m in group}) > 1:
+            findings.append({"kind": "same calculation over the same columns, different names",
+                             "metrics": [entry(m) for m in group]})
+    return findings
