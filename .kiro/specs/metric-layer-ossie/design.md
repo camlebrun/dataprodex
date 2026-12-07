@@ -65,7 +65,7 @@ recopié d'un fichier dans l'autre.
 Un contrat peut en plus pointer vers un modèle avec `authoritativeDefinitions`, champ standard
 ODCS, que dataprodex ne lit pas aujourd'hui et dont la jointure ne dépend pas.
 
-Les lignes « Proposé » ne sont pas dans `requirements.md` : à valider avant de les y ajouter.
+Les lignes « Proposé » sont hors de cette version.
 
 ## Payload
 
@@ -75,7 +75,7 @@ Les lignes « Proposé » ne sont pas dans `requirements.md` : à valider avant 
   "label": "Net revenue", "datatype": "Decimal", "description": "…", "hidden": false,
   "sql": "SUM(amount_eur)", "dialects": [],
   "datasets": [{"name": "sales_events", "contract": "core__sales_events"}],
-  "columns": ["core__sales_events#sales_events.amount_eur"],
+  "columns": [{"contract": "core__sales_events", "column": "amount_eur"}],
   "resolved": true,
   "downstream": ["kpis_monthly"]
 }]
@@ -90,10 +90,10 @@ Les lignes « Proposé » ne sont pas dans `requirements.md` : à valider avant 
 - **Deux portées** : métriques de modèle (`metrics`) et de dataset (`datasets[].metrics`).
 - **Pas de nouvel axe** : la vue Metrics est une liste à part (ADR-0001 inchangé).
 
-## À trancher avant de coder
+## Décisions (2026-12-07)
 
-| # | Question | Proposition |
+| # | Question | Décision |
 |---|---|---|
 | D1 | Onglet « Metrics » ou section dans le registre ? | Onglet : une métrique n'est pas un contrat |
-| D2 | Brouillon `0.3.0.dev0` ou 0.1.1 publiée ? | **Tranchée** : brouillon figé (ADR-0003, point 7) |
-| D3 | Combien de métriques de démo ? | Trois sur les tables core : une par portée et une non résolue pour montrer l'état |
+| D2 | Brouillon `0.3.0.dev0` ou 0.1.1 publiée ? | Brouillon figé (ADR-0003, point 7) |
+| D3 | Combien de métriques de démo ? | Trois (Req. 6) |

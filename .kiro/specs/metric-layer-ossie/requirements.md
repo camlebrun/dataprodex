@@ -61,7 +61,15 @@ Les références suivent la section « Name Resolution » de la spec Ossie.
 2. New screens SHALL be verified on a real render (`.vibe/skills/catalog-craft/verify-rendu.md`),
    with keyboard access, visible focus, targets of at least 34 px, and a 390 px width.
 
+## Req. 6 — Démo
+
+1. The demo SHALL ship an Ossie model in `docs/semantic/`, enabled by `paths.ossie`.
+2. It SHALL hold metrics on core tables: at least one model-scoped, one dataset-scoped, and one
+   whose columns are not fully resolved.
+3. At least one metric SHALL read `core__sales_events` and have declared downstream products,
+   so both profiles can follow the same path.
+
 ## Hors périmètre
 
 Valeurs calculées, exécution de SQL, cibles et promesses, ODPS, unité et responsable de métrique,
-profil métier, groupement `?group=` par métrique, recherche sur les métriques, export, vérification de la syntaxe SQL des expressions, ontologie et interfaces de requête Ossie.
+profil métier, groupement `?group=` par métrique, recherche sur les métriques, export (le composeur a sa spec : `metric-composer`), vérification de la syntaxe SQL des expressions, ontologie et interfaces de requête Ossie.

@@ -25,15 +25,16 @@ B4 et B5 sont hors périmètre tant que leur preuve n'existe pas (ADR-0003).
 | Vue par objectif, cibles | B4 | ODPS | Non prévu |
 | Fiche d'offre (licence, prix, accès) | B5 | ODPS | Non prévu |
 
-## À trancher à la reprise
+## Tranché le 2026-12-07
 
-1. **Quel besoin passe en premier : B1 ou B2 ?** Proposition : B2, car le lineage colonne est ce que
-   dataprodex apporte de plus qu'un fichier Ossie lu à la main. Dans ce cas, la tranche 1 doit
-   inclure le lien colonne vers métriques.
-2. **L'adoptant visé a-t-il déjà des métriques** (dbt, Cube, LookML) qu'un convertisseur Ossie sait
+Démo produit pour les deux profils : B1 et B2 ensemble. `context` d'abord (spec `odcs-context`),
+puis la liaison ODCS et Ossie avec un modèle Ossie dans la démo.
+
+## Reste ouvert
+
+1. **L'adoptant visé a-t-il déjà des métriques** (dbt, Cube, LookML) qu'un convertisseur Ossie sait
    exporter ? Sinon il les écrirait pour dataprodex.
-3. **Qui interroger** pour le test de besoin : trois noms.
-4. D1 (onglet « Metrics ») et D3 (métriques de démo), voir `design.md`.
+2. **Qui interroger** pour le test de besoin : trois noms.
 
 ## Prochaines actions
 
