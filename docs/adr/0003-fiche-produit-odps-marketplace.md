@@ -161,7 +161,9 @@ ses propres contrats et, s'il a des fichiers ODPS v4.1, les dépose tels quels d
 ### 6. Lot 2 (non décidé ici) : l'export ODPS
 
 Le build pourrait émettre un objet catalogue ODPS v4.1 à côté du site — dataprodex lecteur **et**
-émetteur du standard, publiable vers une marketplace tierce.
+émetteur du standard, publiable vers une marketplace tierce. Le domicile sémantique des métriques
+(Apache Ossie) et la place qu'y occupe la couche KPI sont tranchés par l'ADR-0004 : ODPS porte,
+Ossie se joint.
 
 ## Philosophie produit — « la marketplace déclare, elle ne facture pas »
 

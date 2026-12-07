@@ -48,7 +48,7 @@ demo: true
 # Chemins configurables : dossier des data contracts et fichiers de gouvernance.
 # Relatifs a la racine du projet, sans '..'.
 paths:
-  contracts: contracts     # dossier des contrats (*.odcs.yaml) ; l'organisation interne est libre
+  contracts: example      # corpus de démonstration (le dépôt ressemble à celui d'un adoptant) ; l'organisation interne est libre
   flows: docs/flows.yaml    # declaration des flux metiers
   markings: docs/markings.yaml  # marquages de diffusion
 
