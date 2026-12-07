@@ -21,6 +21,12 @@ datasets, champs, relations/joins, dimensions, **métriques au calcul explicite*
 **explicitement sujet à changement avant release**. La question posée : ODPS ou Ossie porte la
 couche KPI de dataprodex.
 
+Le socle lui-même a été mis en challenge dans la même séance (ODCS vs DCS, vs Ossie comme
+porteur de schéma, vs un format maison) et **maintenu par le propriétaire le 2026-12-07 :
+ODCS est le socle** — les extensions restent cantonnées au mécanisme prévu
+(`customProperties[].vendor`, RFC-0035). Le mandat complet du contradicteur, fondation
+comprise, est dans `docs/adr/0004-prompt-challenge-claude.md`.
+
 ## Le principe qui tranche — un catalogue n'est pas un moteur sémantique
 
 Dans toute organisation réelle, la définition d'un métrique **vit déjà ailleurs** : dbt

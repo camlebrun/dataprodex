@@ -62,12 +62,19 @@ accepté) :
 
 ### A. Fondation — le socle lui-même
 
+> **Décision du propriétaire, 2026-12-07 : ODCS est le socle.** Ce n'est plus un vide à
+> explorer mais une décision explicite à éprouver : renverser exige l'évidence qui ferait
+> revenir le propriétaire, pas une préférence d'architecte. Conséquence immédiate : lire DCS
+> « à la place » d'ODCS est exclu ; le lire « en plus » (capacité adoptant) reste une
+> question ouverte.
+
 - **ODCS est-il le bon socle ?** (a) ODPS accepte `product.contract.type: ODCS | DCS` — le
-  Data Contract Specification (écosystème datacontract-cli) est-il le futur, et faut-il le
-  lire aussi, ou à la place ? (b) Ossie porte datasets, champs, relations — pourrait-il porter
-  le schéma et rendre ODCS superflu ? Vérifie ce que chaque spec porte réellement (qualité
-  par colonne, SLA, serveurs, équipe, lineage déclarée, prix contrat, classification) avant
-  de conclure — et attaque la prétension qu'Ossie ne remplace pas ODCS si elle ne tient pas.
+  Data Contract Specification (écosystème datacontract-cli) : faut-il le lire **en plus**
+  d'ODCS pour les adoptants qui l'utilisent ? (b) Ossie porte datasets, champs, relations —
+  pourrait-il porter le schéma et rendre ODCS superflu ? Vérifie ce que chaque spec porte
+  réellement (qualité par colonne, SLA, serveurs, équipe, lineage déclarée, prix contrat,
+  classification) avant de conclure — et attaque la prétension qu'Ossie ne remplace pas ODCS
+  si elle ne tient pas.
 - **Trois fichiers, trop lourds ?** Un adoptant doit-il maintenir deux fichiers par
   produit (contrat + sidecar), trois demain (modèle sémantique) ? Le principe « marcher chez
   un adoptant » survit-il à ce coût ? L'invariant « absence = build identique » suffit-il à
