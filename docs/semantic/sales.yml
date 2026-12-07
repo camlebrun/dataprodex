@@ -1,0 +1,65 @@
+# Modèle sémantique dbt (dbt 1.12 : `semantic_model` sous `models`), adapté à la démo depuis
+# l'exemple complet de la documentation (https://docs.getdbt.com/docs/build/semantic-models) :
+# mêmes blocs — description, entités, dimensions, granularité, métriques simples — sur les
+# tables réelles du corpus. Lu sans lancer dbt (ADR-0004). Une seule source par métrique :
+# rien ne recoupe le modèle Ossie central (retail.ossie.yaml).
+models:
+  - name: sales_events
+    description: "Table de faits des ventes et retours : une ligne par événement, horodaté."
+    semantic_model:
+      enabled: true
+
+    agg_time_dimension: event_date
+
+    columns:
+      - name: event_id
+        entity:
+          type: primary
+          name: sale_event
+
+      - name: customer_key
+        entity:
+          type: foreign
+          name: customer
+
+      - name: event_date
+        granularity: day
+        dimension:
+          type: time
+          label: "Date de l'événement"
+
+      - name: channel
+        dimension:
+          type: categorical
+          name: sales_channel
+
+    metrics:
+      - name: median_sale_amount
+        description: "Montant médian d'un événement de vente ou de retour."
+        type: simple
+        label: Median Sale Amount
+        agg: median
+        expr: amount_eur
+        config: {meta: {owner: team-growth}}
+
+      - name: average_sale_amount
+        description: "Montant moyen d'un événement de vente ou de retour."
+        type: simple
+        label: Average Sale Amount
+        agg: average
+        expr: amount_eur
+
+      - name: largest_sale_amount
+        description: "Plus gros événement de vente ou de retour observé."
+        type: simple
+        label: Largest Sale Amount
+        agg: max
+        expr: amount_eur
+
+      - name: online_sales_amount
+        description: "Ventes du canal web uniquement. Le filtre dbt n'est pas traduit : la métrique reste non résolue."
+        type: simple
+        label: Online Sales Amount
+        agg: sum
+        expr: amount_eur
+        filter: "{{ Dimension('sales_events__channel') }} = 'web'"

@@ -450,11 +450,14 @@
 
   /* ---------- Metriques (Apache Ossie) : declarees, jamais calculees. ---------- */
   var METRICS_NOTE = '<p class="mute">Declared in the semantic model files. Not computed.</p>';
+  /* Tag du format de declaration : dbt, ou Ossie et sa version. Dit d'ou vient la
+     definition, rien de plus. */
+  function sourceTag(m) { return m.source ? '<span class="mark">' + esc(m.source) + "</span>" : ""; }
   function metricLink(m) { return button("link", "metric", esc(m.label), attr("metric", L.metricKey(m))); }
   function metricItems(list) {
     return '<ul class="checks">' + list.map(function (m) {
       return "<li><div><strong>" + metricLink(m) + "</strong> " + (m.datatype ? '<span class="mark">' + esc(m.datatype) + "</span>" : "") +
-        (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</div>" +
+        " " + sourceTag(m) + (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</div>" +
         (m.description ? '<div lang="fr">' + esc(m.description) + "</div>" : "") + metricExpression(m) + "</li>";
     }).join("") + "</ul>";
   }
@@ -502,7 +505,7 @@
     });
     return Object.keys(groups).map(function (key) {
       return "<h3>" + esc(key) + ' <span class="mute">' + plural(groups[key].length, "metric") + '</span></h3><ul class="cards">' + groups[key].map(function (m) {
-        return "<li><div><strong>" + metricLink(m) + "</strong></div>" + (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
+        return "<li><div><strong>" + metricLink(m) + "</strong> " + sourceTag(m) + "</div>" + (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
           '<p class="mute">' + (m.resolved ? plural(m.columns.length, "column") + " read, " + plural(m.downstream.length, "product") + " downstream" : "Columns and downstream products unknown") + "</p>" +
           (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</li>";
       }).join("") + "</ul>";
@@ -545,6 +548,7 @@
         return "<tr><td>" + column(c) + (c.same ? ' <span class="mark">Same expression text</span>' : "") + '</td><td lang="fr">' + esc(data.tables[c.contract].grain) + "</td><td><code>" + esc(c.expr) + "</code></td></tr>";
       }).join("") + "</tbody></table>");
     return '<div class="page metric-links"><div><p>' + button("link", "view", "All metrics", attr("view", "metrics")) + "</p><h1>" + esc(m.label) + "</h1>" +
+      (m.source ? "<p>" + sourceTag(m) + "</p>" : "") +
       (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
       '<p><span class="mute">Owner:</span> ' + (m.owner ? "<strong>" + esc(m.owner) + "</strong>" : '<span class="mute">not declared</span>') + "</p>" +
       metricExpression(m) + metricCopy(m) + METRICS_NOTE + "</div><section><h2>Reads from</h2>" + metricSource(m) + "</section>" +

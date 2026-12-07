@@ -32,7 +32,7 @@ def run(tmp_path, text=DBT, name="schema.yml"):
 def test_table_colonnes_et_formule(tmp_path):
     metrics, warnings, left = run(tmp_path)
     net = metrics["net"]
-    assert (net["label"], net["sql"], net["resolved"]) == ("Net", "SUM(amount)", True)
+    assert (net["label"], net["sql"], net["resolved"], net["source"]) == ("Net", "SUM(amount)", True, "dbt")
     assert net["datasets"] == [{"name": "sales", "contract": "sales"}]
     assert net["columns"] == [{"contract": "sales", "column": "amount"}]
     assert not warnings and left == []

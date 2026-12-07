@@ -49,6 +49,7 @@ def test_colonnes_et_aval(tmp_path):
     assert cols(metrics["again"]) == [("sales", "amount"), ("sales", "kind")]
     assert metrics["again"]["resolved"]
     assert metrics["net"]["datasets"] == [{"name": "s", "contract": "sales"}]
+    assert metrics["net"]["source"] == "Ossie 0.3.0.dev0"
 
 
 def test_non_resolu_sans_deviner(tmp_path):
@@ -116,13 +117,18 @@ def test_demo_modele_dbt():
     from tools.build_catalog_v2 import build_data
 
     metrics = {m["name"]: m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
+    # Le modèle dbt de la démo (exemple de la doc, adapté aux tables du corpus) est joint
+    # au contrat sales_events ; le tag dit le format de déclaration de chaque métrique.
+    assert metrics["net_revenue"]["source"] == "Ossie 0.3.0.dev0"
+    assert metrics["median_sale_amount"]["source"] == "dbt"
+    assert metrics["median_sale_amount"]["datasets"] == [{"name": "sales_events", "contract": "core__sales_events"}]
+    assert metrics["median_sale_amount"]["compiled"] == "MEDIAN(amount_eur)"
     # Req. 9 : le propriétaire vient de config.meta.owner du fichier dbt, sinon « not declared ».
-    assert (metrics["campaign_events"]["owner"], metrics["campaign_events"]["resolved"]) == ("team-growth", True)
-    assert metrics["campaign_events"]["compiled"] == "COUNT(utm_campaign)"
-    assert metrics["consented_campaign_events"]["owner"] is None
+    assert metrics["median_sale_amount"]["owner"] == "team-growth"
+    assert metrics["average_sale_amount"]["owner"] is None
     # Le filtre dbt n'est pas traduit : non résolu, texte déclaré affiché (Req. 7.3).
-    assert not metrics["consented_campaign_events"]["resolved"]
-    assert metrics["consented_campaign_events"]["dialects"][0]["dialect"] == "dbt"
+    assert not metrics["online_sales_amount"]["resolved"]
+    assert metrics["online_sales_amount"]["dialects"][0]["dialect"] == "dbt"
 
 
 def test_dossier_sans_modele(tmp_path):

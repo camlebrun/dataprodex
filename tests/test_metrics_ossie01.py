@@ -33,6 +33,7 @@ def test_table_colonnes_et_formule(tmp_path, version):
     metrics, warnings, left = run(tmp_path, document(version))
     net = metrics["net"]
     assert net["datasets"] == [{"name": "o", "contract": "orders"}]
+    assert net["source"] == f"Ossie {version}"  # le tag dit le format de declaration
     assert (net["model"], net["compiled"], net["resolved"], warnings, left) == ("orders", "SUM(amount)", True, [], [])
 
 

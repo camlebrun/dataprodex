@@ -205,6 +205,9 @@ reads. *Copy formula* copies the declared expression, unchanged, and nothing els
 reference cannot be resolved (computed field, query source, dialect-only expression), the
 page says "Columns not fully resolved" — the build does not guess.
 
+Every metric carries a **tag naming the format it was declared in** — dbt, or the Ossie
+version — so you can see which file a definition lives in.
+
 > [!IMPORTANT]
 > No screen composes, splits, filters or re-grains a metric, and none produces a query for
 > it. A legitimate variant is another **declared** metric, reviewed by pull request. Someone

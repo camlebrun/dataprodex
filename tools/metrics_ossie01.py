@@ -43,5 +43,6 @@ def load(folder: Path) -> tuple[list[tuple[Path, dict]], list[tuple[Path, str]]]
             datasets = [{**d, "fields": [{**f, "expression": _expression(f["expression"])} for f in d.get("fields") or []]}
                         for d in model["datasets"]]
             metrics = [{**m, "expression": _expression(m["expression"])} for m in model.get("metrics") or []]
-            out.append((path, {"name": model["name"], "datasets": datasets, "metrics": metrics}))
+            out.append((path, {"name": model["name"], "datasets": datasets, "metrics": metrics},
+                        f"Ossie {data['version']}"))  # le tag du format de declaration
     return out, errors

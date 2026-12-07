@@ -152,7 +152,7 @@ def _downstream(columns: set, edges: list, own: set) -> list[str]:
     return sorted({table for table, _ in seen} - own)
 
 
-def _dbt_models(folder: Path, tables: list) -> tuple[list[tuple[Path, dict]], list[tuple[Path, str]]]:
+def _dbt_models(folder: Path, tables: list) -> tuple[list[tuple[Path, dict, str]], list[tuple[Path, str]]]:
     """(modeles, fichiers ecartes) : un YAML de projet dbt fautif est ecarte et signale (Req. 11)."""
     out, errors = [], []
     for path in sorted([*folder.rglob("*.yml"), *folder.rglob("*.yaml")]):
@@ -165,7 +165,7 @@ def _dbt_models(folder: Path, tables: list) -> tuple[list[tuple[Path, dict]], li
             continue
         if is_semantic(data):
             name = "_".join(path.relative_to(folder).with_suffix("").parts)
-            out.append((path, to_model(name, data, tables)))
+            out.append((path, to_model(name, data, tables), "dbt"))  # le tag du format de declaration
     return out, errors
 
 
@@ -195,11 +195,11 @@ def build_metrics(folder: Path, tables: list, edges: list, strict: bool = False
     models = []
     for path in paths:
         try:
-            models.append((path, _load(path, validator)))
+            models.append((path, _load(path, validator), f"Ossie {VERSION}"))
         except SystemExit as exc:
             give_up(path, str(exc))
     models += dbt + ossie01
-    for path, model in models:
+    for path, model, source in models:
         if model["name"] in names:
             give_up(path, f"S004 {path.name}: modele {model['name']!r} deja declare par {names[model['name']]}")
             continue
@@ -220,6 +220,7 @@ def build_metrics(folder: Path, tables: list, edges: list, strict: bool = False
                 "label": metric.get("display_name") or metric["name"], "datatype": metric.get("datatype"),
                 "description": metric.get("description"),
                 "owner": metric.get("owner"),  # Req. 9 : config.meta.owner (dbt), sinon rien
+                "source": source,  # tag du format de declaration : dbt, Ossie <version>
                 "hidden": bool((metric.get("extended_metadata") or {}).get("hidden")),
                 "sql": sql, "dialects": expression.get("nonportable_dialects") or [],
                 "datasets": linked,
