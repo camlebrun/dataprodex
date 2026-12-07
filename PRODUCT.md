@@ -8,11 +8,10 @@ web
 
 ## Users
 
-Trois publics à égalité :
+Deux publics à égalité :
 
 - **Analyste self-serve** : cherche la bonne table, vérifie s'il peut l'utiliser et d'où viennent ses colonnes.
 - **Data steward** : revoit les colonnes classées sous leur source, les PII potentielles et les marquages manquants, et trace une classification dans le lineage.
-- **Décideur métier** : parcourt la marketplace, lit la fiche produit et la couche KPI déclarée — quelle promesse, quels produits y contribuent, à quelles conditions.
 
 L'outil est destiné à être adopté par d'autres équipes, qui le branchent sur leurs propres contrats ODCS.
 
@@ -29,7 +28,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 - Les contrats sont écrits en YAML, validés (schéma officiel et règles de lineage), puis modifiés par pull request. Le catalogue ne permet aucune écriture.
 - Le build produit un site à héberger sur n'importe quel serveur de fichiers, ou un fichier HTML unique.
 - L'adoptant règle la couleur d'accent, les libellés des couches, les chemins des contrats et les réglages par défaut dans `dataprodex.config.yaml`.
-- Un build peut proposer les trois profils (choix dans Settings, ou `?as=`) ou un seul. L'accueil est la vitrine du produit, sans aucune donnée des contrats, identique pour tous ; le profil ne change que l'accès à la vue Trace (un lien de revue ouvre la trace pour le steward, sinon la fiche de la colonne). La couche KPI (ADR-0003) est disponible partout, pour tous les profils.
+- Un build peut proposer les deux profils (choix dans Settings, ou `?as=steward`) ou un seul. L'accueil est la vitrine du produit, sans aucune donnée des contrats, identique pour tous ; le profil ne change que l'accès à la vue Trace (un lien de revue ouvre la trace pour le steward, sinon la fiche de la colonne).
 
 ## Capabilities and Constraints
 
@@ -61,7 +60,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 
 1. Fidélité aux contrats : n'afficher que ce qui est déclaré ou calculé au build depuis les déclarations.
 2. Ne jamais rassurer à tort : dire ce que l'outil ne protège pas et ne mesure pas.
-3. Servir analyste, steward et décideur métier avec les mêmes pages et les mêmes données — la couche KPI (ADR-0003) comprise, disponible partout, jamais réservée à un profil.
+3. Servir analyste et steward avec les mêmes pages et les mêmes données.
 4. Marcher chez un adoptant : rien de propre à la démo ne doit être nécessaire au fonctionnement.
 5. Rester livrable en fichiers statiques, sans dépendance ni coût.
 

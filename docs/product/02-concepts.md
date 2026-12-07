@@ -203,17 +203,13 @@ PostgreSQL or Databricks, depending on the build settings).
 
 ## Profiles
 
-The catalog serves three profiles with the same pages and the same data. The profile only
+The catalog serves two profiles with the same pages and the same data. The profile only
 changes the **home page** and the **access to the Trace view**:
 
 - **Analyst** — home starts from the final, analysis-ready tables.
 - **Data steward** — home starts from the columns to review, each with its reason, and the
   Trace view is available. Without the steward profile, the Trace view answers a 404 — by
   design, server-side on the published demo.
-- **Business** — home starts from the business flows and the declared KPI layer (ADR-0003):
-  which product answers which business question, and what each product declares as its
-  contribution. The KPI layer is available everywhere, to every profile — it is never
-  reserved to one.
 
 Switch profiles in Settings, or force it with `?as=steward` in the URL. A profile informs the
 interface; it never hides or protects data.

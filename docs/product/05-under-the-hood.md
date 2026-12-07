@@ -107,8 +107,8 @@ and computes at build time, from the declarations only:
   `CATALOG_DB_CONSOLE_URL`),
 - the search data, synonyms, and the whole payload embedded in **`catalog.js`**.
 
-A build can carry all three profiles or just one (`--profile analyst`, `steward` or
-`business`): only the shipped home page and Trace access change; the data is the same.
+A build can carry both profiles or just one (`--profile analyst` or
+`steward`): only the shipped home page and Trace access change; the data is the same.
 
 ### 5. The site — dependency-free by design
 

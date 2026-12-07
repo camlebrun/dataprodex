@@ -1,6 +1,6 @@
 # Guide d'utilisation du catalogue
 
-Ce guide s'adresse aux personnes qui **consultent** le catalogue dataprodex : analystes, data stewards, décideurs métier, toute personne qui cherche une table, vérifie une donnée, revoit une classification ou lit la couche KPI. Aucune connaissance technique n'est requise.
+Ce guide s'adresse aux personnes qui **consultent** le catalogue dataprodex : analystes, data stewards, toute personne qui cherche une table, vérifie une donnée, revoit une classification. Aucune connaissance technique n'est requise.
 
 La documentation produit complète — concepts, guides par profil, fonctionnement interne, adoption — est en anglais dans [`docs/product/`](product/README.md) ; ce guide en reste la version française.
 
@@ -14,13 +14,12 @@ Le catalogue est **en lecture seule** : il n'y a aucune action d'écriture, aucu
 
 L'interface est en anglais ; le contenu des contrats (descriptions, finalités) reste dans sa langue d'origine.
 
-## Trois profils, les mêmes données
+## Deux profils, les mêmes données
 
-Le catalogue sert trois usages, sans jamais séparer les données :
+Le catalogue sert deux usages, sans jamais séparer les données :
 
 - **Analyste** — trouver la bonne table, vérifier si on peut l'utiliser, d'où viennent ses colonnes.
 - **Data steward** — revoir les colonnes à examiner et tracer une classification dans le lineage ; la vue **Trace** lui est réservée.
-- **Décideur métier** — parcourir la marketplace : fiches produits, questions métier des flux et couche KPI déclarée (quelle promesse, quels produits y contribuent). La couche KPI est disponible partout, pour tous les profils.
 
 On change de profil dans **Settings**. L'accueil est **la vitrine du produit** : ce que dataprodex fait, comment il marche, ce qu'il ne fera jamais — aucune donnée des contrats n'y figure, et la page est la même pour tous. Le profil ne change que l'accès à la vue Trace (un lien de revue y mène pour le steward, sinon il ouvre la fiche de la colonne). Un analyste qui ouvre un lien vers la vue Trace obtient une page 404 explicite — c'est voulu.
 
@@ -28,7 +27,7 @@ On change de profil dans **Settings**. L'accueil est **la vitrine du produit** :
 
 ### L'accueil : la vitrine
 
-L'accueil présente le produit et propose trois entrées à égalité : **« Analyst »**, **« Data steward »** et **« Business »** — les trois mènent à un tableau de bord (`?view=home`), même URL, mêmes données, question différente. La recherche de l'en-tête (touche `/`) couvre contrats, colonnes et descriptions. Chaque affirmation de la page est vraie pour n'importe quel jeu de contrats : lineage colonne par colonne déclaré dans les contrats, classification et marquages par colonne, catalogue en lecture seule (corriger = une pull request), rien mesuré ni exécuté. Un build qui n'expose qu'un profil n'affiche qu'un bouton « Open the catalog ».
+L'accueil présente le produit et propose deux entrées à égalité : **« Analyst »** et **« Data steward »** — les deux mènent à un tableau de bord (`?view=home`), même URL, mêmes données, question différente. La recherche de l'en-tête (touche `/`) couvre contrats, colonnes et descriptions. Chaque affirmation de la page est vraie pour n'importe quel jeu de contrats : lineage colonne par colonne déclaré dans les contrats, classification et marquages par colonne, catalogue en lecture seule (corriger = une pull request), rien mesuré ni exécuté. Un build qui n'expose qu'un profil n'affiche qu'un bouton « Open the catalog ».
 
 ### Le tableau de bord analyste « Find the right table »
 

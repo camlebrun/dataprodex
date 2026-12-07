@@ -143,7 +143,7 @@ Options:
 | Option | What it gives you |
 |---|---|
 | `make single` | One self-contained HTML file (`dataprodex.html`) — double-click it, email it, host it anywhere |
-| `--profile analyst` (or `steward`, `business`) | A single home page instead of the three; the data is the same |
+| `--profile analyst` (or `steward`) | A single home page instead of both; the data is the same |
 | `make corpus FLOW=<flow>` | The sub-catalog of one business flow and everything feeding it; the full repository is still validated first |
 | `make publish` | Ships to Cloudflare Pages with the routing function (styled 404s, steward-only Trace) |
 

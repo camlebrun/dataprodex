@@ -13,7 +13,7 @@ dataprodex reads your [ODCS](https://github.com/bitol-io/open-data-contract-stan
 
 ## Documentation
 
-The full product documentation lives in [`docs/product/`](docs/product/README.md): positioning, every concept, guides per profile (analyst, steward, business), the pipeline under the hood, and a step-by-step adoption guide.
+The full product documentation lives in [`docs/product/`](docs/product/README.md): positioning, every concept, guides per profile (analyst, steward), the pipeline under the hood, and a step-by-step adoption guide.
 
 - **Using the catalog** — [analyst guide](docs/product/03-analyst-guide.md), [steward guide](docs/product/04-steward-guide.md)
 - **Terms and concepts** — [concepts](docs/product/02-concepts.md)
@@ -100,7 +100,7 @@ Live demo: [demo-dataprodex.camillelebrun.fr](https://demo-dataprodex.camilleleb
 - **Filters** on the register and the lineage: by source system (the source and everything derived from it) and by kind of data (`?source=`, `?show=`, shareable).
 - **Lineage**, column by column: every column lists the upstream columns it is built from.
 - **Classification signals**: a column classified below a direct source shows up as *Forbidden classification* — the tooling catches it, it doesn't block the build. `classification: TBD` (undecided) feeds the steward's "Classification TBD" review list and stays out of the starting query.
-- **A product home page, then a dashboard per profile**: the landing is the same for everyone — no catalog data on it. The **Analyst** button opens the analyst dashboard (final tables, personal data along the lineage), the **Data steward** button the steward dashboard (the review lists, each column with its reason), the **Business** button the business dashboard (business flows and the declared KPI layer — what each product promises, ADR-0003); all live at `?view=home` and read the same data. The steward also gets the Trace view.
+- **A product home page, then a dashboard per profile**: the landing is the same for everyone — no catalog data on it. The **Analyst** button opens the analyst dashboard (final tables, personal data along the lineage), the **Data steward** button the steward dashboard (the review lists, each column with its reason); both live at `?view=home` and read the same data. The steward also gets the Trace view.
 - **Group by layer or by business flow**: `?view=contracts&group=flow` groups the Customer products by business flow in the register and in the side tree (flows declared in `docs/flows.yaml`); `group=layer` (default) is the Sources → Core → Customer view. Pure display parameter, read-only: the UI has no write action.
 - **Filter by source**: checkboxes on the register and the lineage (`?source=shopify&source=pos`); the graph narrows to the selected sources and everything downstream. Layer-agnostic: layers, flows and the source systems come from the generated index, so a project with more (or fewer) layers works out of the box.
 - **SaaS-grade 404s**: unknown views and paths serve a styled 404 page, not a blank one. The Trace view is steward-only: without `?as=steward`, the Pages Function answers 404, and an analyst who reaches it in-app sees the same page.
