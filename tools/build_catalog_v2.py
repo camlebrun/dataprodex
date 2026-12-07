@@ -150,12 +150,13 @@ AGGREGATE_RE = re.compile(r"\b(SUM|COUNT|AVG|MIN|MAX|LOGICAL_AND|LOGICAL_OR)\s*\
 
 
 def _already_computed(metrics: list, tables: dict, edges: list) -> None:
-    """Colonnes agregees en aval des colonnes lues, avec leur expression declaree. Mises cote a cote :
-    `same` compare le texte, jamais le sens (filtres et grain peuvent differer)."""
+    """Colonnes agregees en aval des colonnes lues, avec leur expression declaree et la
+    description de transformation du contrat (champ `td`). Rien n'est prouve equivalent a la
+    metrique : les filtres et le grain peuvent differer, et un filtre non decrit dans le
+    contrat n'apparait pas ici."""
     after = {}
     for source, source_col, target, target_col in edges:
         after.setdefault((source, source_col), []).append((target, target_col))
-    flat = lambda text: re.sub(r"\s+", "", text or "").lower()  # noqa: E731
     for metric in metrics:
         todo = [(c["contract"], c["column"]) for c in metric["columns"]]
         seen = set(todo)
@@ -169,8 +170,8 @@ def _already_computed(metrics: list, tables: dict, edges: list) -> None:
                 column = next((c for c in tables[node[0]]["cols"] if c["n"] == node[1]), {})
                 if AGGREGATE_RE.search(column.get("e") or ""):
                     found.append({"contract": node[0], "column": node[1], "expr": column["e"],
-                                  "same": flat(column["e"]) == flat(metric["compiled"] or metric["sql"])})
-        metric["computed"] = sorted(found, key=lambda c: (not c["same"], c["contract"], c["column"]))
+                                  **({"td": column["td"]} if column.get("td") else {})})
+        metric["computed"] = sorted(found, key=lambda c: (c["contract"], c["column"]))
 
 
 def _walk(props, prefix=""):

@@ -152,20 +152,53 @@ def _downstream(columns: set, edges: list, own: set) -> list[str]:
     return sorted({table for table, _ in seen} - own)
 
 
-def _dbt_models(folder: Path, tables: list) -> tuple[list[tuple[Path, dict, str]], list[tuple[Path, str]]]:
+def _yaml_blocks(text: str) -> dict[tuple[str | None, str], str]:
+    """(parent, nom) -> bloc source exact de chaque metrique, tel qu'ecrit dans le fichier
+    (indexes de yaml.Mark). Le parent est le dataset (Ossie) ou le modele (dbt), None au
+    premier niveau. Sert au panneau « Declared code » de la fiche : le code affiche est le
+    code declare, pas une reconstruction."""
+    out: dict[tuple[str | None, str], str] = {}
+
+    def scalar(node) -> str | None:
+        return node.value if isinstance(node, yaml.ScalarNode) else None
+
+    def collect(node, parent) -> None:
+        for key, value in getattr(node, "value", []) or []:
+            if scalar(key) == "metrics" and isinstance(value, yaml.SequenceNode):
+                for item in value.value:
+                    name = next((scalar(v) for k, v in item.value if scalar(k) == "name"), None)
+                    if name:
+                        out[(parent, str(name))] = text[item.start_mark.index:item.end_mark.index].strip("\n")
+
+    root = yaml.compose(text, Loader=_Loader)
+    if not isinstance(root, yaml.MappingNode):
+        return out
+    for key, value in root.value:
+        if scalar(key) in ("datasets", "models") and isinstance(value, yaml.SequenceNode):
+            for child in value.value:
+                if isinstance(child, yaml.MappingNode):
+                    name = next((scalar(v) for k, v in child.value if scalar(k) == "name"), None)
+                    collect(child, str(name) if name else None)
+        elif scalar(key) == "metrics" and isinstance(value, yaml.SequenceNode):
+            collect(root, None)
+    return out
+
+
+def _dbt_models(folder: Path, tables: list) -> tuple[list[tuple[Path, dict, str, dict]], list[tuple[Path, str]]]:
     """(modeles, fichiers ecartes) : un YAML de projet dbt fautif est ecarte et signale (Req. 11)."""
     out, errors = [], []
     for path in sorted([*folder.rglob("*.yml"), *folder.rglob("*.yaml")]):
         if path.name.endswith(".ossie.yaml"):
             continue
         try:
-            data = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
+            text = path.read_text(encoding="utf-8")
+            data = yaml.load(text, Loader=_Loader)
         except yaml.YAMLError as exc:
             errors.append((path, f"S001 {path.name}: {exc}"))
             continue
         if is_semantic(data):
             name = "_".join(path.relative_to(folder).with_suffix("").parts)
-            out.append((path, to_model(name, data, tables), "dbt"))  # le tag du format de declaration
+            out.append((path, to_model(name, data, tables), "dbt", _yaml_blocks(text)))
     return out, errors
 
 
@@ -195,11 +228,12 @@ def build_metrics(folder: Path, tables: list, edges: list, strict: bool = False
     models = []
     for path in paths:
         try:
-            models.append((path, _load(path, validator), f"Ossie {VERSION}"))
+            blocks = _yaml_blocks(path.read_text(encoding="utf-8"))
+            models.append((path, _load(path, validator), f"Ossie {VERSION}", blocks))
         except SystemExit as exc:
             give_up(path, str(exc))
     models += dbt + ossie01
-    for path, model, source in models:
+    for path, model, source, blocks in models:
         if model["name"] in names:
             give_up(path, f"S004 {path.name}: modele {model['name']!r} deja declare par {names[model['name']]}")
             continue
@@ -221,6 +255,8 @@ def build_metrics(folder: Path, tables: list, edges: list, strict: bool = False
                 "description": metric.get("description"),
                 "owner": metric.get("owner"),  # Req. 9 : config.meta.owner (dbt), sinon rien
                 "source": source,  # tag du format de declaration : dbt, Ossie <version>
+                "file": path.name,  # fichier ou vit la declaration, avec son bloc source exact
+                "code": blocks.get((own["name"] if own else None, metric["name"])),
                 "hidden": bool((metric.get("extended_metadata") or {}).get("hidden")),
                 "sql": sql, "dialects": expression.get("nonportable_dialects") or [],
                 "datasets": linked,
@@ -255,16 +291,23 @@ def find_duplicates(metrics: list[dict]) -> list[dict]:
                 "model": m["model"], "dataset": m["dataset"], "name": m["name"],
                 "expression": declared(m), "compiled": m["compiled"]}
 
-    findings = []
+    findings, reported = [], set()
     by_word: dict[str, list] = {}
     for m in metrics:
         for word in {m["name"].lower(), m["label"].lower()}:
             by_word.setdefault(word, []).append(m)
+
+    def report(kind: str, group: list) -> None:
+        # Une meme paire peut coller par le nom ET par le label : un seul constat.
+        key = frozenset(identity(m) for m in group)
+        if len(group) > 1 and key not in reported:
+            reported.add(key)
+            findings.append({"kind": kind, "metrics": [entry(m) for m in group]})
+
     for word in sorted(by_word):
         group = by_word[word]
         if len(group) > 1 and len({flat(declared(m)) for m in group}) > 1:
-            findings.append({"kind": "same name or label, different expressions",
-                             "metrics": [entry(m) for m in group]})
+            report("same name or label, different expressions", group)
     by_calc: dict[tuple, list] = {}
     for m in metrics:
         if m["compiled"]:
@@ -273,6 +316,5 @@ def find_duplicates(metrics: list[dict]) -> list[dict]:
     for calc in sorted(by_calc, key=lambda k: (k[0], k[1])):
         group = by_calc[calc]
         if len(group) > 1 and len({m["name"].lower() for m in group}) > 1:
-            findings.append({"kind": "same calculation over the same columns, different names",
-                             "metrics": [entry(m) for m in group]})
+            report("same calculation over the same columns, different names", group)
     return findings

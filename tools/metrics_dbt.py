@@ -63,14 +63,18 @@ def _metric(metric: dict, owners: dict) -> dict:
 
 
 def to_model(name: str, data: dict, tables: list) -> dict:
-    """Le YAML dbt ne donne que le nom du modele : il est rapproche du nom physique des tables."""
+    """Le YAML dbt ne donne que le nom du modele : il est rapproche du nom physique des tables.
+    Quand le modele declare config.schema (champ standard dbt), le dataset du contrat doit
+    correspondre aussi — sinon un nom physique partage (core et son miroir raw) reste ambigu."""
     models = [m for m in data.get("models") or [] if (m.get("semantic_model") or {}).get("enabled", True)
               and m.get("semantic_model")]
     # Seules les metriques simples peuvent etre reprises par un ratio ou une derivee.
     owners = {x["name"]: m["name"] for m in models for x in m.get("metrics") or [] if x.get("type") == "simple"}
     datasets = []
     for model in models:
-        found = [t for t in tables if t[0].split(".")[-1].lower() == model["name"].lower()]
+        schema = str((model.get("config") or {}).get("schema") or "").strip().lower()
+        found = [t for t in tables if t[0].split(".")[-1].lower() == model["name"].lower()
+                 and (not schema or len(t[0].split(".")) > 1 and t[0].split(".")[-2].lower() == schema)]
         datasets.append({
             "name": model["name"],
             "source": found[0][0] if len(found) == 1 else model["name"],

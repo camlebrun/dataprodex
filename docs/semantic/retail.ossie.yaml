@@ -7,8 +7,6 @@ datasets:
     fields:
       - name: amount_eur
         expression: {sql: "amount_eur"}
-      - name: sale_amount
-        expression: {sql: "CASE WHEN event_type = 'sale' THEN amount_eur END"}
     metrics:
       - name: net_revenue
         display_name: "Net revenue"
@@ -19,7 +17,7 @@ datasets:
         display_name: "Gross sales"
         description: "Montant TTC des ventes, avant retours."
         datatype: Decimal
-        expression: {sql: "SUM(sale_amount)"}
+        expression: {sql: "SUM(CASE WHEN source.event_type = 'sale' THEN source.amount_eur END)"}
       - name: returned_amount
         display_name: "Returned amount"
         description: "Montant TTC des retours, en valeur positive."

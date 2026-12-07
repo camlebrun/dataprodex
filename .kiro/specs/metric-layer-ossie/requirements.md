@@ -66,8 +66,9 @@ Les références suivent la section « Name Resolution » de la spec Ossie.
 ## Req. 6 — Démo
 
 1. The demo SHALL ship an Ossie model in `docs/semantic/`, enabled by `paths.ossie`.
-2. It SHALL hold metrics on core tables: at least one model-scoped, one dataset-scoped, and one
-   whose columns are not fully resolved.
+2. It SHALL hold metrics on core tables: at least one model-scoped and one dataset-scoped.
+   The unresolved case is carried by the dbt demo metric (2026-12-08: the Ossie `gross_sales`
+   now reads contract columns directly, so no Ossie metric stays on a computed field).
 3. At least one metric SHALL read `core__sales_events` and have declared downstream products,
    so both profiles can follow the same path.
 
@@ -76,7 +77,9 @@ Les références suivent la section « Name Resolution » de la spec Ossie.
 1. Under `paths.ossie`, the build SHALL also read `*.json` Ossie `0.1.0`/`0.1.1` documents
    (validated against `schema/ossie-0.1.1.json`; only `ANSI_SQL` is analysed) and dbt YAML with
    `semantic_model` under `models` or top-level `metrics`.
-2. A dbt model SHALL match a contract table by physical table name.
+2. A dbt model SHALL match a contract table by physical table name, narrowed by the model's
+   declared `config.schema` when present (a name shared by a raw mirror stays ambiguous
+   without it, and the build does not guess).
 3. WHEN a dbt metric cannot be translated faithfully (filter, cumulative, conversion, offset,
    unknown aggregation) THEN its declared text SHALL be shown and it SHALL be unresolved.
 

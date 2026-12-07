@@ -34,6 +34,8 @@ def test_table_colonnes_et_formule(tmp_path, version):
     net = metrics["net"]
     assert net["datasets"] == [{"name": "o", "contract": "orders"}]
     assert net["source"] == f"Ossie {version}"  # le tag dit le format de declaration
+    # La stdlib JSON ne donne pas de positions : le bloc est reecrit depuis l'objet declare.
+    assert '"dialects"' in net["code"] and "SUM(o.total)" in net["code"]
     assert (net["model"], net["compiled"], net["resolved"], warnings, left) == ("orders", "SUM(amount)", True, [], [])
 
 

@@ -104,11 +104,53 @@ def test_demo_et_sans_ossie():
 
     from tools.build_catalog_v2 import build_data
 
-    metrics = {m["name"]: m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
-    assert {"net_revenue", "gross_sales", "ad_cost_ratio"} <= set(metrics)
-    assert metrics["net_revenue"]["resolved"] and "kpis_monthly" in metrics["net_revenue"]["downstream"]
-    assert not metrics["gross_sales"]["resolved"]
-    assert metrics["ad_cost_ratio"]["resolved"] and len(metrics["ad_cost_ratio"]["datasets"]) == 2
+    metrics = {(m["model"], m["name"]): m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
+    assert {("retail", "net_revenue"), ("retail", "gross_sales"), ("retail", "ad_cost_ratio")} <= set(metrics)
+    ossie = metrics[("retail", "net_revenue")]
+    assert ossie["resolved"] and "kpis_monthly" in ossie["downstream"]
+    # gross_sales lit desormais les colonnes du contrat (plus de champ calcule sale_amount) :
+    # resolue, meme expression compilee que sa jumelle dbt.
+    gross = metrics[("retail", "gross_sales")]
+    assert gross["resolved"] and gross["compiled"] == "SUM(CASE WHEN event_type = 'sale' THEN amount_eur END)"
+    ratio = metrics[("retail", "ad_cost_ratio")]
+    assert ratio["resolved"] and len(ratio["datasets"]) == 2
+
+
+# La démo déclare les mêmes métriques deux fois : Ossie central et dbt (choix du propriétaire,
+# contraire à « une seule source par métrique » — ADR-0004). La section doublons les montre.
+def test_demo_declare_les_memes_metriques_en_dbt():
+    from pathlib import Path
+
+    from tools.build_catalog_v2 import build_data
+
+    metrics = {(m["model"], m["name"]): m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
+    for name in ("net_revenue", "gross_sales", "returned_amount", "return_rate", "sales_count", "average_basket",
+                 "identified_customers", "identified_share", "ad_spend_eur", "active_campaigns",
+                 "average_daily_spend", "web_purchases", "page_views", "visitors", "product_view_to_purchase",
+                 "customers", "consented_customers", "revenue_target", "ad_cost_ratio", "revenue_vs_target"):
+        assert ("retail", name) in metrics and ("retail_dbt", name) in metrics, name
+    # Le tag du format distingue les deux déclarations ; le rapprochement par config.schema
+    # résout customers, targets et ad_spend malgré les miroirs raw de même nom physique.
+    assert metrics[("retail", "customers")]["source"] == "Ossie 0.3.0.dev0"
+    assert metrics[("retail_dbt", "customers")]["source"] == "dbt"
+    assert metrics[("retail_dbt", "customers")]["resolved"]
+    assert metrics[("retail_dbt", "revenue_target")]["datasets"] == [{"name": "targets", "contract": "core__targets"}]
+    assert metrics[("retail_dbt", "ad_spend_eur")]["compiled"] == "SUM(spend_eur)"
+
+
+def test_demo_bloc_source_exact():
+    from pathlib import Path
+
+    from tools.build_catalog_v2 import build_data
+
+    metrics = {(m["model"], m["name"]): m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
+    ossie = metrics[("retail", "net_revenue")]
+    assert ossie["file"] == "retail.ossie.yaml" and "name: net_revenue" in ossie["code"] \
+        and "SUM(amount_eur)" in ossie["code"]
+    dbt = metrics[("retail_dbt", "net_revenue")]
+    assert dbt["file"] == "retail_dbt.yml" and "agg: sum" in dbt["code"] and "expr: amount_eur" in dbt["code"]
+    sales = metrics[("sales", "median_sale_amount")]
+    assert "agg: median" in sales["code"]
 
 
 def test_demo_modele_dbt():
@@ -119,7 +161,6 @@ def test_demo_modele_dbt():
     metrics = {m["name"]: m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
     # Le modèle dbt de la démo (exemple de la doc, adapté aux tables du corpus) est joint
     # au contrat sales_events ; le tag dit le format de déclaration de chaque métrique.
-    assert metrics["net_revenue"]["source"] == "Ossie 0.3.0.dev0"
     assert metrics["median_sale_amount"]["source"] == "dbt"
     assert metrics["median_sale_amount"]["datasets"] == [{"name": "sales_events", "contract": "core__sales_events"}]
     assert metrics["median_sale_amount"]["compiled"] == "MEDIAN(amount_eur)"
@@ -143,16 +184,32 @@ def test_compilation_sur_une_table(tmp_path):
     assert metrics["computed"]["compiled"] is None
 
 
+def test_bloc_source_exact_et_fichier(tmp_path):
+    metrics = by_name(run(tmp_path, MODEL)[0])
+    # Le bloc affiché est le texte du fichier, pas une reconstruction.
+    assert "name: net" in metrics["net"]["code"] and "SUM(amount)" in metrics["net"]["code"]
+    assert "name: again" in metrics["again"]["code"]  # métrique de modèle, sans parent
+    assert metrics["net"]["file"] == "m0.ossie.yaml"
+
+
 def test_deja_calcule_en_aval():
     from pathlib import Path
 
     from tools.build_catalog_v2 import build_data
 
     metrics = {m["name"]: m for m in build_data(Path(__file__).resolve().parent.parent)["metrics"]}
+    for name in ("net_revenue", "customers"):
+        computed = metrics[name]["computed"]
+        # Plus de badge « same » : la comparaison de texte rassurait a tort (les filtres
+        # appliques avant l'agregation n'y figuraient pas). Tri par contrat puis colonne.
+        assert all("same" not in c for c in computed), name
+        assert computed == sorted(computed, key=lambda c: (c["contract"], c["column"])), name
+    # La description de transformation du contrat dit ce que l'expression ne dit pas :
+    # ici, la limite a la France, et l'attribution web/campagne des nouveaux clients.
     found = {(c["contract"], c["column"]): c for c in metrics["net_revenue"]["computed"]}
-    assert found[("kpis_monthly", "net_revenue_amount")]["same"]
-    assert not found[("kpis_monthly", "gross_sales_amount")]["same"]
-    assert metrics["net_revenue"]["computed"][0]["same"]  # les memes textes d'abord
+    assert "français" in found[("ventes_france_monthly", "net_revenue_amount")]["td"]
+    found = {(c["contract"], c["column"]): c for c in metrics["customers"]["computed"]}
+    assert "campagne" in found[("acquisition_monthly", "new_customers_count")]["td"]
 
 
 # Req. 12 : doublons par comparaison de texte, jamais de sens.
@@ -187,7 +244,7 @@ def test_doublons_aucun():
                              compiled="COUNT(amount)", columns=(("sales", "kind"),))]) == []
 
 
-def test_metrics_check_demo_sans_doublon():
+def test_metrics_check_signale_les_doubles_de_la_demo():
     import contextlib
     import io
     import json
@@ -195,8 +252,31 @@ def test_metrics_check_demo_sans_doublon():
 
     from tools import metrics_check
 
+    # La démo déclare volontairement les mêmes métriques en Ossie et en dbt : le contrôle
+    # les signale (comparaison de texte), code non nul — une CI d'adoptant bloque dessus.
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = metrics_check.main(["--root", str(Path(__file__).resolve().parent.parent)])
     payload = json.loads(out.getvalue())
-    assert code == 0 and payload["count"] == 0 and payload["duplicates"] == []
+    assert code == 1 and payload["count"] > 0
+    flagged = {tuple(sorted(m["key"] for m in f["metrics"])) for f in payload["duplicates"]}
+    assert ("retail.sales_events.gross_sales", "retail_dbt.sales_events.gross_sales") in flagged
+    # Textes déclarés identiques : net_revenue n'est pas signalé.
+    assert not any("net_revenue" in key for pair in flagged for key in pair)
+    # Une paire qui colle par le nom ET par le label ne produit qu'un seul constat.
+    assert len(flagged) == payload["count"]
+
+
+def test_transform_description_absente_rien():
+    from tools.build_catalog_v2 import _already_computed
+
+    metric = {"name": "m", "columns": [{"contract": "t1", "column": "a"}]}
+    tables = {"t1": {"cols": [{"n": "a"}]},
+              "t2": {"cols": [{"n": "b", "e": "SUM(a)", "td": "Filtre X."}]},
+              "t3": {"cols": [{"n": "c", "e": "SUM(a)"}]}}
+    _already_computed([metric], tables, [["t1", "a", "t2", "b"], ["t1", "a", "t3", "c"]])
+    # La description declaree accompagne l'expression ; absente, la cle n'apparait pas.
+    assert metric["computed"] == [
+        {"contract": "t2", "column": "b", "expr": "SUM(a)", "td": "Filtre X."},
+        {"contract": "t3", "column": "c", "expr": "SUM(a)"},
+    ]

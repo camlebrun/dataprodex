@@ -36,6 +36,23 @@ def test_table_colonnes_et_formule(tmp_path):
     assert net["datasets"] == [{"name": "sales", "contract": "sales"}]
     assert net["columns"] == [{"contract": "sales", "column": "amount"}]
     assert not warnings and left == []
+    # Le bloc source affiché est le texte du fichier, pas une reconstruction.
+    assert "agg: sum" in net["code"] and "expr: amount" in net["code"]
+
+
+def test_config_schema_resserre_le_rapprochement(tmp_path):
+    # Même nom physique dans deux datasets : sans config.schema, ambigu — le lecteur ne
+    # devine pas ; avec config.schema déclaré, le dataset du contrat doit correspondre aussi.
+    tables = [("p.d.sales", "sales", {"amount": "amount"}), ("p.raw.sales", "salesraw", {})]
+    (tmp_path / "schema.yml").write_text(DBT, encoding="utf-8")
+    metrics, warnings, left = build_metrics(tmp_path, tables, [])
+    assert not {m["name"]: m for m in metrics}["net"]["resolved"]
+    (tmp_path / "schema.yml").write_text(
+        DBT.replace("semantic_model: {enabled: true}", "semantic_model: {enabled: true}\n    config: {schema: d}"),
+        encoding="utf-8")
+    metrics, warnings, left = build_metrics(tmp_path, tables, [])
+    net = {m["name"]: m for m in metrics}["net"]
+    assert net["resolved"] and net["datasets"] == [{"name": "sales", "contract": "sales"}]
 
 
 def test_proprietaire_meta_owner_sinon_rien(tmp_path):

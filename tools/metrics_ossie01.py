@@ -19,8 +19,10 @@ def _expression(expression: dict) -> dict:
     return {"nonportable_dialects": expression["dialects"]}
 
 
-def load(folder: Path) -> tuple[list[tuple[Path, dict]], list[tuple[Path, str]]]:
-    """(modeles, fichiers ecartes) : un fichier fautif est ecarte et signale, pas leve (Req. 11)."""
+def load(folder: Path) -> tuple[list[tuple[Path, dict, str, dict]], list[tuple[Path, str]]]:
+    """(modeles, fichiers ecartes) : un fichier fautif est ecarte et signale, pas leve (Req. 11).
+    Le bloc source des metriques est reecrit depuis l'objet declare (la stdlib JSON ne donne
+    pas de positions) : meme contenu, meme ordre."""
     validator = Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
     out, errors = [], []
     for path in sorted(folder.rglob("*.json")):
@@ -43,6 +45,10 @@ def load(folder: Path) -> tuple[list[tuple[Path, dict]], list[tuple[Path, str]]]
             datasets = [{**d, "fields": [{**f, "expression": _expression(f["expression"])} for f in d.get("fields") or []]}
                         for d in model["datasets"]]
             metrics = [{**m, "expression": _expression(m["expression"])} for m in model.get("metrics") or []]
+            blocks = {(d["name"], m["name"]): json.dumps(m, ensure_ascii=False, indent=2)
+                      for d in model["datasets"] for m in d.get("metrics") or []}
+            blocks.update({(None, m["name"]): json.dumps(m, ensure_ascii=False, indent=2)
+                           for m in model.get("metrics") or []})
             out.append((path, {"name": model["name"], "datasets": datasets, "metrics": metrics},
-                        f"Ossie {data['version']}"))  # le tag du format de declaration
+                        f"Ossie {data['version']}", blocks))  # le tag du format de declaration
     return out, errors
