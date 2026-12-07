@@ -83,7 +83,31 @@ systems:                   # L006 : système externe cité dans transformSourceO
 
 Un nouveau projet n'a besoin d'aucun des deux.
 
-## 4. Lineage par colonne
+## 4. Serveurs et entrepôts pris en charge
+
+Le champ ODCS `servers` (L013) désigne l'entrepôt d'une table. Types lus, forme du nom
+qualifié — aussi ce qu'attend `datasets[].source` d'Ossie — et ce qu'écrit la requête de
+départ dans son `FROM` :
+
+| Type de serveur | Nom qualifié | Dans un `FROM` |
+|---|---|---|
+| `bigquery` | `project.dataset.table` | `` `project.dataset.table` `` |
+| `snowflake` | `database.schema.table` | `database.schema.table` |
+| `postgres`, `postgresql` | `database.schema.table` | `"schema"."table"` |
+| `clickhouse` | `database.table` | `` `database`.`table` `` |
+| `databricks` | `catalog.schema.table` | `` `catalog`.`schema`.`table` `` |
+
+- Le dialecte des requêtes de départ se déduit des serveurs quand tous les contrats sont
+  d'accord ; `CATALOG_DB_TYPE` force le choix ; un catalogue mixte retombe sur BigQuery.
+- L013 exige au moins un serveur de ce tableau, et compare le dataset de la couche au
+  schéma déclaré (à la base, pour ClickHouse). L015 accepte les types physiques équivalents
+  de l'entrepôt, précision ignorée.
+- Seul le premier serveur d'un contrat est lu ; le lien « ouvrir dans la console » n'est
+  généré par défaut que pour BigQuery (`CATALOG_DB_CONSOLE_URL` pour les autres).
+- Aucune requête n'a été exécutée sur un entrepôt réel : les formes ci-dessus sont celles
+  des dialectes documentés, pas d'une exécution constatée.
+
+## 5. Lineage par colonne
 
 - Couche source (L006) : chaque champ de premier niveau est `map` depuis exactement 1 source
   externe `<systeme>#<objet>.<champ>` ; champs techniques `meta_loaded_at`/`meta_source_file`
@@ -92,14 +116,21 @@ Un nouveau projet n'a besoin d'aucun des deux.
   exige sources + `transformExpression`, `create` n'accepte aucune source ; toute référence
   `<contrat>#<objet>.<property>` doit exister ; pas de cycle (L005).
 
-## 5. `customer_key` (L012/L016)
+Écart assumé avec l'ODCS officiel : la norme documente `transformSourceObjects` comme une liste
+d'objets sources (son exemple est `table_name_1`). La syntaxe `<contrat>#<objet>.<property>` — et
+`<systeme>#<objet>.<champ>` en couche source — est une convention dataprodex : les contrats
+restent valides contre le schéma officiel (liste de chaînes libres), mais un lecteur ODCS
+générique lira les chaînes sans leur sens colonne. Le site vitrine le signale comme un écart
+assumé (pages How it works et Limits).
+
+## 6. `customer_key` (L012/L016)
 
 L'identité pseudonymisée canonique : `IF(NULLIF(TRIM(email), '') IS NULL, NULL,
 TO_HEX(SHA256(LOWER(TRIM(email)))))`. Elle est **écrite une seule fois**, dans une couche
 `noPii` ; les couches en aval la **reprennent telle quelle** sans la recalculer. Toute colonne
 `*customer_key` est C2 + tag `pseudonymized` (L016).
 
-## 6. Classification et PII (L010/L014)
+## 7. Classification et PII (L010/L014)
 
 C0 public, C1 interne, C2 confidentiel, C3 restreint ; tag `pii` ⟺ C3, obligatoirement.
 Chaque property de premier niveau porte une classification ; toutes sont documentées (≤ 350
@@ -110,7 +141,7 @@ plus haut d'un contrat, jamais un écart *Forbidden*, pas de transmission à l'a
 de la requête de départ et figure dans la liste « Classification TBD » de l'accueil steward.
 `pii` exige toujours C3, `customer_key` toujours C2 (L010/L016).
 
-## 7. Marquages de diffusion (L021)
+## 8. Marquages de diffusion (L021)
 
 Vocabulaire fermé dans `docs/markings.yaml` ; transmission transitive : une colonne dérivée
 d'une colonne marquée porte le marquage. Un marquage informe, il ne protège pas : les droits

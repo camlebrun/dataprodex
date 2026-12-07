@@ -1,6 +1,6 @@
 # ADR-0003 — La metric layer : Ossie définit la métrique, ODCS décrit la donnée
 
-- **Statut** : Accepté
+- **Statut** : Accepté, complété par [ADR-0004](0004-kpi-gouverne-ossie-odps.md)
 - **Date** : 2026-12-07
 - **Spec** : `.kiro/specs/metric-layer-ossie/`
 
@@ -28,12 +28,15 @@ Hand »). Le périmètre est donc minimal.
 2. dataprodex **ne calcule aucune valeur** et n'exécute aucune expression.
 3. Aucune clé maison : seuls des champs Ossie sont lus.
 4. La jointure se fait sur `datasets[].source`, qui désigne la table physique d'un contrat.
+   C'est une convention de dataprodex : la spec Ossie ne définit aucun lien aux contrats ODCS.
 5. La lecture d'Ossie est isolée dans un module : un changement de version ne touche que lui.
 6. **Pas de promesse ni de cible.** L'exigence « quelle promesse » est levée par le propriétaire
    le 2026-12-07.
 7. **Version lue : `0.3.0.dev0`, figée au commit `66438e7`** (copie locale du schéma). C'est un
-   brouillon non publié, mais les convertisseurs d'`apache/ossie-converters` le visent. La seule
-   version publiée, 0.1.1, a une forme que le schéma actuel refuse.
+   brouillon non publié, mais les convertisseurs d'`apache/ossie-converters` le visent. Aucune
+   release n'est publiée : seul le tag `osi-0.1.1-rc1` existe, sous une forme (JSON, dialectes)
+   que le schéma `0.3.0.dev0` refuse ; dataprodex la lit à part (`tools/metrics_ossie01.py`,
+   complément amené par l'ADR-0004).
 
 ## Options écartées
 
@@ -49,8 +52,9 @@ Hand »). Le périmètre est donc minimal.
 
 - **ODPS** : un comité veut suivre des objectifs par produit, des données sont proposées à
   l'extérieur (licence, tarif), ou un adoptant a des fichiers ODPS.
-- **Version d'Ossie** : `0.3.0-incubating` est publiée, ou un adoptant fournit une autre
-  version. D'ici là, le brouillon peut changer à tout moment.
+- **Version d'Ossie** : une release est publiée, ou un adoptant fournit une autre version
+  (aucune `0.3.0-incubating` n'est annoncée à ce jour). D'ici là, le brouillon peut changer à
+  tout moment.
 - **Catalogues** : le groupe « Catalog Integration » d'Ossie prévoit découverte et versionnage
   des modèles (`ROADMAP.md`). À suivre avant d'aller plus loin que la lecture.
 

@@ -105,6 +105,11 @@ and computes at build time, from the declarations only:
 - marking propagation display,
 - the seed queries per contract (syntax per `CATALOG_DB_TYPE`, console link per
   `CATALOG_DB_CONSOLE_URL`),
+- the **metrics** from the semantic model files under `paths.ossie`, when configured:
+  Apache Ossie `0.3.0.dev0` YAML, Ossie `0.1.x` JSON, or dbt YAML semantic models, joined
+  to the contract tables on the physical table name ([ADR-0004](../adr/0004-kpi-gouverne-ossie-odps.md)).
+  A faulty model is left out and listed — `--strict` fails the build instead — and
+  duplicate definitions are reported (same findings as `make metrics-check`),
 - the search data, synonyms, and the whole payload embedded in **`catalog.js`**.
 
 A build can carry both profiles or just one (`--profile analyst` or
@@ -154,7 +159,9 @@ static files.
 | `make test` | The pytest suite, node syntax checks, the front-end logic tests, the 404 guard |
 | `make golden` | `tools/check_golden.py`: the build is deterministic (two passes, same payload) and the committed index is current |
 
-`main` stays green.
+`main` stays green. Outside that chain, `make metrics-check` reports duplicate metric
+definitions as JSON and exits non-zero if it finds any — text comparison only, ready for
+an adopter's own CI.
 
 ## The configuration files — created by code, validated by code
 
@@ -173,7 +180,7 @@ bad hex color stops the build, it never passes silently.
 
 | Variable | Role |
 |---|---|
-| `CATALOG_DB_TYPE` | Seed query syntax: `bigquery` (default), `snowflake`, `postgres`, `databricks` |
+| `CATALOG_DB_TYPE` | Seed query syntax: `bigquery` (default), `snowflake`, `postgres`, `clickhouse`, `databricks` |
 | `CATALOG_DB_CONSOLE_URL` | The "Open in …" link template, `https://`, with `{project}`, `{dataset}`, `{table}` |
 
 ## Cost profile
