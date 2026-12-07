@@ -545,14 +545,22 @@
     var list = function (items, empty) { return items.length ? "<ul>" + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" : '<p class="mute">' + empty + "</p>"; };
     var computed = !m.resolved ? "<p>Unknown: the columns are not fully resolved.</p>" : !m.computed.length ? '<p class="mute">No aggregated column declared downstream.</p>' :
       scroller("Columns already aggregated downstream", '<table class="columns"><thead><tr><th scope="col">Column</th><th scope="col">One row is</th><th scope="col">Declared expression</th></tr></thead><tbody>' + m.computed.map(function (c) {
-        return "<tr><td>" + column(c) + (c.same ? ' <span class="mark">Same expression text</span>' : "") + '</td><td lang="fr">' + esc(data.tables[c.contract].grain) + "</td><td><code>" + esc(c.expr) + "</code></td></tr>";
+        return "<tr><td>" + column(c) + '</td><td lang="fr">' + esc(data.tables[c.contract].grain) + "</td><td><code>" + esc(c.expr) + "</code>" +
+          (c.td ? '<div class="mute" lang="fr">' + esc(c.td) + "</div>" : "") + "</td></tr>";
       }).join("") + "</tbody></table>");
     return '<div class="page metric-links"><div><p>' + button("link", "view", "All metrics", attr("view", "metrics")) + "</p><h1>" + esc(m.label) + "</h1>" +
       (m.source ? "<p>" + sourceTag(m) + "</p>" : "") +
+      (L.twinsFor(data, m).length ? '<p><span class="mute">Also declared in:</span> ' +
+        L.twinsFor(data, m).map(function (x) {
+          return button("link", "metric", esc(x.source) + ' <span class="mute">' + esc(x.file) + "</span>",
+                        attr("metric", L.metricKey(x)));
+        }).join(" ") + "</p>" : "") +
       (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
       '<p><span class="mute">Owner:</span> ' + (m.owner ? "<strong>" + esc(m.owner) + "</strong>" : '<span class="mute">not declared</span>') + "</p>" +
-      metricExpression(m) + metricCopy(m) + METRICS_NOTE + "</div><section><h2>Reads from</h2>" + metricSource(m) + "</section>" +
-      '<section><h2>Already computed somewhere?</h2><p class="mute">Aggregated columns built from the same data. Side by side, not proven equivalent: filters and grain may differ.</p>' + computed + "</section>" +
+      metricExpression(m) + metricCopy(m) +
+      (m.code ? panel("metricCode", "Declared code", esc(m.file || m.source), "<pre>" + esc(m.code) + "</pre>", false) : "") +
+      METRICS_NOTE + "</div><section><h2>Reads from</h2>" + metricSource(m) + "</section>" +
+      '<section><h2>Aggregates built from the same data</h2><p class="mute">These columns are not proven equivalent to the metric: filters and grain may differ, and a filter not described in the contract does not appear here.</p>' + computed + "</section>" +
       panel("metricLineage", "Where it comes from and goes", plural(m.columns.length, "column") + " read", '<div class="inner"><h3>Datasets</h3>' +
         list(m.datasets.map(function (d) { return esc(d.name) + ": " + (d.contract ? contract(d.contract) : '<span class="mark">Not covered by a contract</span>'); }), "No dataset referenced") +
         "<h3>Columns read</h3>" + list(m.columns.map(column), "None resolved") +

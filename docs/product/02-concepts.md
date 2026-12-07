@@ -206,7 +206,13 @@ reference cannot be resolved (computed field, query source, dialect-only express
 page says "Columns not fully resolved" — the build does not guess.
 
 Every metric carries a **tag naming the format it was declared in** — dbt, or the Ossie
-version — so you can see which file a definition lives in.
+version — so you can see which file a definition lives in. When the same metric is
+declared in another file (same name, same dataset), the page says **"Also declared in"**
+and one click switches to that declaration — the URL follows, so the choice is
+shareable. The page also shows the **declared code** of the metric, extracted from its
+file exactly as written (the demo deliberately declares some metrics twice, once in Ossie
+and once in dbt, so the two formats can be compared side by side; the *Possible
+duplicates* section lists them — text comparison only).
 
 > [!IMPORTANT]
 > No screen composes, splits, filters or re-grains a metric, and none produces a query for

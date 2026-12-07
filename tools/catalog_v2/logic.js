@@ -139,6 +139,14 @@
       return !m.hidden && (!model || m.datasets.some(function (d) { return d.contract === model; }));
     });
   }
+  /* La meme metrique declaree dans un autre fichier (dbt ou Ossie) : meme nom, meme dataset.
+     La fiche les propose cote a cote ; un clic change la declaration affichee (URL partageable). */
+  function twinsFor(data, m) {
+    return (data.metrics || []).filter(function (x) {
+      return !x.hidden && x.name === m.name && (x.dataset || null) === (m.dataset || null)
+        && metricKey(x) !== metricKey(m);
+    });
+  }
 
 
   function parseUrl(data, search) {
@@ -478,7 +486,7 @@
     layerOf: function (data, id) { return layerOf(data, id); }, flowOf: flowOf, flowsOf: flowsOf,
     depthMap: depthMap, flowClosure: flowClosure,
     column: column, parents: parents, children: children, externalOf: externalOf,
-    metricKey: metricKey, metricsFor: metricsFor, parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
+    metricKey: metricKey, metricsFor: metricsFor, twinsFor: twinsFor, parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
     trace: trace, lineage: lineage, resolveProfile: resolveProfile, viewsFor: viewsFor,
     upstreamOf: upstreamOf, personalByLayer: personalByLayer, review: review,
     relatedOf: relatedOf, mdInline: mdInline, mdAnswer: mdAnswer, showSql: showSql, ruleText: ruleText
