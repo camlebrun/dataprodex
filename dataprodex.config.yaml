@@ -51,6 +51,7 @@ paths:
   contracts: example      # corpus de démonstration (le dépôt ressemble à celui d'un adoptant) ; l'organisation interne est libre
   flows: docs/flows.yaml    # declaration des flux metiers
   markings: docs/markings.yaml  # marquages de diffusion
+  ossie: docs/semantic      # facultatif : modeles Apache Ossie (*.ossie.yaml), section Metrics
 
 # Defauts des reglages Settings (le choix de l'utilisateur en localStorage l'emporte).
 settings:

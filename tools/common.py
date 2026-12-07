@@ -224,7 +224,7 @@ def _validate_paths(data: dict) -> dict:
     paths = data.get("paths", {})
     if not isinstance(paths, dict):
         _fail("paths doit être un objet {contracts: <dossier>, flows: <fichier>}")
-    for key in ("contracts", "flows"):
+    for key in ("contracts", "flows", "ossie"):  # ossie : facultatif, absent de DEFAULT_PATHS
         if key not in paths:
             continue
         value = paths[key]
@@ -234,7 +234,7 @@ def _validate_paths(data: dict) -> dict:
         if p.is_absolute() or ".." in p.parts:
             _fail(f"paths.{key} doit être relatif à la racine du projet, sans '..' (pas {value!r})")
     merged = dict(DEFAULT_PATHS)
-    merged.update({k: v for k, v in paths.items() if k in DEFAULT_PATHS})
+    merged.update({k: v for k, v in paths.items() if k in DEFAULT_PATHS or k == "ossie"})
     return merged
 
 

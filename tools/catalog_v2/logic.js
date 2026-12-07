@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VIEWS = ["info", "home", "lineage", "trace", "ai", "search", "contracts"];
+  var VIEWS = ["info", "home", "lineage", "trace", "ai", "search", "contracts", "metrics"];
   var TYPES = ["all", "contracts", "columns"];
   var LAYERS = ["Sources", "Core", "Customer"];
   var LAYER_IDS = ["raw", "core", "customer"];
@@ -131,6 +131,59 @@
     };
   }
 
+  /* Identifiant d'une metrique dans l'URL : modele, dataset si la portee est un dataset, nom. */
+  function metricKey(m) { return [m.model, m.dataset, m.name].filter(Boolean).join("."); }
+  /* Metriques listees (hidden reste joignable par URL), au besoin celles qui lisent un contrat. */
+  function metricsFor(data, model) {
+    return (data.metrics || []).filter(function (m) {
+      return !m.hidden && (!model || m.datasets.some(function (d) { return d.contract === model; }));
+    });
+  }
+
+  var GRAINS = ["day", "week", "month", "quarter", "year"];
+  function composable(data, key) {
+    return (data.metrics || []).filter(function (m) { return m.compose && !m.hidden && metricKey(m) === key; })[0];
+  }
+  /* Selection du composeur reduite a ce qui est permis : une seule table, ses colonnes de decoupage. */
+  function selection(data, pick, by, grain, where, is) {
+    var chosen = (pick || []).filter(function (k) { return composable(data, k); });
+    var table = chosen.length ? composable(data, chosen[0]).compose : null;
+    /* Ordre canonique (celui des declarations) : l'ordre des clics ne change jamais le SQL. */
+    chosen = (data.metrics || []).map(metricKey).filter(function (k) { return chosen.indexOf(k) >= 0 && composable(data, k).compose === table; });
+    var dims = table ? data.composer[table].dims.map(function (d) { return d.n; }) : [];
+    var filter = dims.indexOf(where) >= 0 ? where : null;
+    return {
+      pick: chosen, by: dims.filter(function (n) { return (by || []).indexOf(n) >= 0; }),
+      grain: GRAINS.indexOf(grain) >= 0 ? grain : "month", where: filter, is: filter ? is || "" : ""
+    };
+  }
+  /* SQL genere depuis les declarations : jamais execute ni verifie ici. */
+  function composeSql(data, state) {
+    var s = selection(data, state.pick, state.by, state.grain, state.where, state.is);
+    if (!s.pick.length) return "";
+    var metrics = s.pick.map(function (k) { return composable(data, k); });
+    var table = data.composer[metrics[0].compose];
+    var dim = function (name) { return table.dims.filter(function (d) { return d.n === name; })[0]; };
+    var bigquery = data.db === "BigQuery";
+    var groups = s.by.map(function (name) {
+      var type = String(dim(name).t).toUpperCase();
+      if (!/^(DATE|DATETIME|TIMESTAMP)/.test(type)) return name;
+      var cut = bigquery ? type.split(/\W/)[0] + "_TRUNC(" + name + ", " + s.grain.toUpperCase() + ")" : "DATE_TRUNC('" + s.grain + "', " + name + ")";
+      return cut + " AS " + name + "_" + s.grain;
+    });
+    var lines = ["SELECT\n  " + groups.concat(metrics.map(function (m) { return m.compiled + " AS " + m.name; })).join(",\n  "), "FROM " + table.target];
+    if (s.where && s.is) {
+      var bool = /^BOOL/i.test(dim(s.where).t) && /^(true|false)$/i.test(s.is);
+      var text = bigquery || data.db === "Databricks" ? s.is.replace(/\\/g, "\\\\").replace(/'/g, "\\'") : s.is.replace(/'/g, "''");
+      lines.push("WHERE " + s.where + " = " + (bool ? s.is.toUpperCase() : "'" + text.replace(/[\r\n]+/g, " ") + "'"));
+    }
+    if (groups.length) {
+      var positions = groups.map(function (_, i) { return i + 1; }).join(", ");
+      lines.push("GROUP BY " + positions, "ORDER BY " + positions);
+    }
+    return lines.join("\n") + ";";
+  }
+
   function parseUrl(data, search) {
     var params = new URLSearchParams(search || "");
     if (params.get("view") === "search") return searchState(data, params);
@@ -142,8 +195,13 @@
        vitrine (?as=steward&view=trace) survit ainsi au rechargement et aux liens partages.
        Le garde-fou reste entier : un analyste qui l'ouvre voit la page 404 in-app, et le
        serveur repond 404 sans ?as=steward. */
-    if (VIEWS.indexOf(view) < 0) view = "info";
+    if (VIEWS.indexOf(view) < 0 || (view === "metrics" && !data.metrics)) view = "info";
     var state = { model: model, column: model && column(data, model, name) ? name : null, view: view };
+    if (view === "metrics") {
+      var wanted = params.get("metric");
+      state.metric = data.metrics.some(function (m) { return metricKey(m) === wanted; }) ? wanted : null;
+      Object.assign(state, selection(data, state.metric ? [state.metric] : params.getAll("pick"), params.getAll("by"), params.get("grain"), params.get("where"), params.get("is")));
+    }
     /* group absent de l'URL : null, la valeur par defaut (Settings, memoire) est resolue par resolveGroup. */
     state.group = GROUPS.indexOf(params.get("group")) >= 0 ? params.get("group") : null;
     state.source = params.getAll("source").filter(function (v) { return sourcesOf(data).indexOf(v) >= 0; });
@@ -162,6 +220,14 @@
     if (state.model) params.set("model", state.model);
     if (state.column) params.set("column", state.column);
     if (state.view && state.view !== "info") params.set("view", state.view);
+    if (state.view === "metrics" && state.metric) params.set("metric", state.metric);
+    if (state.view === "metrics") {
+      if (!state.metric) (state.pick || []).forEach(function (v) { params.append("pick", v); });
+      (state.by || []).forEach(function (v) { params.append("by", v); });
+      if (state.grain && state.grain !== "month") params.set("grain", state.grain);
+      if (state.where) params.set("where", state.where);
+      if (state.where && state.is) params.set("is", state.is);
+    }
     if (state.view === "search") {
       if (state.q) params.set("q", state.q);
       if (state.type && state.type !== "all") params.set("type", state.type);
@@ -428,6 +494,7 @@
   function viewsFor(data, profile, model, ai) {
     var views = [[model ? "info" : "contracts", model ? "Model Info" : "All contracts"], ["lineage", "Lineage"]];
     if (profile === "steward") views.push(["trace", "Trace"]);
+    if (data.metrics) views.push(["metrics", "Metrics"]);
     if (ai) views.push(["ai", "AI view"]);
     return views;
   }
@@ -462,7 +529,7 @@
     layerOf: function (data, id) { return layerOf(data, id); }, flowOf: flowOf, flowsOf: flowsOf,
     depthMap: depthMap, flowClosure: flowClosure,
     column: column, parents: parents, children: children, externalOf: externalOf,
-    parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
+    GRAINS: GRAINS, selection: selection, composeSql: composeSql, metricKey: metricKey, metricsFor: metricsFor, parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
     trace: trace, lineage: lineage, resolveProfile: resolveProfile, viewsFor: viewsFor,
     upstreamOf: upstreamOf, personalByLayer: personalByLayer, review: review,
     relatedOf: relatedOf, mdInline: mdInline, mdAnswer: mdAnswer, showSql: showSql, ruleText: ruleText

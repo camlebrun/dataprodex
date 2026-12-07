@@ -43,6 +43,29 @@ assert.equal(L.fromSources(graph, []).size, 0);
 assert.equal(L.parseUrl(graph, "?view=lineage&show=potential").show, "potential");
 assert.equal(L.parseUrl(graph, "?view=contracts&show=comex_only").show, "comex_only");
 assert.equal(L.parseUrl(graph, "?view=lineage&show=nope").show, "");
+/* Metriques : vue absente sans modele, URL partageable, hidden hors liste mais joignable. */
+const metric = { model: "m", dataset: "s", name: "net", hidden: true, datasets: [{ name: "s", contract: "core" }] };
+const withMetrics = { ...graph, metrics: [metric] };
+assert.equal(L.parseUrl(graph, "?view=metrics").view, "info");
+const shop = {
+  tables: {}, db: "BigQuery",
+  metrics: [{ model: "m", name: "net", compose: "t", compiled: "SUM(a)", datasets: [] }, { model: "m", name: "other", compose: "u", compiled: "SUM(b)", datasets: [] }],
+  composer: { t: { target: "`p.d.t`", dims: [{ n: "day", t: "DATE" }, { n: "at", t: "TIMESTAMP" }, { n: "kind", t: "STRING" }] } },
+};
+assert.equal(L.composeSql(shop, { pick: ["m.net", "m.other"], by: ["day", "at", "nope"], grain: "month", where: "kind", is: "l'x\\" }),
+  "SELECT\n  DATE_TRUNC(day, MONTH) AS day_month,\n  TIMESTAMP_TRUNC(at, MONTH) AS at_month,\n  SUM(a) AS net\nFROM `p.d.t`\nWHERE kind = 'l\\'x\\\\'\nGROUP BY 1, 2\nORDER BY 1, 2;");
+assert.equal(L.composeSql({ ...shop, db: "PostgreSQL" }, { pick: ["m.net"], by: ["day"], grain: "year", where: "kind", is: "l'x" }),
+  "SELECT\n  DATE_TRUNC('year', day) AS day_year,\n  SUM(a) AS net\nFROM `p.d.t`\nWHERE kind = 'l''x'\nGROUP BY 1\nORDER BY 1;");
+assert.equal(L.composeSql(shop, { pick: [] }), "");
+assert.equal(L.composeSql(shop, { pick: ["m.net"], by: ["kind", "day"] }), L.composeSql(shop, { pick: ["m.net", "m.net"], by: ["day", "kind", "day"] }));
+assert.equal(L.toUrl(shop, { view: "metrics", metric: "m.net", pick: ["m.net"], by: ["day"] }), "?view=metrics&metric=m.net&by=day");
+assert.deepEqual(L.parseUrl(shop, "?view=metrics&metric=m.net&by=day").pick, ["m.net"]);
+assert.equal(L.parseUrl(withMetrics, "?view=metrics&metric=m.s.net").metric, "m.s.net");
+assert.equal(L.parseUrl(withMetrics, "?view=metrics&metric=nope").metric, null);
+assert.equal(L.toUrl(withMetrics, { view: "metrics", metric: "m.s.net" }), "?view=metrics&metric=m.s.net");
+assert.deepEqual(L.metricsFor(withMetrics, "core"), []);
+assert.deepEqual(L.metricsFor({ metrics: [{ ...metric, hidden: false }] }, "core").length, 1);
+assert.ok(L.viewsFor(withMetrics, "analyst", false, false).some((v) => v[0] === "metrics"));
 assert.equal(L.toUrl(graph, { view: "lineage", show: "c3", source: ["pos"] }), "?view=lineage&source=pos&show=c3");
 assert.equal(L.toUrl(graph, { view: "info", show: "c3" }), "?");
 

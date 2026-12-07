@@ -14,6 +14,15 @@ description:
   purpose: Toutes les ventes et tous les retours, magasin et web, dans une seule table. Les règles de commande valide, de remboursement et de non double comptage sont écrites ici, et nulle part ailleurs.
   usage: Source unique des ventes pour les indicateurs, les audiences et l'acquisition. Filtrer source_system = 'shopify' pour ne garder que Shopify.
   limitations: EUR et TTC uniquement. Environ 50 % des tickets sans carte restent anonymes.
+context:
+  instructions: Utiliser cette table pour tout calcul de ventes ou de retours. Les montants sont en euros TTC.
+  verifiedStatements:
+    - question: Comment obtenir le chiffre d'affaires net des retours ?
+      answer: Sommer amount_eur sur toutes les lignes, les retours portent déjà un montant négatif.
+    - question: Quelle part du chiffre d'affaires reste anonyme ?
+  constraints:
+    - constraint: Ne pas retrancher une seconde fois les retours d'une somme de amount_eur.
+    - constraint: Ne pas présenter ces montants comme hors taxe.
 servers:
   - server: bigquery_prod
     type: bigquery
@@ -56,6 +65,7 @@ schema:
     physicalName: sales_events
     physicalType: table
     description: Une ligne par vente ou retour.
+    context: Filtrer event_type = 'sale' pour compter des ventes, sinon les retours sont comptés aussi.
     dataGranularityDescription: Une ligne par vente ou retour.
     customProperties:
       - property: loadStrategy

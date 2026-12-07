@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
+from tools.metrics import build_metrics
 from tools.manifest import build_manifest
 from tools.build_config import load_config
 from tools.build_index import build_index, render_index
@@ -95,6 +96,107 @@ def _use_case(root: Path, contract_id: str) -> list[dict]:
         if title.strip().lower() not in FROM_CONTRACT and body.strip():
             sections.append({"title": title.strip(), "html": markdown(body)})
     return sections
+
+
+def _guidance(contract: dict, objects: list) -> list[dict]:
+    """Champ ODCS `context` du contrat puis de chaque objet ; une chaine vaut `instructions`."""
+    several = len(objects) > 1
+    out = []
+    for name, node in [(None, contract)] + [(o.get("name") if several else None, o) for o in objects]:
+        ctx = node.get("context")
+        if isinstance(ctx, str):
+            ctx = {"instructions": ctx}
+        ctx = ctx or {}
+        entry = {"object": name, "instructions": ctx.get("instructions"),
+                 "statements": [{"question": s["question"], "answer": s.get("answer")}
+                                for s in ctx.get("verifiedStatements") or []],
+                 "constraints": [c["constraint"] for c in ctx.get("constraints") or []]}
+        if entry["instructions"] or entry["statements"] or entry["constraints"]:
+            out.append(entry)
+    if not several and len(out) > 1:  # une seule table : contrat et objet se lisent d'un bloc
+        out = [{"object": None, "instructions": "\n".join(e["instructions"] for e in out if e["instructions"]) or None,
+                "statements": [s for e in out for s in e["statements"]],
+                "constraints": [c for e in out for c in e["constraints"]]}]
+    return out
+
+
+def _metrics(root: Path, folder: str | None, manifest: dict, objects: dict, edges: list) -> list[dict]:
+    """Metriques Ossie jointes aux tables des contrats ; vide sans paths.ossie ni modele."""
+    if not folder:
+        return []
+    tables = []
+    for tid, node in manifest["nodes"].items():
+        for obj in objects[tid]:
+            prefix = f"{obj.get('name')}." if len(objects[tid]) > 1 else ""
+            columns = {str(p.get("physicalName") or p["name"]).lower(): prefix + p["name"]
+                       for p in obj.get("properties") or []}
+            source = f"{node.get('database')}.{node.get('schema')}.{obj.get('physicalName') or obj.get('name')}"
+            tables.append((source, tid, columns))
+    metrics, warnings = build_metrics(root / folder, tables, edges)
+    for warning in warnings:
+        print(f"[METRICS] {warning}", file=sys.stderr)
+    return metrics
+
+
+DIMENSION_TYPES = ("string", "text", "varchar", "bool", "boolean", "date", "datetime", "timestamp")
+
+
+def _composer(metrics: list, tables: dict, objects: dict, manifest: dict, db_type: str, shorts: dict) -> dict:
+    """Ce qu'il faut pour composer une requete, par contrat a un seul objet. Memes exclusions que
+    la requete de depart : une colonne ecartee n'entre ni dans une metrique ni dans un decoupage."""
+    out = {}
+    for metric in metrics:
+        contracts = {d["contract"] for d in metric["datasets"]}
+        tid = next(iter(contracts), None)
+        if not metric["compiled"] or tid is None or len(objects[tid]) != 1 or not tables[tid]["queries"]:
+            continue
+        cols = tables[tid]["cols"]
+        excluded = {c["n"] for c in cols if _exclusion(c, cols, shorts)}
+        if excluded & {c["column"] for c in metric["columns"]}:
+            continue
+        metric["compose"] = tid
+        node = manifest["nodes"][tid]
+        name = objects[tid][0].get("physicalName") or objects[tid][0].get("name")
+        project, dataset = node.get("database"), node.get("schema")
+        target = {"bigquery": f"`{project}.{dataset}.{name}`",
+                  "databricks": f"`{project}`.`{dataset}`.`{name}`"}.get(db_type, f'"{dataset}"."{name}"')
+        allowed = {}
+        for check in tables[tid]["checks"]:
+            values = (json.loads(check["rule"] or "{}").get("arguments") or {}).get("validValues")
+            if values and check["col"]:
+                allowed[check["col"]] = [str(v) for v in values]
+        out[tid] = {"target": target, "dims": [
+            {"n": c["n"], "t": c["t"], "values": allowed.get(c["n"], [])} for c in cols
+            if "." not in c["n"] and c["n"] not in excluded and not c.get("pk") and not c.get("pii")
+            and str(c.get("t")).lower() in DIMENSION_TYPES]}
+    return out
+
+
+AGGREGATE_RE = re.compile(r"\b(SUM|COUNT|AVG|MIN|MAX|LOGICAL_AND|LOGICAL_OR)\s*\(", re.IGNORECASE)
+
+
+def _already_computed(metrics: list, tables: dict, edges: list) -> None:
+    """Colonnes agregees en aval des colonnes lues, avec leur expression declaree. Mises cote a cote :
+    `same` compare le texte, jamais le sens (filtres et grain peuvent differer)."""
+    after = {}
+    for source, source_col, target, target_col in edges:
+        after.setdefault((source, source_col), []).append((target, target_col))
+    flat = lambda text: re.sub(r"\s+", "", text or "").lower()  # noqa: E731
+    for metric in metrics:
+        todo = [(c["contract"], c["column"]) for c in metric["columns"]]
+        seen = set(todo)
+        found = []
+        while todo:
+            for node in after.get(todo.pop(), []):
+                if node in seen:
+                    continue
+                seen.add(node)
+                todo.append(node)
+                column = next((c for c in tables[node[0]]["cols"] if c["n"] == node[1]), {})
+                if AGGREGATE_RE.search(column.get("e") or ""):
+                    found.append({"contract": node[0], "column": node[1], "expr": column["e"],
+                                  "same": flat(column["e"]) == flat(metric["compiled"] or metric["sql"])})
+        metric["computed"] = sorted(found, key=lambda c: (not c["same"], c["contract"], c["column"]))
 
 
 def _walk(props, prefix=""):
@@ -316,6 +418,9 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
             "sla": [[s.get(k) for k in ("property", "value", "unit", "description", "element")] for s in meta.get("slaProperties") or []],
             "cols": cols, "checks": checks, "context": _use_case(root, tid),
         }
+        guidance = _guidance(contracts[tid].data, objects[tid])
+        if guidance:
+            tables[tid]["guidance"] = guidance
 
     unknown = sorted(f"{t}.{c['n']} = {c['c']}" for t, table in tables.items() for c in table["cols"]
                      if c.get("c") and c["c"] not in KNOWN_CLASSIFICATIONS)
@@ -328,8 +433,13 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         table["queries"] = _queries(table, objects[tid], (node.get("database"), node.get("schema")),
                                     db_type, console_url, shorts)
 
+    config = load_config(root)
+    metrics = _metrics(root, config["paths"].get("ossie"), manifest, objects, edges)
+    _already_computed(metrics, tables, edges)
+    composer = _composer(metrics, tables, objects, manifest, db_type, shorts)
     context = root / "docs" / "business-context.md"
     return {
+        **({"metrics": metrics, "composer": composer} if metrics else {}),
         "db": DB_NAMES[db_type],
         "profiles": list(profiles),
         "markings": markings,
@@ -338,7 +448,7 @@ def build_data(root: Path, db_type: str = "bigquery", console_url: str = "", pro
         "edges": edges,
         "layers": index["layers"],
         "flows": index["flows"],
-        "config": load_config(root),  # dataprodex.config.yaml : marque, habillage des couches, défauts Settings
+        "config": config,  # dataprodex.config.yaml : marque, habillage des couches, défauts Settings
         "business": markdown(context.read_text(encoding="utf-8")) if context.is_file() else "",
     }
 

@@ -436,6 +436,126 @@
     return '<table class="columns"><thead><tr><th scope="col">Column</th><th scope="col">Description</th><th scope="col">Type</th><th scope="col">Sensitivity</th><th scope="col">Comes from</th></tr></thead><tbody>' + body + "</tbody></table>";
   }
 
+  /* Champ ODCS `context` : consignes declarees, que rien ne fait respecter. */
+  function guidancePanel(entries) {
+    return '<div class="inner"><p class="mute">Declared in the contract. Guidance only: nothing enforces it.</p>' + entries.map(function (g) {
+      return (g.object ? "<h3><code>" + esc(g.object) + "</code></h3>" : "") +
+        (g.instructions || "").split("\n").filter(Boolean).map(function (line) { return '<p lang="fr">' + esc(line) + "</p>"; }).join("") +
+        (g.statements.length ? "<h3>Questions</h3><ul>" + g.statements.map(function (s) {
+          return '<li><strong lang="fr">' + esc(s.question) + "</strong>" + (s.answer ? '<div lang="fr">' + esc(s.answer) + "</div>" : '<div class="mute">No answer declared</div>') + "</li>";
+        }).join("") + "</ul>" : "") +
+        (g.constraints.length ? '<h3>Do not</h3><ul lang="fr">' + g.constraints.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "");
+    }).join("") + "</div>";
+  }
+
+  /* ---------- Metriques (Apache Ossie) : declarees, jamais calculees. ---------- */
+  var METRICS_NOTE = '<p class="mute">Declared in the semantic model files. Not computed.</p>';
+  function metricLink(m) { return button("link", "metric", esc(m.label), attr("metric", L.metricKey(m))); }
+  function metricItems(list) {
+    return '<ul class="checks">' + list.map(function (m) {
+      return "<li><div><strong>" + metricLink(m) + "</strong> " + (m.datatype ? '<span class="mark">' + esc(m.datatype) + "</span>" : "") +
+        (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</div>" +
+        (m.description ? '<div lang="fr">' + esc(m.description) + "</div>" : "") + metricExpression(m) + "</li>";
+    }).join("") + "</ul>";
+  }
+  function metricExpression(m) {
+    return (m.sql ? "<pre>" + esc(m.sql) + "</pre>" : "") + m.dialects.map(function (d) {
+      return '<div class="mute">' + esc(d.dialect) + "</div><pre>" + esc(d.expression) + "</pre>";
+    }).join("");
+  }
+  /* Composeur : une metrique et un decoupage donnent un SQL a copier. */
+  function composed() {
+    return { pick: state.metric ? [state.metric] : state.pick, by: state.by, grain: state.grain, where: state.where, is: state.is };
+  }
+  function composerForm() {
+    var s = L.selection(data, composed().pick, state.by, state.grain, state.where, state.is);
+    var listed = L.metricsFor(data);
+    var table = null;
+    listed.forEach(function (m) { if (s.pick.indexOf(L.metricKey(m)) >= 0) table = m.compose; });
+    var box = function (kind, value, label, checked) {
+      var id = "q-" + kind + "-" + value;
+      return '<label class="choice"><input type="checkbox" id="' + esc(id) + '" data-compose="' + kind + '" value="' + esc(value) + '"' + (checked ? " checked" : "") + "> <span>" + esc(label) + "</span></label>";
+    };
+    if (!table) return '<p class="mute">Choose a metric below with "Add to query". You get the SQL to run in your warehouse.</p>';
+    var html = state.metric ? "" : "<fieldset><legend>I want, from " + esc(table) + "</legend>" + listed.filter(function (m) { return m.compose === table; }).map(function (m) {
+      return box("pick", L.metricKey(m), m.label, s.pick.indexOf(L.metricKey(m)) >= 0);
+    }).join("") + "</fieldset>";
+    var t = data.tables[table], c = data.composer[table];
+    var dated = c.dims.some(function (d) { return s.by.indexOf(d.n) >= 0 && /^(date|datetime|timestamp)/i.test(d.t); });
+    var select = function (kind, label, options, value) {
+      return '<label class="choice">' + label + ' <select id="q-' + kind + '" data-compose="' + kind + '">' + options.map(function (o) {
+        return '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + ">" + esc(o || "no filter") + "</option>";
+      }).join("") + "</select></label>";
+    };
+    var values = (c.dims.filter(function (d) { return d.n === s.where; })[0] || {}).values || [];
+    html += "<fieldset><legend>Split by</legend>" + c.dims.map(function (d) { return box("by", d.n, d.n, s.by.indexOf(d.n) >= 0); }).join("") +
+      (dated ? select("grain", "Date grain", L.GRAINS, s.grain) : "") + "</fieldset><fieldset><legend>Filter</legend>" +
+      select("where", "Column", [""].concat(c.dims.map(function (d) { return d.n; })), s.where || "") +
+      (s.where ? '<label class="choice">Equals <input type="text" id="q-is" data-compose="is" list="q-values" value="' + esc(s.is) + '"></label><datalist id="q-values">' +
+        values.map(function (v) { return '<option value="' + esc(v) + '">'; }).join("") + "</datalist>" : "") + "</fieldset>";
+    var sql = L.composeSql(data, composed());
+    var levels = [];
+    listed.forEach(function (m) {
+      if (s.pick.indexOf(L.metricKey(m)) < 0) return;
+      m.columns.map(function (x) { return x.column; }).concat(s.by, s.where || []).forEach(function (name) {
+        t.cols.forEach(function (col) { if (col.n === name && col.c) levels.push(col.c); });
+      });
+    });
+    var constraints = (t.guidance || []).reduce(function (all, g) { return all.concat(g.constraints); }, []);
+    var url = (t.queries[0] || {}).url;
+    return html + "<pre>" + esc(sql) + '</pre><p class="mute">Generated from the declarations. Not executed, not checked against your warehouse.</p>' +
+      '<p class="row">' + button("primary", "copycomposed", "Copy query") + (url ? '<a class="secondary" href="' + esc(url) + '" target="_blank" rel="noopener">Open in ' + esc(data.db) + "</a>" : "") + '<span id="composed" aria-live="polite"></span></p>' +
+      "<h3>Before you run it</h3><ul>" + constraints.map(function (x) { return '<li lang="fr">' + esc(x) + "</li>"; }).join("") +
+      (t.parts.limitations ? '<li lang="fr">' + esc(t.parts.limitations) + "</li>" : "") +
+      (levels.length ? "<li>Reads columns classified up to " + esc(levels.sort().pop()) + ". This informs, it protects nothing.</li>" : "") + "</ul>";
+  }
+
+  /* Vue d'ensemble : une carte par metrique, rangee par table lue. */
+  function metricCards() {
+    var all = L.metricsFor(data), groups = {};
+    all.forEach(function (m) {
+      var key = m.datasets.length > 1 ? "Across tables" : (m.datasets[0] && m.datasets[0].contract) || "Not covered by a contract";
+      (groups[key] = groups[key] || []).push(m);
+    });
+    return Object.keys(groups).map(function (key) {
+      return "<h3>" + esc(key) + ' <span class="mute">' + plural(groups[key].length, "metric") + '</span></h3><ul class="cards">' + groups[key].map(function (m) {
+        var id = L.metricKey(m);
+        return "<li><div><strong>" + metricLink(m) + "</strong></div>" + (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
+          '<p class="mute">' + (m.resolved ? plural(m.columns.length, "column") + " read, " + plural(m.downstream.length, "product") + " downstream" : "Columns and downstream products unknown") + "</p>" +
+          (m.compose ? button("secondary", "usemetric", "Add to query", attr("metric", id) + ' aria-label="Add ' + esc(m.label) + ' to the query"')
+            : '<span class="mark">' + (!m.resolved ? "Columns not fully resolved" : m.datasets.length > 1 ? "Spans several tables" : "Restricted columns") + "</span>") + "</li>";
+      }).join("") + "</ul>";
+    }).join("");
+  }
+  function metricsSummary() {
+    var all = L.metricsFor(data), tables = {};
+    all.forEach(function (m) { m.datasets.forEach(function (d) { if (d.contract) tables[d.contract] = true; }); });
+    return "<p><strong>" + plural(all.length, "metric") + "</strong> on " + plural(Object.keys(tables).length, "table") + ", <strong>" +
+      all.filter(function (m) { return m.compose; }).length + "</strong> ready to query.</p>";
+  }
+
+  function metricsView() {
+    var m = (data.metrics || []).filter(function (x) { return L.metricKey(x) === state.metric; })[0];
+    if (!m) return '<div class="page metric-links"><div><h1>Metrics</h1>' + metricsSummary() + METRICS_NOTE + '</div><section class="composer" id="composer"><h2>Build your query</h2>' + composerForm() + "</section><section><h2>All metrics</h2>" + metricCards() + "</section></div>";
+    var contract = function (id) { return button("link", "open", esc(id), attr("model", id)); };
+    var column = function (c) { return button("link", "result", esc(c.contract + "." + c.column), attr("model", c.contract) + attr("column", c.column)); };
+    var list = function (items, empty) { return items.length ? "<ul>" + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" : '<p class="mute">' + empty + "</p>"; };
+    var query = m.compose ? '<section class="composer"><h2>Get this number</h2>' + composerForm() + "</section>"
+      : '<p><span class="mark">' + (!m.resolved ? "Columns not fully resolved" : m.datasets.length > 1 ? "Spans several tables" : "Restricted columns") + "</span> No query is generated for this metric.</p>";
+    var computed = !m.resolved ? "<p>Unknown: the columns are not fully resolved.</p>" : !m.computed.length ? '<p class="mute">No aggregated column declared downstream.</p>' :
+      scroller("Columns already aggregated downstream", '<table class="columns"><thead><tr><th scope="col">Column</th><th scope="col">One row is</th><th scope="col">Declared expression</th></tr></thead><tbody>' + m.computed.map(function (c) {
+        return "<tr><td>" + column(c) + (c.same ? ' <span class="mark">Same expression text</span>' : "") + '</td><td lang="fr">' + esc(data.tables[c.contract].grain) + "</td><td><code>" + esc(c.expr) + "</code></td></tr>";
+      }).join("") + "</tbody></table>");
+    return '<div class="page metric-links"><div><p>' + button("link", "view", "All metrics", attr("view", "metrics")) + "</p><h1>" + esc(m.label) + "</h1>" +
+      (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") + metricExpression(m) + METRICS_NOTE + "</div>" + query +
+      '<section><h2>Already computed somewhere?</h2><p class="mute">Aggregated columns built from the same data. Side by side, not proven equivalent: filters and grain may differ.</p>' + computed + "</section>" +
+      panel("metricLineage", "Where it comes from and goes", plural(m.columns.length, "column") + " read", '<div class="inner"><h3>Datasets</h3>' +
+        list(m.datasets.map(function (d) { return esc(d.name) + ": " + (d.contract ? contract(d.contract) : '<span class="mark">Not covered by a contract</span>'); }), "No dataset referenced") +
+        "<h3>Columns read</h3>" + list(m.columns.map(column), "None resolved") +
+        '<h3>Downstream products</h3><p class="mute">Downstream of the columns this metric reads. This does not mean they use this metric.</p>' +
+        (m.resolved || m.downstream.length ? list(m.downstream.map(contract), "None declared") : "<p>Unknown: the columns are not fully resolved.</p>") + "</div>", false) + "</div>";
+  }
+
   function info(id) {
     var t = data.tables[id];
     var bad = flagged(id);
@@ -465,6 +585,9 @@
     }
     if (t.parts.usage) html += panel("usage", "Usage", "", '<div class="inner" lang="fr">' + esc(t.parts.usage) + "</div>", true);
     if (t.parts.limitations) html += panel("limits", "Limitations, read before use", "", '<div class="inner" lang="fr">' + esc(t.parts.limitations) + "</div>", true);
+    if (t.guidance) html += panel("guidance", "Usage guidance", "declared", guidancePanel(t.guidance), true);
+    var reading = L.metricsFor(data, id);
+    if (reading.length) html += panel("metrics", "Metrics", plural(reading.length, "metric") + " declared, not computed", '<div class="inner">' + METRICS_NOTE + "</div>" + metricItems(reading), true);
     var potential = count("pii_potential");
     html += panel("columns", "Columns", plural(t.cols.length, "column") + ", " + count("pii") + " direct PII, " + count("pseudonymized") + " pseudonymised" + (potential ? ", " + potential + " potential" : ""), columnsTable(id), true);
     /* ---------- Data quality : regles et SLA declarees dans le contrat, jamais executes ici. ---------- */
@@ -1014,13 +1137,13 @@
     document.querySelector(".bar").hidden = vitrine;
     $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
     /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
-    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
+    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" && state.view !== "metrics" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
 
     var tree = $("tree");
     var treeScroll = tree.scrollTop;
     /* La barre de gauche s'affiche sur les pages contrat et sur le registre. */
-    tree.hidden = denied || !(state.model || state.view === "contracts");
+    tree.hidden = denied || state.view === "metrics" || !(state.model || state.view === "contracts");
     if (!tree.hidden) {
       var list = shown();
       var layerIds = L.layersOf(data);
@@ -1074,6 +1197,8 @@
     } else if (state.view === "ai") {
       main.innerHTML = '<div class="page"><h1>AI view</h1><label for="ask">Your question about the contracts</label><textarea id="ask" rows="3">' + esc(ui.ask) + "</textarea><p>" + button("primary", "ask", ui.asking ? "Asking…" : "Ask") + "</p>" +
         aiResult() + "</div>";
+    } else if (state.view === "metrics") {
+      main.innerHTML = metricsView();
     } else if (state.view === "search") {
       main.innerHTML = searchView();
     } else if (state.view === "home") {
@@ -1086,7 +1211,7 @@
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
-    if (state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
+    if (state.view === "metrics" || state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
     document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
@@ -1109,7 +1234,16 @@
     },
     view: function (el) { go({ view: el.dataset.view }); },
     tree: function () { ui.tree = !ui.tree; render(); },
-    open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
+    open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || state.view === "metrics" || !state.model ? "info" : state.view }); },
+    metric: function (el) {
+      var key = el.dataset.metric;
+      var m = data.metrics.filter(function (x) { return L.metricKey(x) === key; })[0];
+      var dims = m && m.compose ? data.composer[m.compose].dims : [];
+      var date = dims.filter(function (d) { return /^date/i.test(d.t); })[0];
+      var patch = L.selection(data, [key], date ? [date.n] : []);
+      patch.view = "metrics"; patch.metric = key; patch.column = null;
+      go(patch);
+    },
     /* Une couche du bloc « Personal data along the lineage » ouvre le registre reduit a elle. */
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
@@ -1181,6 +1315,15 @@
     closequery: function () { $("query").close(); },
     copysql: function () { copy($("sql").textContent, "sqlcopied", "Query copied"); },
     copylink: function () { copy(location.href, "copied", "Link copied"); },
+    usemetric: function (el) {
+      var picked = (state.pick || []).filter(function (k) { return k !== el.dataset.metric; });
+      var next = L.selection(data, [el.dataset.metric].concat(picked), state.by, state.grain, state.where, state.is);
+      if (next.pick.length === 1) next = L.selection(data, next.pick);
+      go(next, true);
+      $("composer").scrollIntoView();
+      focusOn("q-pick-" + el.dataset.metric);
+    },
+    copycomposed: function () { copy(L.composeSql(data, composed()), "composed", "Query copied"); },
     copyid: function (el) { copy(el.dataset.fqn, "idcopied", "Table ID copied"); },
     ask: function () {
       ui.ask = $("ask").value;
@@ -1212,7 +1355,7 @@
     var el = event.target.closest("[data-do]");
     if (!el || !actions[el.dataset.do]) return;
     var main = $("main");
-    var before = state.view + "|" + state.model;
+    var before = state.view + "|" + state.model + "|" + state.metric;
     var id = el.id, model = el.dataset.model;
     actions[el.dataset.do](el);
     /* Le declencheur, detruit par le re-rendu, laissait le focus au body. Ordre de restitution :
@@ -1220,7 +1363,7 @@
     var focused = document.activeElement;
     if (focused && focused !== document.body && focused.isConnected) return;
     if (id) { var again = document.getElementById(id); if (again) { again.focus(); return; } }
-    if (state.view + "|" + state.model !== before) {
+    if (state.view + "|" + state.model + "|" + state.metric !== before) {
       var head = main.querySelector("h1") || document.getElementById("results-title");
       if (head) { head.setAttribute("tabindex", "-1"); head.focus(); return; }
     }
@@ -1302,6 +1445,19 @@
       $("search").focus();
     }
     $("search").select();
+  });
+  document.addEventListener("change", function (event) {
+    var kind = event.target.dataset && event.target.dataset.compose;
+    if (!kind) return;
+    var value = event.target.value, id = event.target.id;
+    var next = { pick: composed().pick || [], by: state.by || [], grain: state.grain, where: state.where, is: state.is };
+    if (kind === "pick" || kind === "by") next[kind] = next[kind].filter(function (v) { return v !== value; }).concat(event.target.checked ? [value] : []);
+    else next[kind] = value;
+    if (kind === "where") next.is = "";
+    var patch = L.selection(data, next.pick, next.by, next.grain, next.where, next.is);
+    patch.metric = state.metric;
+    go(patch, true);
+    focusOn(id);
   });
   document.addEventListener("change", function (event) {
     var name = event.target.dataset && event.target.dataset.facet;
