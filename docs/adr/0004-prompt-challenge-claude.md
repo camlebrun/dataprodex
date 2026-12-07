@@ -1,102 +1,103 @@
-# Mandat de challenge — le BESOIN de la couche KPI (à donner à Claude Code)
+# Mandat de challenge — le PORTEUR de la couche KPI, puis le besoin (à donner à Claude Code)
 
-Dépôt : `dataprodex` — branche : `feat/odps-fiche-produit-kpi`. Mission : **challenger le
-besoin, pas refaire l'architecture**. Tu es un produit/platform senior, mandaté comme
-contradicteur. Le propriétaire a posé le cadre et il n'est pas challengeable ici :
+Dépôt : `dataprodex` — branche : `feat/odps-fiche-produit-kpi`. Mission : **trancher par
+l'attaque**. Tu es un produit/platform senior, mandaté comme contradicteur. Le propriétaire
+n'a **pas** choisi le porteur de la couche KPI : ce mandat est ta saisine, point 1 en tête.
+Aucune politesse, aucun rubber-stamping : si une option gagne, elle gagne sur des preuves.
 
-- **ODCS est le socle** (décision du propriétaire, 2026-12-07) ;
-- **ODPS v4.1 porte la couche KPI** (ADR-0004 accepté) ; Ossie = adaptateur de lecture futur ;
-  format maison interdit ;
-- **Créer une couche KPI est le point obligatoire de la première phase.**
+## Le cadre (fixe, non challengeable)
 
-Ce cadre posé, ton travail est d'attaquer **le besoin que cette couche prétend servir** —
-parce qu'un point obligatoire construit sur un besoin mal prouvé donne un produit riche que
-personne n'ouvre. Si le besoin est réel, dis quelle version minimale il justifie ; s'il est
-spéculatif, dis-le frontalement et propose le moyen le moins cher de le prouver ou de le tuer.
-Aucune politesse, aucun rubber-stamping.
+- **ODCS est le socle** (décision du propriétaire, 2026-12-07) — la table, les colonnes, le
+  lineage, la classification ; les extensions passent par `customProperties[].vendor`
+  (RFC-0035) ; le format maison est interdit.
+- **Créer une couche KPI est le point obligatoire de la première phase** : rendre lisible
+  « quelle promesse, quels produits y contribuent, à quelles conditions » — registre de
+  promesses déclarées, jamais un bilan de performance (aucune mesure, aucune jauge, aucun
+  « achieved »).
+- Sur le positionnement « data platform self-serve / data catalogue » : on doit avoir des
+  **éléments concrets**, mais rien n'est encore gravé — ta mission inclut de dire lesquels
+  il faut réunir et lesquels sont encore introuvables.
 
-## Le besoin tel que le dépôt le déclare
+## POINT 1 — le porteur : ODPS 4.1, Ossie, les deux, ou autre ?
 
-D'après `PRODUCT.md`, `docs/adr/0003-fiche-produit-odps-marketplace.md` (§ 3, philosophie
-produit) et la spec `.kiro/specs/odps-fiche-produit-kpi/requirements.md` (Req. 3, 4, 5) :
+C'est **la première question**, avant toute autre. L'ADR-0004
+(`docs/adr/0004-couche-kpi-odps-ossie.md`, **Proposé**, pas accepté) argumente l'option
+« ODPS porteur + Ossie adaptateur de lecture ». Attaque-la à armes égales avec ses
+concurrentes — aucune n'a de préséance :
 
-- le décideur métier doit lire « quelle promesse, quels produits y contribuent, à quelles
-  conditions » — la couche KPI rend **la redevabilité lisible** ;
-- c'est un **registre de promesses déclarées, jamais un bilan de performance** (aucune mesure,
-  aucune jauge, aucun « achieved ») ;
-- livré en trois surfaces : axe `?group=kpi` du registre, section `productStrategy` de la
-  fiche produit, tableau de bord `?view=home&as=business`.
+| Option | À attaquer avec |
+|---|---|
+| **ODPS 4.1 porteur** (`productStrategy` : `contributesToKPI`, `productKPIs`, objectifs, statut) | Est-ce un coin mort que personne n'implémente ? Qui, dans le paysage, expose réellement `contributesToKPI` ? Si personne : la couche KPI serait un format maison déguisé en standard. Vérifie aussi : le roll-up par `contributesToKPI.id` a-t-il un équivalent ailleurs ? |
+| **Ossie porteur** (modèle sémantique : métriques au calcul explicite, dimensions, joins) | Vérifie ce que la spec porte **réellement** (qualité par colonne, SLA, serveurs, équipe, lineage déclarée, prix, promesse/produit). Ossie a-t-il seulement une notion de « produit » ou de « contribue à » ? À 0.1.1 avec schéma « sujet à changement », quel est le coût réel d'un cœur couplé — et de celui d'un adaptateur isolé ? |
+| **Les deux, chacun son rôle** (ODPS = l'offre et la promesse ; Ossie = la définition des métriques) | Qui du coup maintient quoi : deux fichiers par produit, trois demain ? Le principe « marcher chez l'adoptant » survit-il ? La jointure par id suffit-elle à éviter le glossaire-miroir ? |
+| **Autre** (à toi de les trouver : pas de KPI déclarée du tout — juste la fiche produit ; attendre le premier retour adoptant avant de figer ; DCS l'écosystème datacontract-cli…) | L'ADR-0003 et l'ADR-0004 les ont-ils écartées pour de bonnes raisons ou par omission ? |
 
-## Munitions — lis dans cet ordre, tout est dans le dépôt
+Pour chaque option : ce qu'elle perd, ce qu'elle gagne, ce qui la tue. Le tableau de
+l'ADR-0004 (« ce que chaque spécification porte ») est un point de départ, **pas une
+preuve** : vérifie chaque case contre les specs et le dépôt (le schéma ODCS local est dans
+`schema/odcs-v3.2.0.schema.json`). Attaque aussi l'argument-mère de l'ADR-0004 — « un
+catalogue n'est pas un moteur sémantique » — c'est une affirmation, pas une preuve :
+Atlan et Collibra portent leurs KPI au glossaire, OpenMetadata a une entité metrics ;
+sont-ils dans le mauvais, et pourquoi leur choix ne s'applique pas à nous ?
 
-1. `AGENTS.md` et `PRODUCT.md` — principes fondateurs, **surtout « Evidence on Hand »** :
-   aucun adoptant, aucun témoignage, aucune mesure d'usage ; les « juges » des specs sont des
-   agents simulés, pas des utilisateurs.
-2. `docs/adr/0004-couche-kpi-odps-ossie.md` (accepté) et
-   `docs/adr/0004-prompt-challenge-claude.md` se lit comme trace des décisions déjà
-   challengées (socle, porteur, Ossie) — contexte fixe pour toi.
-3. `docs/adr/0003-fiche-produit-odps-marketplace.md` — la décision-mère, sa philosophie
-   (« la marketplace déclare, elle ne facture pas »), les lots 0–5 et leur coût.
-4. `.kiro/specs/odps-fiche-produit-kpi/` — `requirements.md`, `design.md` (« Open decisions »
-   D1–D4), `tasks.md`.
-5. `docs/adr/0003-maquette-v2.html` + `docs/adr/0003-captures/` — les écrans déjà validés au
-   rendu réel : ce qui est construit et démontrable aujourd'hui.
-6. `docs/adr/0003-personas.md` — les personas P1–P6, dont P3 (décideur métier) et P4
-   (adoptant) : les seuls « utilisateurs » dont on dispose.
-7. Le code : `tools/catalog_v2/logic.js`, `app.js`, et le corpus `example/` — la matière
-   réelle d'un adoptant.
+## POINT 2 — le besoin
 
-## Attaques attendues — cherche au minimum ces lignes, et d'autres si tu les vois
+La couche KPI est obligatoire, mais son besoin doit être éprouvé, pas décrété :
 
-- **Le besoin est-il prouvé ou spéculatif ?** Le persona P3 est documenté dans `PRODUCT.md`,
-  mais aucun utilisateur réel n'a jamais rien demandé (`Evidence on Hand` est explicite).
-  Le besoin vient-il de quelque part d'autre que de la conviction de l'équipe ? Quelle est
-  la falsification la moins chère : une question dans la démo publique, une issue ouverte,
-  un échange avec une équipe data cible ?
-- **Le besoin du marché s'applique-t-il à notre audience ?** Les marketplaces et KPI se
-  vendent (DataGalaxy, Atlan, Collibra) — à des acheteurs d'outils payants. L'audience de
-  dataprodex, ce sont des équipes data qui ont des contrats et pas de budget plateforme :
-  leur demande-t-on jamais une couche KPI, ou leur demande-t-on un catalogue lisible ?
-  Le besoin KPI est-il un besoin du *lecteur* ou un besoin du *vendeur d'outil* ?
-- **Le point obligatoire justifie-t-il l'étendue des lots 1–5 ?** Attaque la scope, ligne par
-  ligne : axe `?group=kpi` du registre et de l'arbre ; section `productStrategy` de la fiche ;
-  tableau de bord métier avec les questions de flux ; troisième profil `business` ; roll-up
-  multi-contributeurs ; vitrine à trois boutons. Pour le besoin tel que déclaré, quel
-  sous-ensemble est **noyau dur** et quel sous-ensemble est **enrichissement reportable** ?
-  Si tu ne devais garder que ce qui sert le besoin, que coupes-tu ?
-- **Redevabilité ou théâtre déclaratif ?** La couche KPI affiche des promesses non vérifiées
-  (`calculation` texte, contribution déclarée, aucun contrôle). Est-ce que ça informe
-  réellement le décideur, ou est-ce que ça fabrique une impression de gouvernance — un
-  « greenwashing déclaratif » — contraire au principe « ne jamais rassurer à tort » ? La
-  mention à l'écran suffit-elle ? Le steward doit-il auditer les stratégies manquantes ?
-- **Le coût du besoin** : lots 1–5 = un validateur ODPS (K001–K007), des sidecars par
-  produit, trois surfaces UI, un troisième profil, une vitrine refaite. Que prouve-t-on en
-  le construisant entier plutôt qu'en livrant le noyau et en mesurant si quelqu'un l'ouvre ?
-- **Les options absentes** : fake door sur la démo (l'écran existe mais vide, on compte les
-  clics — non, le site est statique sans tracking : alors quoi ?) ; fiche produit seule
-  (section stratégie, sans axe ni dashboard) ; attente du premier retour adoptant avant le
-  roll-up. L'ADR et la spec les ont-ils écartées pour de bonnes raisons ou par omission ?
+- Le persona P3 (décideur métier) est documenté dans `PRODUCT.md`, mais `Evidence on Hand`
+  est explicite : aucun adoptant, aucun témoignage, aucune mesure d'usage ; les « juges »
+  des specs sont des agents simulés. Le besoin est-il réel, transmissible du marché
+  (DataGalaxy, Atlan, Collibra vendent ça — à d'autres acheteurs), ou spéculatif ?
+- **Redevabilité ou théâtre déclaratif** : des promesses non vérifiées (`calculation`
+  texte, contribution déclarée, aucun contrôle), est-ce que ça informe le décideur ou
+  fabrique une impression de gouvernance contraire à « ne jamais rassurer à tort » ?
+- Quels **éléments** faut-il réunir pour le positionnement « data platform self-serve /
+  data catalogue », et lesquels manquent aujourd'hui ?
+
+## POINT 3 — la version minimale du point obligatoire
+
+Sachant que la couche KPI se construit, attaque la scope des lots 1–5 (`.kiro/specs/`
+`tasks.md`) ligne par ligne : axe `?group=kpi` du registre et de l'arbre, section
+`productStrategy` de la fiche, tableau de bord métier, troisième profil `business`,
+roll-up multi-contributeurs, vitrine à trois boutons. Pour le besoin tel que prouvé au
+point 2 : quel sous-ensemble est **noyau dur**, quel est **reportable** ? Que coupes-tu ?
+
+## Munitions — lis dans cet ordre
+
+1. `AGENTS.md` et `PRODUCT.md` — principes fondateurs, « Evidence on Hand », publics.
+2. `docs/adr/0004-couche-kpi-odps-ossie.md` — **Proposé** : la proposition à attaquer en
+   premier, avec son tableau comparatif et ses références.
+3. `docs/adr/0003-fiche-produit-odps-marketplace.md` — la décision-mère (sidecar ODPS,
+   garde-fous K001–K007, deux angles morts assumés).
+4. `.kiro/specs/odps-fiche-produit-kpi/` — `requirements.md`, `design.md` (« Open
+   decisions » D1–D4), `tasks.md` (lots 0–5).
+5. `docs/adr/0003-maquette-v2.html` + `docs/adr/0003-captures/` + `docs/adr/0003-personas.md`
+   — les écrans et personas déjà validés.
+6. `schema/odcs-v3.2.0.schema.json` — le standard ODCS lu tel quel ; et le code :
+   `tools/catalog_v2/logic.js`, `app.js`, le corpus `example/`.
 
 ## Règles du contradicteur
 
-- Chaque affirmation : chemin de fichier (et ligne si tu peux). Sépare les **faits** (dépôt,
-  sources publiques) des **opinions** (tes jugements) — jamais mélangés.
-- Le cadre (socle ODCS, porteur ODPS, Ossie lecture, point obligatoire) n'est pas re-discuté :
-  attaquer le besoin et l'étendue, pas les décisions déjà tranchées — sauf si le besoin
-  lui-même rend une décision absurde : alors dis-le comme attaque explicite avec l'évidence.
-- Steelman la version la plus forte de chaque ligne défendue par le dépôt avant de la
-  critiquer. Si une attaque dépend d'un fait que le dépôt ne prouve pas, marque-le « à
-  vérifier » avec la source — n'invente rien.
+- Chaque affirmation : chemin de fichier (et ligne si tu peux). Sépare les **faits**
+  (dépôt, specs publiées, sources officielles) des **opinions** (tes jugements) — jamais
+  mélangés.
+- Steelman chaque option avant de la critiquer ; aucune paille.
+- Si une attaque dépend d'un fait que le dépôt ne prouve pas, marque-le « à vérifier » avec
+  la source à consulter — n'invente rien.
+- Le cadre (socle ODCS, point obligatoire) n'est pas re-discuté — sauf si ton attaque du
+  point 1 rend une pièce du cadre absurde : dis-le alors comme attaque explicite.
 
 ## Livrable attendu
 
-1. Un tableau **Constat / Gravité (bloquante, majeure, mineure) / Recommandation** — une
+1. **Un verdict sur le porteur** : ODPS 4.1, Ossie, les deux, ou autre — avec, pour chaque
+   option écartée, ce qui l'a tuée ; et pour l'option retenue, ce qui la fragilise encore.
+2. **Un verdict sur le besoin** : prouvé / prouvable à bas coût / spéculatif — et la liste
+   des éléments à réunir pour le positionnement, avec ceux qui manquent.
+3. Un tableau **Constat / Gravité (bloquante, majeure, mineure) / Recommandation** — une
    ligne par attaque, y compris celles qui échouent (avec pourquoi elles échouent).
-2. Un verdict sur le besoin : **prouvé / prouvable à bas coût / spéculatif** — et, dans tous
-   les cas, **la version minimale de la couche KPI** que le besoin justifie : la liste exacte
-   de ce qu'on garde et de ce qu'on reporte dans les lots 1–5, sachant que le point
-   « couche KPI » reste obligatoire.
-3. La liste des preuves à collecter, classées par coût croissant, qui trancheraient le besoin
-   (et qui les collecte, où).
-4. Une section « ce qui a failli me convaincre » : l'attaque la plus proche de réussir, et
-   ce qui l'a arrêtée.
+4. La **version minimale** de la couche KPI que ton verdict justifie : ce qu'on garde et
+   ce qu'on reporte dans les lots 1–5.
+5. Les preuves à collecter, classées par coût croissant, qui trancheraient tes points
+   ouverts (et qui les collecte, où).
+6. Une section « ce qui a failli me convaincre » : l'attaque la plus proche de réussir,
+   et ce qui l'a arrêtée.

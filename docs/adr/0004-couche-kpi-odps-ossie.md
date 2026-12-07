@@ -1,7 +1,10 @@
-# ADR-0004 — La couche KPI reste portée par ODPS ; Apache Ossie est un adaptateur de lecture, jamais un domicile
+# ADR-0004 — Le porteur de la couche KPI : proposition (ODPS), à trancher par le challenge
 
-- **Statut** : Accepté (2026-12-07, après discussion et refus de la première rédaction :
-  option A durcie par le cadre « un catalogue n'est pas un moteur sémantique »)
+- **Statut** : **Proposé** — le propriétaire n'a **pas** choisi : ODPS 4.1, ou Ossie, ou les
+  deux, ou une autre voie sont tous vivants. Ce document argumente l'option A (ODPS porteur,
+  Ossie adaptateur de lecture) ; le mandat `docs/adr/0004-prompt-challenge-claude.md`
+  l'attaque en premier, à armes égales avec les alternatives. Le choix sera acté sur le
+  verdict du challenge, pas sur la force de cette rédaction.
 - **Date** : 2026-12-07
 - **Portée** : ADR-0003 (référencé, ses lots 1–5 inchangés), jointure Ossie (lot futur,
   non décidé ici), `docs/product/` (paysage à trois standards), veille Ossie
