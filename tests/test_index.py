@@ -69,15 +69,15 @@ def test_l023_detecte_un_index_obsolete(tmp_path):
     (tmp_path / "contracts-index.yaml").write_text(stale, encoding="utf-8")
     # check_index lit root/contracts-index.yaml : on simule via un root piégé
     import shutil
-    for name in ("contracts", "docs"):
-        shutil.copytree(ROOT / name, tmp_path / name)
+    shutil.copytree(ROOT / "example", tmp_path / "contracts")
+    shutil.copytree(ROOT / "docs", tmp_path / "docs")
     errs = vl.check_index(tmp_path)
     assert len(errs) == 1 and errs[0].code == "L023"
 
 
 def test_flux_non_declare_rejete(tmp_path):
     import shutil
-    shutil.copytree(ROOT / "contracts", tmp_path / "contracts")
+    shutil.copytree(ROOT / "example", tmp_path / "contracts")
     shutil.copytree(ROOT / "docs", tmp_path / "docs")
     # supprime le flux "sales" de la déclaration : les contrats customer/sales deviennent invalides
     flows = (tmp_path / "docs" / "flows.yaml").read_text(encoding="utf-8")

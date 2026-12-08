@@ -4,7 +4,7 @@
 // La vue Trace est l'outil du steward : sans as=steward (profil analyste par défaut),
 // elle sert le même 404. Le front ajoute as=steward aux URL de Trace pour les stewards.
 const ASSETS = new Set(["/", "/index.html", "/brand", "/brand.html", "/app.css", "/app.js", "/catalog.js", "/catalog.json", "/favicon.svg", "/logic.js", "/search.js"]);
-const VIEWS = new Set(["info", "lineage", "trace", "ai", "search", "contracts"]);
+const VIEWS = new Set(["info", "lineage", "trace", "ai", "search", "contracts", "metrics"]);
 
 async function notFound(context) {
   try {

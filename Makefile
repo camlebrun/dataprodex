@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve golden ci
+.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish preview serve golden ci metrics-check
 
 install:
 	python3 -m venv $(VENV)
@@ -37,6 +37,11 @@ ci: check test golden
 # Gate de qualite du build (ADR-0001) : determinisme, coherence du dist, fraicheur de l'index.
 golden: venv
 	PYTHONPATH=$(CURDIR) $(PYTHON) tools/check_golden.py
+
+# Doublons de definitions de metriques (Req. 12) : sortie JSON deterministe, code non nul
+# si un doublon est trouve — une CI d'adoptant peut bloquer dessus. Comparaison de texte.
+metrics-check: venv
+	PYTHONPATH=$(CURDIR) $(PYTHON) tools/metrics_check.py $(ARGS)
 
 # Controle pendant la construction du repo (decompte desactive).
 check-wip: venv
@@ -89,6 +94,11 @@ single: catalog
 # Publie sur Cloudflare Pages (projet dataprodex, voir wrangler.jsonc ; necessite wrangler login).
 publish: catalog
 	cd dist/catalog-v2 && wrangler pages deploy . --project-name dataprodex --branch main
+
+# Apercu Cloudflare Pages de la branche courante (hors main) : https://<branche-slugifiee>.dataprodex.pages.dev
+# BRANCH=xxx pour etiqueter autrement. Redeployer remplace l'apercu ; la vue IA y fonctionne aussi.
+preview: catalog
+	cd dist/catalog-v2 && wrangler pages deploy . --project-name dataprodex --branch $(or $(BRANCH),$(shell git branch --show-current))
 
 # Sert le catalogue genere en local : http://127.0.0.1:8080
 serve: catalog

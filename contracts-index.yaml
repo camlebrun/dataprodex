@@ -15,7 +15,7 @@ contracts:
   name: core__ad_spend
   domain: marketing
   layer: core
-  path: contracts/core/core__ad_spend.odcs.yaml
+  path: example/core/core__ad_spend.odcs.yaml
   reads:
   - raw__ad_spend__googleads
   - raw__ad_spend__metaads
@@ -26,7 +26,7 @@ contracts:
   name: core__campaigns
   domain: marketing
   layer: core
-  path: contracts/core/core__campaigns.odcs.yaml
+  path: example/core/core__campaigns.odcs.yaml
   reads:
   - raw__campaigns__googleads
   - raw__campaigns__metaads
@@ -37,7 +37,7 @@ contracts:
   name: core__customers
   domain: sales
   layer: core
-  path: contracts/core/core__customers.odcs.yaml
+  path: example/core/core__customers.odcs.yaml
   reads:
   - core__sales_events
   - raw__customers__shopify
@@ -49,7 +49,7 @@ contracts:
   name: core__sales_events
   domain: sales
   layer: core
-  path: contracts/core/core__sales_events.odcs.yaml
+  path: example/core/core__sales_events.odcs.yaml
   reads:
   - raw__customers__shopify
   - raw__loyalty_members__pos
@@ -64,7 +64,7 @@ contracts:
   name: core__targets
   domain: finance
   layer: core
-  path: contracts/core/core__targets.odcs.yaml
+  path: example/core/core__targets.odcs.yaml
   reads:
   - raw__targets__finance
   sources:
@@ -73,7 +73,7 @@ contracts:
   name: core__web_events
   domain: web
   layer: core
-  path: contracts/core/core__web_events.odcs.yaml
+  path: example/core/core__web_events.odcs.yaml
   reads:
   - raw__customers__shopify
   - raw__orders__shopify
@@ -86,7 +86,7 @@ contracts:
   name: acquisition_monthly
   domain: acquisition
   layer: customer
-  path: contracts/customer/acquisition/acquisition_monthly.odcs.yaml
+  path: example/customer/acquisition/acquisition_monthly.odcs.yaml
   reads:
   - core__ad_spend
   - core__campaigns
@@ -104,7 +104,7 @@ contracts:
   name: audiences
   domain: audiences
   layer: customer
-  path: contracts/customer/audiences/audiences.odcs.yaml
+  path: example/customer/audiences/audiences.odcs.yaml
   reads:
   - core__customers
   - core__sales_events
@@ -118,7 +118,7 @@ contracts:
   name: comex_monthly
   domain: sales
   layer: customer
-  path: contracts/customer/sales/comex_monthly.odcs.yaml
+  path: example/customer/sales/comex_monthly.odcs.yaml
   reads:
   - core__ad_spend
   - core__sales_events
@@ -134,7 +134,7 @@ contracts:
   name: kpis_monthly
   domain: sales
   layer: customer
-  path: contracts/customer/sales/kpis_monthly.odcs.yaml
+  path: example/customer/sales/kpis_monthly.odcs.yaml
   reads:
   - core__sales_events
   flow: sales
@@ -145,7 +145,7 @@ contracts:
   name: ventes_france_monthly
   domain: sales
   layer: customer
-  path: contracts/customer/sales/ventes_france_monthly.odcs.yaml
+  path: example/customer/sales/ventes_france_monthly.odcs.yaml
   reads:
   - core__sales_events
   - core__targets
@@ -158,91 +158,91 @@ contracts:
   name: raw__targets__finance
   domain: finance
   layer: raw
-  path: contracts/raw/finance/raw__targets__finance.odcs.yaml
+  path: example/raw/finance/raw__targets__finance.odcs.yaml
   source: finance
 - id: raw__pages_views__ga4
   name: raw__pages_views__ga4
   domain: ga4
   layer: raw
-  path: contracts/raw/ga4/raw__pages_views__ga4.odcs.yaml
+  path: example/raw/ga4/raw__pages_views__ga4.odcs.yaml
   source: ga4
 - id: raw__purchases__ga4
   name: raw__purchases__ga4
   domain: ga4
   layer: raw
-  path: contracts/raw/ga4/raw__purchases__ga4.odcs.yaml
+  path: example/raw/ga4/raw__purchases__ga4.odcs.yaml
   source: ga4
 - id: raw__ad_spend__googleads
   name: raw__ad_spend__googleads
   domain: googleads
   layer: raw
-  path: contracts/raw/googleads/raw__ad_spend__googleads.odcs.yaml
+  path: example/raw/googleads/raw__ad_spend__googleads.odcs.yaml
   source: googleads
 - id: raw__campaigns__googleads
   name: raw__campaigns__googleads
   domain: googleads
   layer: raw
-  path: contracts/raw/googleads/raw__campaigns__googleads.odcs.yaml
+  path: example/raw/googleads/raw__campaigns__googleads.odcs.yaml
   source: googleads
 - id: raw__ad_spend__metaads
   name: raw__ad_spend__metaads
   domain: metaads
   layer: raw
-  path: contracts/raw/metaads/raw__ad_spend__metaads.odcs.yaml
+  path: example/raw/metaads/raw__ad_spend__metaads.odcs.yaml
   source: metaads
 - id: raw__campaigns__metaads
   name: raw__campaigns__metaads
   domain: metaads
   layer: raw
-  path: contracts/raw/metaads/raw__campaigns__metaads.odcs.yaml
+  path: example/raw/metaads/raw__campaigns__metaads.odcs.yaml
   source: metaads
 - id: raw__loyalty_members__pos
   name: raw__loyalty_members__pos
   domain: pos
   layer: raw
-  path: contracts/raw/pos/raw__loyalty_members__pos.odcs.yaml
+  path: example/raw/pos/raw__loyalty_members__pos.odcs.yaml
   source: pos
 - id: raw__stores__pos
   name: raw__stores__pos
   domain: pos
   layer: raw
-  path: contracts/raw/pos/raw__stores__pos.odcs.yaml
+  path: example/raw/pos/raw__stores__pos.odcs.yaml
   source: pos
 - id: raw__ticket_lines__pos
   name: raw__ticket_lines__pos
   domain: pos
   layer: raw
-  path: contracts/raw/pos/raw__ticket_lines__pos.odcs.yaml
+  path: example/raw/pos/raw__ticket_lines__pos.odcs.yaml
   source: pos
 - id: raw__tickets__pos
   name: raw__tickets__pos
   domain: pos
   layer: raw
-  path: contracts/raw/pos/raw__tickets__pos.odcs.yaml
+  path: example/raw/pos/raw__tickets__pos.odcs.yaml
   source: pos
 - id: raw__customers__shopify
   name: raw__customers__shopify
   domain: shopify
   layer: raw
-  path: contracts/raw/shopify/raw__customers__shopify.odcs.yaml
+  path: example/raw/shopify/raw__customers__shopify.odcs.yaml
   source: shopify
 - id: raw__order_lines__shopify
   name: raw__order_lines__shopify
   domain: shopify
   layer: raw
-  path: contracts/raw/shopify/raw__order_lines__shopify.odcs.yaml
+  path: example/raw/shopify/raw__order_lines__shopify.odcs.yaml
   source: shopify
 - id: raw__orders__shopify
   name: raw__orders__shopify
   domain: shopify
   layer: raw
-  path: contracts/raw/shopify/raw__orders__shopify.odcs.yaml
+  path: example/raw/shopify/raw__orders__shopify.odcs.yaml
   source: shopify
 - id: raw__refunds__shopify
   name: raw__refunds__shopify
   domain: shopify
   layer: raw
-  path: contracts/raw/shopify/raw__refunds__shopify.odcs.yaml
+  path: example/raw/shopify/raw__refunds__shopify.odcs.yaml
   source: shopify
 flows:
 - id: acquisition

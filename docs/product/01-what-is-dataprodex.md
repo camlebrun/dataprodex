@@ -33,6 +33,10 @@ This single principle drives everything else:
   sources), undecided classifications (`TBD`), potential personal data awaiting review.
 - **A seed query** per contract — a starting `SELECT` reflecting the declared structure,
   ready to paste into your database console.
+- **An optional Metrics view** — KPIs declared in semantic model files (Apache Ossie or dbt),
+  each with the table and columns it reads, their classification, and the declared formula.
+  The catalog displays metrics as written; it never computes one, and never composes a
+  variant.
 - **Two home pages, same data**: analysts start from the analysis-ready tables; data
   stewards start from the columns that need review.
 - **Shareable URLs**: every filter, grouping, and view state survives a reload and a copy
@@ -47,6 +51,10 @@ This single principle drives everything else:
   no dbt, no jobs, no data.
 - Not a lineage discovery tool: lineage is declared in the contracts. If the declaration is
   wrong, the catalog shows the wrong thing, faithfully.
+- Not a semantic layer or a query composer: metric formulas are declared in semantic model
+  files and shown as written. The catalog computes no metric, composes no variant, and
+  produces no query for a metric — a variant is another declared metric, reviewed by pull
+  request.
 
 ## Who it is for
 

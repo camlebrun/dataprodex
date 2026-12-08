@@ -13,7 +13,7 @@ dataprodex reads your [ODCS](https://github.com/bitol-io/open-data-contract-stan
 
 ## Documentation
 
-The full product documentation lives in [`docs/product/`](docs/product/README.md): positioning, every concept, a guide per profile (analyst, steward), the pipeline under the hood, and a step-by-step adoption guide.
+The full product documentation lives in [`docs/product/`](docs/product/README.md): positioning, every concept, guides per profile (analyst, steward), the pipeline under the hood, and a step-by-step adoption guide.
 
 - **Using the catalog** — [analyst guide](docs/product/03-analyst-guide.md), [steward guide](docs/product/04-steward-guide.md)
 - **Terms and concepts** — [concepts](docs/product/02-concepts.md)

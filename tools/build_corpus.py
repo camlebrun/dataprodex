@@ -56,6 +56,10 @@ def filter_data(data: dict, keep: set[str], flow: str = "", contract: str = "") 
     used = {mark for table in tables.values() for column in table["cols"]
             for mark in column.get("marks", []) + column.get("missing", [])}
     found = {table["layer"] for table in tables.values()}
+    metrics = [dict(m, downstream=[t for t in m["downstream"] if t in keep]) for m in data.get("metrics", [])
+               if all(d["contract"] in keep for d in m["datasets"])]
+    if "metrics" in data:
+        data = dict(data, metrics=metrics)
     return dict(
         data,
         tables=tables,

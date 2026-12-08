@@ -43,6 +43,33 @@ assert.equal(L.fromSources(graph, []).size, 0);
 assert.equal(L.parseUrl(graph, "?view=lineage&show=potential").show, "potential");
 assert.equal(L.parseUrl(graph, "?view=contracts&show=comex_only").show, "comex_only");
 assert.equal(L.parseUrl(graph, "?view=lineage&show=nope").show, "");
+/* Metriques : vue absente sans modele, URL partageable, hidden hors liste mais joignable. */
+const metric = { model: "m", dataset: "s", name: "net", hidden: true, datasets: [{ name: "s", contract: "core" }] };
+const withMetrics = { ...graph, metrics: [metric] };
+assert.equal(L.parseUrl(graph, "?view=metrics").view, "info");
+assert.equal(L.parseUrl(withMetrics, "?view=metrics&metric=m.s.net").metric, "m.s.net");
+assert.equal(L.parseUrl(withMetrics, "?view=metrics&metric=nope").metric, null);
+assert.equal(L.toUrl(withMetrics, { view: "metrics", metric: "m.s.net" }), "?view=metrics&metric=m.s.net");
+// Anciens liens du composeur : les parametres inconnus sont ignores, la fiche s'ouvre.
+assert.equal(L.toUrl(withMetrics, L.parseUrl(withMetrics, "?view=metrics&metric=m.s.net&by=day&where=kind&is=x")), "?view=metrics&metric=m.s.net");
+assert.deepEqual(L.metricsFor(withMetrics, "core"), []);
+assert.deepEqual(L.metricsFor({ metrics: [{ ...metric, hidden: false }] }, "core").length, 1);
+assert.ok(L.viewsFor(withMetrics, "analyst", false, false).some((v) => v[0] === "metrics"));
+// Modeles tous ecartes (Req. 11) : la vue Metrics reste, elle liste les fichiers ecartes.
+const onlyLeftOut = { ...graph, metrics: [], metricsLeftOut: [{ file: "bad.ossie.yaml", reason: "S001 bad.ossie.yaml: version '0.2.0'" }] };
+assert.equal(L.parseUrl(onlyLeftOut, "?view=metrics").view, "metrics");
+assert.ok(L.viewsFor(onlyLeftOut, "analyst", false, false).some((v) => v[0] === "metrics"));
+// Meme metrique declaree deux fois (dbt et Ossie) : la fiche propose l'autre declaration.
+// Meme nom sur un autre dataset, ou hidden : pas une jumelle.
+const visibleMetric = { ...metric, hidden: false };
+const withTwins = { ...graph, metrics: [
+  visibleMetric,
+  { ...visibleMetric, model: "m2" },
+  { ...visibleMetric, model: "m3", hidden: true },
+  { ...visibleMetric, model: "m4", dataset: "other" },
+] };
+assert.deepEqual(L.twinsFor(withTwins, visibleMetric).map((x) => x.model), ["m2"]);
+assert.deepEqual(L.twinsFor(withTwins, { ...visibleMetric, model: "m2" }).map((x) => x.model), ["m"]);
 assert.equal(L.toUrl(graph, { view: "lineage", show: "c3", source: ["pos"] }), "?view=lineage&source=pos&show=c3");
 assert.equal(L.toUrl(graph, { view: "info", show: "c3" }), "?");
 

@@ -9,7 +9,7 @@ import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from tools.common import resolve_layers
+from tools.common import namespace, qualified, resolve_layers
 from tools.validate_lineage import all_props, custom_prop, load_contracts, schema_objects, sources_of
 
 SCHEMA_VERSION = "odcs-v3.2.0"
@@ -159,8 +159,8 @@ def build_manifest(root: Path) -> dict:
             "nodeType": "source" if c.layer and layers.is_source(c.layer) else "model",
             "materialized": "table",
             "modelType": "unknown",
-            "database": srv.get("project"),
-            "schema": srv.get("dataset"),
+            "database": namespace(srv)[0],
+            "schema": namespace(srv)[1],
             "path": c.rel,
             "description": _text(desc),
             "contractEnforced": True,
@@ -169,7 +169,7 @@ def build_manifest(root: Path) -> dict:
             "refs": [],
             "tags": sorted({*(d.get("tags") or []), f"domain:{d.get('domain')}", f"status:{d.get('status')}", *filters}),
             "columns": columns,
-            "relationName": ".".join(x for x in (srv.get("project"), srv.get("dataset"), table) if x) or None,
+            "relationName": qualified(*namespace(srv), table or "") or None,
             "meta": {k: v for k, v in node_meta.items() if v is not None},
         }
         if model_tests:

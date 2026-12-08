@@ -34,6 +34,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 
 - `make corpus FLOW=<flux>` construit le sous-corpus d'un flux métier : ses produits et tous les contrats qui les alimentent. Les consommateurs hors du flux n'y figurent pas, et la page le dit.
 - Recherche sur contrats, colonnes et descriptions (`/`, `Ctrl+K`), lineage, trace de classification, signaux *Forbidden classification* (non bloquants), regroupement par couche ou par flux métier, requête de départ pour la base de données.
+- Section Metrics facultative (`paths.ossie`) : modèles sémantiques Apache Ossie ou dbt lus tels quels. La fiche dit la table, les colonnes lues et leur classification, la formule déclarée (copiée telle quelle par un bouton), le propriétaire quand dbt le déclare. Le catalogue ne compose, ne découpe et ne filtre aucune métrique : une variante est une autre métrique déclarée, relue par pull request. Un modèle fautif est écarté et signalé (`--strict` pour échouer) ; `make metrics-check` signale les doublons en JSON, comparaison de texte seulement.
 - Trois couches : raw (Sources), core, customer.
 - HTML, CSS et JavaScript sans dépendance ni bundler, générés par Python (3.12+). Pas de backend, pas d'authentification, 0 €/mois pour la démo.
 - La vue IA est optionnelle, éteinte par défaut, et réservée à la démo (elle demande une Pages Function).
@@ -52,6 +53,7 @@ Ce que l'on voit est ce que les contrats disent. Une arête de lineage existe pa
 ## Evidence on Hand
 
 - 26 contrats de démonstration (`contracts/`), enseigne omnicanale fictive (`docs/business-context.md`).
+- Des modèles sémantiques de démonstration (`docs/semantic/` : Ossie `0.3.0.dev0`, YAML dbt 1.12), joints aux tables core : formules déclarées, colonnes lues, aval, propriétaire déclaré côté dbt. La démo déclare volontairement les mêmes métriques deux fois (Ossie et dbt) — choix du propriétaire, contraire à « une seule source par métrique » (ADR-0004) — et la section doublons les affiche. Rien n'a été exécuté sur un projet dbt réel ni sur un entrepôt réel.
 - Fiches d'usage (`docs/use-cases/`), flux (`docs/flows.yaml`), marquages (`docs/markings.yaml`), synonymes (`docs/synonyms.yaml`).
 - Inventaire et limites de la démo : `docs/demo-lot1.md`. Démo publique : https://demo-dataprodex.camillelebrun.fr
 - Aucun adoptant, témoignage, benchmark ni mesure d'usage : ne pas en inventer. Les notes de « juges » dans les specs viennent d'agents simulés, pas d'utilisateurs.

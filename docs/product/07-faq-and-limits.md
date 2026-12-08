@@ -16,10 +16,16 @@ that list, then the answers to the questions that come up most.
 > - **It writes nothing.** No write action exists in the interface; every correction goes
 >   through the contract, by pull request, then a rebuild.
 > - **It computes no data.** The seed query reflects the declared structure; the real values
->   live in the database.
+>   live in the database. Metric formulas are displayed as declared, never executed.
+> - **It composes no metric variant.** No screen splits, filters, or re-grains a metric, and
+>   none produces a query for one. Someone can always write their own in the warehouse —
+>   the catalog does not see it.
 > - **It verifies nothing against reality.** No conformity check against the real tables;
 >   SQL expressions are shape-validated, never parsed or executed (see the demo's known
 >   limits in [`docs/demo-lot1.md`](../demo-lot1.md)).
+> - **The metric layer has not been tried on a real dbt project or a real warehouse.** The
+>   formats are read from their documentation and schemas; no pipeline, no warehouse was
+>   ever connected.
 
 ## FAQ
 
@@ -102,6 +108,28 @@ is a default, not a law.
 The catalog makes no network call at all. The only exception is the optional AI view, which
 sends the question you type to the demo function `/api/ask`; it is off by default, demo-only,
 password-guarded and rate-limited. If it is not on your deployment, nothing leaves the page.
+
+</details>
+
+<details>
+<summary><strong>Where does a metric's formula come from, and who owns it?</strong></summary>
+
+From the semantic model files under `paths.ossie` — Apache Ossie or dbt — displayed as
+written and copied unchanged by *Copy formula*. The owner appears only when dbt declares
+`config.meta.owner`; otherwise the page says "not declared" (never the contract's team).
+Nothing is computed, and the catalog composes no variant: a new definition is a pull
+request on those files.
+
+</details>
+
+<details>
+<summary><strong>The Metrics page lists duplicates. Are they really the same metric?</strong></summary>
+
+Not necessarily. The findings come from **text comparison only**: same name or label with
+different expressions, or the same compiled expression over the same columns under
+different names. Equivalent calculations written differently are not detected, and
+different-looking texts may still mean the same thing. The check (`make metrics-check`)
+is a review signal for your CI, not a proof.
 
 </details>
 

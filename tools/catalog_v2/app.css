@@ -89,6 +89,12 @@ details.panel>summary span:last-child{font-weight:400}
 .checks li{padding:10px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .checks li:first-child{border-top:0}
 .checks pre{max-width:96ch;margin-bottom:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.cards li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border:1px solid var(--line);border-radius:4px;overflow-wrap:anywhere}
+.cards p{margin:0}
+.cards li>:last-child{margin-top:auto}
+/* Liens des ecrans Metrics : cibles d'au moins 34 px. */
+.metric-links .link,.link[data-do="metric"]{display:inline-flex;align-items:center;min-height:34px}
 details.alert{border:2px solid var(--bad);border-radius:4px;background:var(--bad-bg);color:#6e1022}
 details.alert>summary,div.alert{padding:10px 14px;font-weight:700}
 div.alert{border:2px solid var(--bad);border-radius:4px;background:var(--bad-bg);color:#6e1022;font-weight:400}
