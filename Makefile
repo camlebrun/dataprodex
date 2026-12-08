@@ -2,7 +2,7 @@
 VENV   ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
-.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish serve golden ci metrics-check
+.PHONY: install venv schema lineage lineage-wip check check-wip index config flows markings configs test catalog corpus catalog-open publish preview serve golden ci metrics-check
 
 install:
 	python3 -m venv $(VENV)
@@ -94,6 +94,11 @@ single: catalog
 # Publie sur Cloudflare Pages (projet dataprodex, voir wrangler.jsonc ; necessite wrangler login).
 publish: catalog
 	cd dist/catalog-v2 && wrangler pages deploy . --project-name dataprodex --branch main
+
+# Apercu Cloudflare Pages de la branche courante (hors main) : https://<branche-slugifiee>.dataprodex.pages.dev
+# BRANCH=xxx pour etiqueter autrement. Redeployer remplace l'apercu ; la vue IA y fonctionne aussi.
+preview: catalog
+	cd dist/catalog-v2 && wrangler pages deploy . --project-name dataprodex --branch $(or $(BRANCH),$(shell git branch --show-current))
 
 # Sert le catalogue genere en local : http://127.0.0.1:8080
 serve: catalog
