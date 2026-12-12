@@ -1088,7 +1088,10 @@
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
     if (state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
-    document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
+    /* Un titre par vue (WCAG 2.4.2), le plus distinctif en tete. La fiche garde le nom du contrat seul. */
+    var tab = views.filter(function (v) { return v[0] === state.view; })[0];
+    var heading = state.view === "search" ? "Search" : state.view === "home" ? "Home" : tab && state.view !== "info" ? tab[1] : "";
+    document.title = denied ? "404 — dataprodex" : [heading, state.model, "dataprodex"].filter(Boolean).join(" | ");
   }
 
   function toggleSide(name) {
