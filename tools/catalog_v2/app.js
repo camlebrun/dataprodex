@@ -774,7 +774,7 @@
   function queryDialog(index) {
     var queries = data.tables[state.model].queries;
     var q = queries[index] || queries[0];
-    $("query").innerHTML = '<div class="row spread"><h2>Query ' + esc(state.model) + "</h2>" + button("secondary", "closequery", "Close") + "</div>" +
+    $("query").innerHTML = '<div class="row spread"><h2 id="query-title">Query ' + esc(state.model) + "</h2>" + button("secondary", "closequery", "Close") + "</div>" +
       (queries.length > 1 ? '<p><label>Table <select id="querytable">' + queries.map(function (x, i) { return '<option value="' + i + '"' + (x === q ? " selected" : "") + ">" + esc(x.table) + "</option>"; }).join("") + "</select></label></p>" : "") +
       "<p><strong>" + esc(data.db) + "</strong> " + esc(q.fqn) + "</p>" +
       (flagged(state.model).length ? '<div class="alert" role="status"><strong>' + (demo ? "Demo." : "Forbidden classification.") + "</strong> " + plural(flagged(state.model).length, "column") +
@@ -1256,7 +1256,7 @@
     if (event.target.open && event.target.classList && event.target.classList.contains("menu")) placeMenu(event.target);
   }, true);
   document.addEventListener("change", function (event) {
-    if (event.target.id === "querytable") queryDialog(Number(event.target.value));
+    if (event.target.id === "querytable") { queryDialog(Number(event.target.value)); focusOn("querytable"); }
     if (event.target.name === "show") { var id = event.target.id; go({ show: event.target.value }, true); focusOn(id); announce(); }
   });
   var returnFocus = null;
