@@ -14,6 +14,7 @@ Terms in bold are defined in [02-concepts.md](02-concepts.md).
 - [Finding a table](#finding-a-table)
 - [Reading a contract page](#reading-a-contract-page)
 - [Following lineage](#following-lineage)
+- [Reading a metric](#reading-a-metric)
 - [Grouping and filtering](#grouping-and-filtering)
 - [Settings](#settings)
 - [Sharing what you found](#sharing-what-you-found)
@@ -100,6 +101,23 @@ The **Lineage** view shows the graph of contracts: who reads whom, from sources 
 > The graph is a picture, never the only access path: the same structure is always available
 > in text — the side tree and the register carry it fully. Keyboard navigation works
 > everywhere the mouse does; the graph carries a text equivalent for screen readers.
+
+## Reading a metric
+
+When the adopter configures it, a **Metrics** view lists the KPIs declared in semantic model
+files (Apache Ossie or dbt). Each metric page answers "how is this calculated?":
+
+- the **table** it reads and the exact **columns**, each linked with its classification;
+- the **formula as declared** — *Copy formula* copies it unchanged, and nothing else;
+- the **owner** when dbt declares one, otherwise "not declared";
+- the contract's **cautions** and the table's personal-data columns;
+- the **products downstream** of the columns it reads — which does not mean they use
+  this metric, and the page says so.
+
+> [!IMPORTANT]
+> There is no composer: the catalog never splits, filters, or re-grains a metric, and it
+> produces no query for one. If the metric you need does not exist, it is a new **declared**
+> metric — a pull request on the semantic model files, not a click in the catalog.
 
 ## Grouping and filtering
 

@@ -17,6 +17,7 @@ contract, by pull request.
 - [Forbidden classification signals](#forbidden-classification-signals)
 - [Classification TBD](#classification-tbd)
 - [Diffusion markings](#diffusion-markings)
+- [Metric definitions to review](#metric-definitions-to-review)
 - [Your daily loop, in short](#your-daily-loop-in-short)
 
 ## The steward dashboard: the review lists
@@ -97,6 +98,23 @@ only). Two rules matter for you:
 
 Markings show on register rows and contract pages, and the `?show=<marking>` filter isolates
 them.
+
+## Metric definitions to review
+
+When the Metrics view is configured, two lists are yours to review on its front page:
+
+- **Left out of the build** — semantic model files that were invalid, of an unsupported
+  version, with an ambiguous source or a duplicate name. A faulty file never silently
+  disappears: the build succeeds and names the file and the reason (`--strict` fails the
+  build instead, for a CI that wants it hard).
+- **Possible duplicates** — metrics sharing a name or a label with different expressions,
+  or the same compiled expression over the same columns under different names. The finding
+  is **text comparison only**: equivalent calculations written differently are not
+  detected, and the page says so. `make metrics-check` prints the same findings as JSON
+  and exits non-zero, so your CI can block on them.
+
+Both profiles see the same lists; the fix is always a pull request on the semantic model
+files, never a click in the catalog.
 
 ## Your daily loop, in short
 

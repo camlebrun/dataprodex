@@ -124,7 +124,7 @@ def test_couche_inconnue_l002_et_contrat_libre(tmp_path):
 
 def test_scenario_renommage_core_vers_silver(tmp_path):
     """Le scenario qui cassait tout (66 erreurs) : renommer une couche via la config + le champ."""
-    shutil.copytree(ROOT / "contracts", tmp_path / "contracts")
+    shutil.copytree(ROOT / "example", tmp_path / "contracts")
     (tmp_path / "docs").mkdir()
     shutil.copy(ROOT / "docs" / "flows.yaml", tmp_path / "docs" / "flows.yaml")
     shutil.copy(ROOT / "docs" / "markings.yaml", tmp_path / "docs" / "markings.yaml")

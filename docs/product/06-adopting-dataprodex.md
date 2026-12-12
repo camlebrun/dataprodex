@@ -46,10 +46,16 @@ That creates, each only if absent (`--reset` restores the template):
 | `docs/markings.yaml` | Your diffusion markings vocabulary |
 | `contracts-index.yaml` | Generated; regenerate with `make index`, never edit |
 
-Paths are configurable (`paths.contracts`, `paths.flows`, `paths.markings`): point
-`paths.contracts` at your contracts folder and dataprodex never needs the demo's layout.
+Paths are configurable (`paths.contracts`, `paths.flows`, `paths.markings`, `paths.ossie`):
+point `paths.contracts` at your contracts folder and dataprodex never needs the demo's layout.
 A missing `dataprodex.config.yaml` falls back to built-in defaults;
 `python tools/build_config.py` prints the resolved configuration.
+
+`paths.ossie` is optional: it points at your **semantic model files** (Apache Ossie YAML or
+JSON, or dbt YAML semantic models) and adds the Metrics view. A faulty model never breaks
+your build — it is left out and listed on the Metrics page; `--strict` fails instead if you
+prefer. Add `make metrics-check` to your CI to block duplicate metric definitions (JSON
+output, non-zero exit when it finds any).
 
 ## 3. Declare your layer structure
 

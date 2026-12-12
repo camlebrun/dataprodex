@@ -1,0 +1,201 @@
+# Modèle sémantique dbt (dbt 1.12) : les mêmes définitions que le modèle Ossie central
+# (retail.ossie.yaml), écrites en dbt — choix du propriétaire, demandé pour la démo.
+# Rappel : l'ADR-0004 recommande une seule source par métrique ; la section « Possible
+# duplicates » de la page Metrics montre ces double déclarations, comparaison de texte
+# seulement. Lu sans lancer dbt ; config.schema restreint le rapprochement au dataset core
+# (les miroirs raw portent les mêmes noms physiques).
+models:
+  - name: sales_events
+    description: "Table de faits des ventes et retours, une ligne par événement."
+    semantic_model: {enabled: true}
+    config: {schema: core}
+    agg_time_dimension: event_date
+    columns:
+      - {name: event_id, entity: {type: primary, name: sale_event}}
+      - {name: event_date, granularity: day, dimension: {type: time}}
+      - {name: event_type, dimension: {type: categorical}}
+      - {name: customer_key, entity: {type: foreign, name: customer}}
+    metrics:
+      - name: net_revenue
+        description: "Chiffre d'affaires TTC en euros, retours déduits."
+        type: simple
+        label: Net revenue
+        agg: sum
+        expr: amount_eur
+      - name: gross_sales
+        description: "Montant TTC des ventes, avant retours."
+        type: simple
+        label: Gross sales
+        agg: sum
+        expr: "CASE WHEN event_type = 'sale' THEN amount_eur END"
+      - name: returned_amount
+        description: "Montant TTC des retours, en valeur positive."
+        type: simple
+        label: Returned amount
+        agg: sum
+        expr: "CASE WHEN event_type = 'return' THEN -amount_eur END"
+      - name: return_rate
+        description: "Montant retourné rapporté au montant vendu."
+        type: derived
+        label: Return rate
+        expr: returned_amount / NULLIF(gross_sales, 0)
+        input_metrics: [{name: returned_amount}, {name: gross_sales}]
+      - name: sales_count
+        description: "Ventes, hors retours."
+        type: simple
+        label: Number of sales
+        agg: count_distinct
+        expr: "CASE WHEN event_type = 'sale' THEN event_id END"
+      - name: average_basket
+        description: "Montant TTC moyen d'une vente."
+        type: derived
+        label: Average basket
+        expr: gross_sales / NULLIF(sales_count, 0)
+        input_metrics: [{name: gross_sales}, {name: sales_count}]
+      - name: identified_customers
+        description: "Clients identifiés ayant au moins une vente ou un retour."
+        type: simple
+        label: Identified customers
+        agg: count_distinct
+        expr: customer_key
+      - name: identified_amount
+        description: "Montant des événements rattachés à un client identifié."
+        type: simple
+        label: Identified revenue amount
+        agg: sum
+        expr: "CASE WHEN customer_key IS NOT NULL THEN amount_eur END"
+      - name: identified_share
+        description: "Part du chiffre d'affaires net rattachée à un client identifié."
+        type: derived
+        label: Identified revenue share
+        expr: identified_amount / NULLIF(net_revenue, 0)
+        input_metrics: [{name: identified_amount}, {name: net_revenue}]
+  - name: ad_spend
+    description: "Dépenses publicitaires par jour, plateforme et campagne."
+    semantic_model: {enabled: true}
+    config: {schema: core}
+    agg_time_dimension: spend_date
+    columns:
+      - {name: campaign_id, entity: {type: primary, name: campaign}}
+      - {name: spend_date, granularity: day, dimension: {type: time}}
+      - {name: platform, dimension: {type: categorical}}
+    metrics:
+      - name: ad_spend_eur
+        description: "Dépense publicitaire en euros."
+        type: simple
+        label: Advertising spend
+        agg: sum
+        expr: spend_eur
+      - name: active_campaigns
+        description: "Campagnes ayant une dépense positive."
+        type: simple
+        label: Campaigns with spend
+        agg: count_distinct
+        expr: "CASE WHEN spend_eur > 0 THEN campaign_id END"
+      - name: spend_days
+        description: "Jours ayant au moins une ligne de dépense."
+        type: simple
+        label: Spend days
+        agg: count_distinct
+        expr: spend_date
+      - name: average_daily_spend
+        description: "Dépense moyenne par jour ayant une ligne."
+        type: derived
+        label: Average daily spend
+        expr: ad_spend_eur / NULLIF(spend_days, 0)
+        input_metrics: [{name: ad_spend_eur}, {name: spend_days}]
+  - name: web_events
+    description: "Événements web mesurés par GA4."
+    semantic_model: {enabled: true}
+    config: {schema: core}
+    agg_time_dimension: event_at
+    columns:
+      - {name: event_id, entity: {type: primary, name: web_event}}
+      - {name: event_at, granularity: hour, dimension: {type: time}}
+      - {name: event_type, dimension: {type: categorical}}
+      - {name: user_pseudo_id, entity: {type: foreign, name: browser}}
+    metrics:
+      - name: web_purchases
+        description: "Achats mesurés par GA4."
+        type: simple
+        label: Web purchases
+        agg: count_distinct
+        expr: "CASE WHEN event_type = 'purchase' THEN event_id END"
+      - name: page_views
+        description: "Pages vues mesurées par GA4."
+        type: simple
+        label: Page views
+        agg: count
+        expr: "CASE WHEN event_type = 'page_view' THEN 1 END"
+      - name: visitors
+        description: "Navigateurs ou appareils distincts."
+        type: simple
+        label: Visitors
+        agg: count_distinct
+        expr: user_pseudo_id
+      - name: purchases_count
+        description: "Événements d'achat GA4, toutes sessions."
+        type: simple
+        label: Purchase events
+        agg: count
+        expr: "CASE WHEN event_type = 'purchase' THEN 1 END"
+      - name: views_count
+        description: "Consultations produit GA4, toutes sessions."
+        type: simple
+        label: Product view events
+        agg: count
+        expr: "CASE WHEN event_type = 'view_item' THEN 1 END"
+      - name: product_view_to_purchase
+        description: "Achats rapportés aux consultations produit. Ce n'est pas un taux par session."
+        type: derived
+        label: Purchases per product view
+        expr: purchases_count / NULLIF(views_count, 0)
+        input_metrics: [{name: purchases_count}, {name: views_count}]
+  - name: customers
+    description: "Clients identifiés du programme de fidélité."
+    semantic_model: {enabled: true}
+    config: {schema: core}
+    agg_time_dimension: first_sale_date
+    columns:
+      - {name: customer_key, entity: {type: primary, name: customer}}
+      - {name: first_sale_date, granularity: day, dimension: {type: time}}
+    metrics:
+      - name: customers
+        description: "Clients identifiés."
+        type: simple
+        label: Customers
+        agg: count_distinct
+        expr: customer_key
+      - name: consented_customers
+        description: "Clients acceptant le marketing."
+        type: simple
+        label: Marketing consented customers
+        agg: count_distinct
+        expr: "CASE WHEN is_marketing_consented THEN customer_key END"
+  - name: targets
+    description: "Objectifs fictifs mensuels par magasin."
+    semantic_model: {enabled: true}
+    config: {schema: core}
+    agg_time_dimension: month_date
+    columns:
+      - {name: month_date, granularity: month, dimension: {type: time}}
+    metrics:
+      - name: revenue_target
+        description: "Objectif fictif de chiffre d'affaires net, en euros TTC."
+        type: simple
+        label: Revenue target
+        agg: sum
+        expr: revenue_target_amount
+metrics:
+  - name: ad_cost_ratio
+    description: "Dépense publicitaire rapportée au chiffre d'affaires net."
+    type: ratio
+    label: Advertising cost ratio
+    numerator: ad_spend_eur
+    denominator: net_revenue
+  - name: revenue_vs_target
+    description: "Chiffre d'affaires net rapporté à l'objectif fictif."
+    type: ratio
+    label: Revenue against target
+    numerator: net_revenue
+    denominator: revenue_target

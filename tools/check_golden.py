@@ -22,7 +22,7 @@ from tools.common import REPO_ROOT
 
 def _payload(root: Path) -> str:
     return json.dumps(
-        build_data(root, os.environ.get("CATALOG_DB_TYPE") or "bigquery",
+        build_data(root, os.environ.get("CATALOG_DB_TYPE") or "",
                    os.environ.get("CATALOG_DB_CONSOLE_URL") or "", ""),
         ensure_ascii=False, separators=(",", ":"),
     )

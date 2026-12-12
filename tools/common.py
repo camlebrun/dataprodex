@@ -224,7 +224,7 @@ def _validate_paths(data: dict) -> dict:
     paths = data.get("paths", {})
     if not isinstance(paths, dict):
         _fail("paths doit être un objet {contracts: <dossier>, flows: <fichier>}")
-    for key in ("contracts", "flows"):
+    for key in ("contracts", "flows", "ossie"):  # ossie : facultatif, absent de DEFAULT_PATHS
         if key not in paths:
             continue
         value = paths[key]
@@ -234,7 +234,7 @@ def _validate_paths(data: dict) -> dict:
         if p.is_absolute() or ".." in p.parts:
             _fail(f"paths.{key} doit être relatif à la racine du projet, sans '..' (pas {value!r})")
     merged = dict(DEFAULT_PATHS)
-    merged.update({k: v for k, v in paths.items() if k in DEFAULT_PATHS})
+    merged.update({k: v for k, v in paths.items() if k in DEFAULT_PATHS or k == "ossie"})
     return merged
 
 
@@ -420,3 +420,14 @@ def load_flows(root: Path) -> dict[str, dict]:
     if not isinstance(flows, list) or not all(isinstance(f, dict) and isinstance(f.get("id"), str) for f in flows):
         raise SystemExit(f"ERREUR: {path} doit contenir une liste `flows:` d'objets avec un `id`")
     return {f["id"]: {"question": str(f.get("question") or ""), "owner": str(f.get("owner") or "")} for f in flows}
+
+
+def namespace(server: dict) -> tuple[str | None, str | None]:
+    """(base, schema) d'un serveur ODCS. BigQuery dit project/dataset, Databricks catalog/schema,
+    Snowflake et Postgres database/schema ; ClickHouse n'a qu'une base."""
+    return (server.get("project") or server.get("catalog") or server.get("database"),
+            server.get("dataset") or server.get("schema"))
+
+
+def qualified(base: str | None, schema: str | None, table: str) -> str:
+    return ".".join(str(x) for x in (base, schema, table) if x)

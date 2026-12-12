@@ -1,0 +1,123 @@
+version: 0.3.0.dev0
+name: retail
+description: Métriques de démonstration sur les tables core.
+datasets:
+  - name: sales_events
+    source: retail-data-prod.core.sales_events
+    fields:
+      - name: amount_eur
+        expression: {sql: "amount_eur"}
+    metrics:
+      - name: net_revenue
+        display_name: "Net revenue"
+        description: "Chiffre d'affaires TTC en euros, retours déduits."
+        datatype: Decimal
+        expression: {sql: "SUM(amount_eur)"}
+      - name: gross_sales
+        display_name: "Gross sales"
+        description: "Montant TTC des ventes, avant retours."
+        datatype: Decimal
+        expression: {sql: "SUM(CASE WHEN source.event_type = 'sale' THEN source.amount_eur END)"}
+      - name: returned_amount
+        display_name: "Returned amount"
+        description: "Montant TTC des retours, en valeur positive."
+        datatype: Decimal
+        expression: {sql: "SUM(CASE WHEN source.event_type = 'return' THEN -source.amount_eur END)"}
+      - name: return_rate
+        display_name: "Return rate"
+        description: "Montant retourné rapporté au montant vendu."
+        datatype: Float
+        expression: {sql: "SUM(CASE WHEN source.event_type = 'return' THEN -source.amount_eur END) / NULLIF(SUM(CASE WHEN source.event_type = 'sale' THEN source.amount_eur END), 0)"}
+      - name: sales_count
+        display_name: "Number of sales"
+        description: "Ventes, hors retours."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT CASE WHEN source.event_type = 'sale' THEN source.event_id END)"}
+      - name: average_basket
+        display_name: "Average basket"
+        description: "Montant TTC moyen d'une vente."
+        datatype: Decimal
+        expression: {sql: "SUM(CASE WHEN source.event_type = 'sale' THEN source.amount_eur END) / NULLIF(COUNT(DISTINCT CASE WHEN source.event_type = 'sale' THEN source.event_id END), 0)"}
+      - name: identified_customers
+        display_name: "Identified customers"
+        description: "Clients identifiés ayant au moins une vente ou un retour."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT source.customer_key)"}
+      - name: identified_share
+        display_name: "Identified revenue share"
+        description: "Part du chiffre d'affaires net rattachée à un client identifié."
+        datatype: Float
+        expression: {sql: "SUM(CASE WHEN source.customer_key IS NOT NULL THEN source.amount_eur END) / NULLIF(SUM(source.amount_eur), 0)"}
+  - name: ad_spend
+    source: retail-data-prod.core.ad_spend
+    metrics:
+      - name: ad_spend_eur
+        display_name: "Advertising spend"
+        description: "Dépense publicitaire en euros."
+        datatype: Decimal
+        expression: {sql: "SUM(source.spend_eur)"}
+      - name: active_campaigns
+        display_name: "Campaigns with spend"
+        description: "Campagnes ayant une dépense positive."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT CASE WHEN source.spend_eur > 0 THEN source.campaign_id END)"}
+      - name: average_daily_spend
+        display_name: "Average daily spend"
+        description: "Dépense moyenne par jour ayant une ligne."
+        datatype: Decimal
+        expression: {sql: "SUM(source.spend_eur) / NULLIF(COUNT(DISTINCT source.spend_date), 0)"}
+  - name: web_events
+    source: retail-data-prod.core.web_events
+    metrics:
+      - name: web_purchases
+        display_name: "Web purchases"
+        description: "Achats mesurés par GA4."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT CASE WHEN source.event_type = 'purchase' THEN source.event_id END)"}
+      - name: page_views
+        display_name: "Page views"
+        description: "Pages vues mesurées par GA4."
+        datatype: Integer
+        expression: {sql: "COUNT(CASE WHEN source.event_type = 'page_view' THEN 1 END)"}
+      - name: visitors
+        display_name: "Visitors"
+        description: "Navigateurs ou appareils distincts."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT source.user_pseudo_id)"}
+      - name: product_view_to_purchase
+        display_name: "Purchases per product view"
+        description: "Achats rapportés aux consultations produit. Ce n'est pas un taux par session."
+        datatype: Float
+        expression: {sql: "COUNT(CASE WHEN source.event_type = 'purchase' THEN 1 END) / NULLIF(COUNT(CASE WHEN source.event_type = 'view_item' THEN 1 END), 0)"}
+  - name: customers
+    source: retail-data-prod.core.customers
+    metrics:
+      - name: customers
+        display_name: "Customers"
+        description: "Clients identifiés."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT source.customer_key)"}
+      - name: consented_customers
+        display_name: "Marketing consented customers"
+        description: "Clients acceptant le marketing."
+        datatype: Integer
+        expression: {sql: "COUNT(DISTINCT CASE WHEN source.is_marketing_consented THEN source.customer_key END)"}
+  - name: targets
+    source: retail-data-prod.core.targets
+    metrics:
+      - name: revenue_target
+        display_name: "Revenue target"
+        description: "Objectif fictif de chiffre d'affaires net, en euros TTC."
+        datatype: Decimal
+        expression: {sql: "SUM(source.revenue_target_amount)"}
+metrics:
+  - name: ad_cost_ratio
+    display_name: Advertising cost ratio
+    description: Dépense publicitaire rapportée au chiffre d'affaires net.
+    datatype: Float
+    expression: {sql: "AGG(ad_spend.ad_spend_eur) / NULLIF(AGG(sales_events.net_revenue), 0)"}
+  - name: revenue_vs_target
+    display_name: Revenue against target
+    description: Chiffre d'affaires net rapporté à l'objectif fictif.
+    datatype: Float
+    expression: {sql: "AGG(sales_events.net_revenue) / NULLIF(AGG(targets.revenue_target), 0)"}

@@ -436,6 +436,138 @@
     return '<table class="columns"><thead><tr><th scope="col">Column</th><th scope="col">Description</th><th scope="col">Type</th><th scope="col">Sensitivity</th><th scope="col">Comes from</th></tr></thead><tbody>' + body + "</tbody></table>";
   }
 
+  /* Champ ODCS `context` : consignes declarees, que rien ne fait respecter. */
+  function guidancePanel(entries) {
+    return '<div class="inner"><p class="mute">Declared in the contract. Guidance only: nothing enforces it.</p>' + entries.map(function (g) {
+      return (g.object ? "<h3><code>" + esc(g.object) + "</code></h3>" : "") +
+        (g.instructions || "").split("\n").filter(Boolean).map(function (line) { return '<p lang="fr">' + esc(line) + "</p>"; }).join("") +
+        (g.statements.length ? "<h3>Questions</h3><ul>" + g.statements.map(function (s) {
+          return '<li><strong lang="fr">' + esc(s.question) + "</strong>" + (s.answer ? '<div lang="fr">' + esc(s.answer) + "</div>" : '<div class="mute">No answer declared</div>') + "</li>";
+        }).join("") + "</ul>" : "") +
+        (g.constraints.length ? '<h3>Do not</h3><ul lang="fr">' + g.constraints.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "");
+    }).join("") + "</div>";
+  }
+
+  /* ---------- Metriques (Apache Ossie) : declarees, jamais calculees. ---------- */
+  var METRICS_NOTE = '<p class="mute">Declared in the semantic model files. Not computed.</p>';
+  /* Tag du format de declaration : dbt, ou Ossie et sa version. Dit d'ou vient la
+     definition, rien de plus. */
+  function sourceTag(m) { return m.source ? '<span class="mark">' + esc(m.source) + "</span>" : ""; }
+  function metricLink(m) { return button("link", "metric", esc(m.label), attr("metric", L.metricKey(m))); }
+  function metricItems(list) {
+    return '<ul class="checks">' + list.map(function (m) {
+      return "<li><div><strong>" + metricLink(m) + "</strong> " + (m.datatype ? '<span class="mark">' + esc(m.datatype) + "</span>" : "") +
+        " " + sourceTag(m) + (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</div>" +
+        (m.description ? '<div lang="fr">' + esc(m.description) + "</div>" : "") + metricExpression(m) + "</li>";
+    }).join("") + "</ul>";
+  }
+  function metricExpression(m) {
+    return (m.sql ? "<pre>" + esc(m.sql) + "</pre>" : "") + m.dialects.map(function (d) {
+      return '<div class="mute">' + esc(d.dialect) + "</div><pre>" + esc(d.expression) + "</pre>";
+    }).join("");
+  }
+  /* Req. 8.2 : copie l'expression declaree, telle quelle, rien d'autre. Pas d'expression,
+     pas de bouton. Une expression par dialecte a son propre bouton. Aucune requete n'est
+     composee ici : une variante est une autre metrique declaree. */
+  function metricCopy(m) {
+    var exprs = m.sql ? [[m.sql, "Copy formula"]] : [];
+    (m.dialects || []).forEach(function (d) { exprs.push([d.expression, "Copy formula (" + esc(d.dialect) + ")"]); });
+    if (!exprs.length) return "";
+    return '<p class="row">' + exprs.map(function (e) {
+      return button("secondary", "copyformula", e[1], attr("formula", e[0]));
+    }).join("") + '<span id="formulacopied" aria-live="polite"></span></p>';
+  }
+  /* Ce que lit la metrique : table, colonnes, precautions du contrat. Aucune requete n'est composee
+     ni decoupee ici : une variante est une autre metrique declaree. */
+  function metricSource(m) {
+    if (!m.datasets.length) return '<p class="mute">No table referenced.</p>';
+    return m.datasets.map(function (d) {
+      if (!d.contract) return "<p>" + esc(d.name) + ': <span class="mark">Not covered by a contract</span></p>';
+      var t = data.tables[d.contract];
+      var read = t.cols.filter(function (c) { return m.columns.some(function (x) { return x.contract === d.contract && x.column === c.n; }); });
+      var personal = t.cols.filter(function (c) { return (c.pii || []).length; }).map(function (c) { return c.n; });
+      var cautions = (t.guidance || []).reduce(function (all, g) { return all.concat(g.constraints); }, []).concat(t.parts.limitations || [])
+        .map(function (x) { return '<li lang="fr">' + esc(x) + "</li>"; });
+      if (personal.length) cautions.push("<li>Personal data in this table: " + esc(personal.join(", ")) + ". This informs, it protects nothing.</li>");
+      return "<h3><code>" + esc(t.fqn || d.contract) + "</code></h3><p>Contract " + button("link", "open", esc(d.contract), attr("model", d.contract)) + "</p>" +
+        "<ul>" + read.map(function (c) {
+          return "<li>" + button("link", "result", esc(c.n), attr("model", d.contract) + attr("column", c.n)) + (c.c ? ' <span class="mark">' + esc(c.c) + "</span>" : "") + "</li>";
+        }).join("") + "</ul>" + (cautions.length ? "<h4>Cautions from the contract</h4><ul>" + cautions.join("") + "</ul>" : "");
+    }).join("");
+  }
+
+  /* Vue d'ensemble : une carte par metrique, rangee par table lue. */
+  function metricCards() {
+    var all = L.metricsFor(data), groups = {};
+    all.forEach(function (m) {
+      var key = m.datasets.length > 1 ? "Across tables" : (m.datasets[0] && m.datasets[0].contract) || "Not covered by a contract";
+      (groups[key] = groups[key] || []).push(m);
+    });
+    return Object.keys(groups).map(function (key) {
+      return "<h3>" + esc(key) + ' <span class="mute">' + plural(groups[key].length, "metric") + '</span></h3><ul class="cards">' + groups[key].map(function (m) {
+        return "<li><div><strong>" + metricLink(m) + "</strong> " + sourceTag(m) + "</div>" + (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
+          '<p class="mute">' + (m.resolved ? plural(m.columns.length, "column") + " read, " + plural(m.downstream.length, "product") + " downstream" : "Columns and downstream products unknown") + "</p>" +
+          (m.resolved ? "" : '<span class="mark">Columns not fully resolved</span>') + "</li>";
+      }).join("") + "</ul>";
+    }).join("");
+  }
+  function metricsSummary() {
+    var all = L.metricsFor(data), tables = {};
+    all.forEach(function (m) { m.datasets.forEach(function (d) { if (d.contract) tables[d.contract] = true; }); });
+    return "<p><strong>" + plural(all.length, "metric") + "</strong> on " + plural(Object.keys(tables).length, "table") + ".</p>";
+  }
+  /* Modeles ecartes au build (Req. 11) : un modele fautif n'arrete pas le build, il est
+     signale ici ; --strict restaure l'echec. Le message du build reste dans sa langue. */
+  function leftOutSection() {
+    var left = data.metricsLeftOut || [];
+    if (!left.length) return "";
+    return '</section><section><h2>Left out of the build</h2><p class="mute">A faulty model does not stop the build: it is left out and listed here. Run the build with --strict to fail instead.</p><ul>' +
+      left.map(function (x) { return "<li><code>" + esc(x.file) + '</code> <span lang="fr">' + esc(x.reason) + "</span></li>"; }).join("") + "</ul>";
+  }
+  /* Doublons de definitions (Req. 12), compares en texte au build : la comparaison ne prouve
+     pas l'equivalence, la limite est ecrite a cote des constats. */
+  function duplicatesSection() {
+    var dupes = data.metricsDuplicates || [];
+    if (!dupes.length) return "";
+    return '</section><section><h2>Possible duplicates</h2><p class="mute">Text comparison only: equivalent calculations written differently are not detected.</p><ul>' +
+      dupes.map(function (d) {
+        return "<li><strong>" + esc(d.kind) + "</strong><ul>" + d.metrics.map(function (m) {
+          return "<li>" + metricLink({ model: m.model, dataset: m.dataset, name: m.name, label: m.label }) + ' <span class="mute">(' + esc(m.key) + ")</span><pre>" + esc(m.expression) + "</pre></li>";
+        }).join("") + "</ul></li>";
+      }).join("") + "</ul>";
+  }
+
+  function metricsView() {
+    var m = (data.metrics || []).filter(function (x) { return L.metricKey(x) === state.metric; })[0];
+    if (!m) return '<div class="page metric-links"><div><h1>Metrics</h1>' + metricsSummary() + METRICS_NOTE + "</div><section><h2>All metrics</h2>" + metricCards() + leftOutSection() + duplicatesSection() + "</section></div>";
+    var contract = function (id) { return button("link", "open", esc(id), attr("model", id)); };
+    var column = function (c) { return button("link", "result", esc(c.contract + "." + c.column), attr("model", c.contract) + attr("column", c.column)); };
+    var list = function (items, empty) { return items.length ? "<ul>" + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" : '<p class="mute">' + empty + "</p>"; };
+    var computed = !m.resolved ? "<p>Unknown: the columns are not fully resolved.</p>" : !m.computed.length ? '<p class="mute">No aggregated column declared downstream.</p>' :
+      scroller("Columns already aggregated downstream", '<table class="columns"><thead><tr><th scope="col">Column</th><th scope="col">One row is</th><th scope="col">Declared expression</th></tr></thead><tbody>' + m.computed.map(function (c) {
+        return "<tr><td>" + column(c) + '</td><td lang="fr">' + esc(data.tables[c.contract].grain) + "</td><td><code>" + esc(c.expr) + "</code>" +
+          (c.td ? '<div class="mute" lang="fr">' + esc(c.td) + "</div>" : "") + "</td></tr>";
+      }).join("") + "</tbody></table>");
+    return '<div class="page metric-links"><div><p>' + button("link", "view", "All metrics", attr("view", "metrics")) + "</p><h1>" + esc(m.label) + "</h1>" +
+      (m.source ? "<p>" + sourceTag(m) + "</p>" : "") +
+      (L.twinsFor(data, m).length ? '<p><span class="mute">Also declared in:</span> ' +
+        L.twinsFor(data, m).map(function (x) {
+          return button("link", "metric", esc(x.source) + ' <span class="mute">' + esc(x.file) + "</span>",
+                        attr("metric", L.metricKey(x)));
+        }).join(" ") + "</p>" : "") +
+      (m.description ? '<p lang="fr">' + esc(m.description) + "</p>" : "") +
+      '<p><span class="mute">Owner:</span> ' + (m.owner ? "<strong>" + esc(m.owner) + "</strong>" : '<span class="mute">not declared</span>') + "</p>" +
+      metricExpression(m) + metricCopy(m) +
+      (m.code ? panel("metricCode", "Declared code", esc(m.file || m.source), "<pre>" + esc(m.code) + "</pre>", false) : "") +
+      METRICS_NOTE + "</div><section><h2>Reads from</h2>" + metricSource(m) + "</section>" +
+      '<section><h2>Aggregates built from the same data</h2><p class="mute">These columns are not proven equivalent to the metric: filters and grain may differ, and a filter not described in the contract does not appear here.</p>' + computed + "</section>" +
+      panel("metricLineage", "Where it comes from and goes", plural(m.columns.length, "column") + " read", '<div class="inner"><h3>Datasets</h3>' +
+        list(m.datasets.map(function (d) { return esc(d.name) + ": " + (d.contract ? contract(d.contract) : '<span class="mark">Not covered by a contract</span>'); }), "No dataset referenced") +
+        "<h3>Columns read</h3>" + list(m.columns.map(column), "None resolved") +
+        '<h3>Downstream products</h3><p class="mute">Downstream of the columns this metric reads. This does not mean they use this metric.</p>' +
+        (m.resolved || m.downstream.length ? list(m.downstream.map(contract), "None declared") : "<p>Unknown: the columns are not fully resolved.</p>") + "</div>", false) + "</div>";
+  }
+
   function info(id) {
     var t = data.tables[id];
     var bad = flagged(id);
@@ -465,6 +597,9 @@
     }
     if (t.parts.usage) html += panel("usage", "Usage", "", '<div class="inner" lang="fr">' + esc(t.parts.usage) + "</div>", true);
     if (t.parts.limitations) html += panel("limits", "Limitations, read before use", "", '<div class="inner" lang="fr">' + esc(t.parts.limitations) + "</div>", true);
+    if (t.guidance) html += panel("guidance", "Usage guidance", "declared", guidancePanel(t.guidance), true);
+    var reading = L.metricsFor(data, id);
+    if (reading.length) html += panel("metrics", "Metrics", plural(reading.length, "metric") + " declared, not computed", '<div class="inner">' + METRICS_NOTE + "</div>" + metricItems(reading), true);
     var potential = count("pii_potential");
     html += panel("columns", "Columns", plural(t.cols.length, "column") + ", " + count("pii") + " direct PII, " + count("pseudonymized") + " pseudonymised" + (potential ? ", " + potential + " potential" : ""), columnsTable(id), true);
     /* ---------- Data quality : regles et SLA declarees dans le contrat, jamais executes ici. ---------- */
@@ -1014,13 +1149,13 @@
     document.querySelector(".bar").hidden = vitrine;
     $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
     /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
-    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
+    $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" && state.view !== "metrics" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
 
     var tree = $("tree");
     var treeScroll = tree.scrollTop;
     /* La barre de gauche s'affiche sur les pages contrat et sur le registre. */
-    tree.hidden = denied || !(state.model || state.view === "contracts");
+    tree.hidden = denied || state.view === "metrics" || !(state.model || state.view === "contracts");
     if (!tree.hidden) {
       var list = shown();
       var layerIds = L.layersOf(data);
@@ -1074,6 +1209,8 @@
     } else if (state.view === "ai") {
       main.innerHTML = '<div class="page"><h1>AI view</h1><label for="ask">Your question about the contracts</label><textarea id="ask" rows="3">' + esc(ui.ask) + "</textarea><p>" + button("primary", "ask", ui.asking ? "Asking…" : "Ask") + "</p>" +
         aiResult() + "</div>";
+    } else if (state.view === "metrics") {
+      main.innerHTML = metricsView();
     } else if (state.view === "search") {
       main.innerHTML = searchView();
     } else if (state.view === "home") {
@@ -1086,7 +1223,7 @@
     } else {
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
-    if (state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
+    if (state.view === "metrics" || state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
     document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
   }
 
@@ -1109,7 +1246,8 @@
     },
     view: function (el) { go({ view: el.dataset.view }); },
     tree: function () { ui.tree = !ui.tree; render(); },
-    open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || !state.model ? "info" : state.view }); },
+    open: function (el) { ui.tree = false; if (ui.palette) { closePalette(); $("search").blur(); } go({ model: el.dataset.model, column: null, view: state.view === "ai" || state.view === "search" || state.view === "contracts" || state.view === "metrics" || !state.model ? "info" : state.view }); },
+    metric: function (el) { go({ view: "metrics", metric: el.dataset.metric, column: null }); },
     /* Une couche du bloc « Personal data along the lineage » ouvre le registre reduit a elle. */
     layercontracts: function (el) { go({ model: null, column: null, view: "contracts", layer: [el.dataset.layer] }); },
     contracts: function () { go({ model: null, column: null, view: "contracts" }); },
@@ -1182,6 +1320,7 @@
     copysql: function () { copy($("sql").textContent, "sqlcopied", "Query copied"); },
     copylink: function () { copy(location.href, "copied", "Link copied"); },
     copyid: function (el) { copy(el.dataset.fqn, "idcopied", "Table ID copied"); },
+    copyformula: function (el) { copy(el.dataset.formula, "formulacopied", "Formula copied"); },
     ask: function () {
       ui.ask = $("ask").value;
       var question = ui.ask.trim();
@@ -1212,7 +1351,7 @@
     var el = event.target.closest("[data-do]");
     if (!el || !actions[el.dataset.do]) return;
     var main = $("main");
-    var before = state.view + "|" + state.model;
+    var before = state.view + "|" + state.model + "|" + state.metric;
     var id = el.id, model = el.dataset.model;
     actions[el.dataset.do](el);
     /* Le declencheur, detruit par le re-rendu, laissait le focus au body. Ordre de restitution :
@@ -1220,7 +1359,7 @@
     var focused = document.activeElement;
     if (focused && focused !== document.body && focused.isConnected) return;
     if (id) { var again = document.getElementById(id); if (again) { again.focus(); return; } }
-    if (state.view + "|" + state.model !== before) {
+    if (state.view + "|" + state.model + "|" + state.metric !== before) {
       var head = main.querySelector("h1") || document.getElementById("results-title");
       if (head) { head.setAttribute("tabindex", "-1"); head.focus(); return; }
     }

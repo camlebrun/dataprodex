@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Iterator
 
 from tools.common import (
+    namespace,
     CONTRACT_GLOB, REPO_ROOT, Layers, Parsed, contracts_dir, find_contracts, load_flows,
     load_yaml, parse_contracts, resolve_layers,
 )
@@ -278,11 +279,11 @@ def check_metadata(c: Contract, layers: Layers) -> list[Err]:
         errs.append(Err("L013", c.rel, f"domain '{domain}' : champ metier libre en snake_case requis"))
     expected_dataset = layers.dataset(c.layer, c.source) if c.layer else None
     servers = d.get("servers") if isinstance(d.get("servers"), list) else []
-    bq = [s for s in servers if isinstance(s, dict) and s.get("type") == "bigquery"]
-    if not bq:
-        errs.append(Err("L013", c.rel, "servers: au moins un serveur bigquery attendu"))
-    elif expected_dataset is not None and not any(s.get("dataset") == expected_dataset for s in bq):
-        errs.append(Err("L013", c.rel, f"servers: serveur bigquery avec dataset '{expected_dataset}' attendu"))
+    spaces = [namespace(s) for s in servers if isinstance(s, dict) and s.get("type") in WAREHOUSES]
+    if not spaces:
+        errs.append(Err("L013", c.rel, f"servers: au moins un serveur {', '.join(WAREHOUSES)} attendu"))
+    elif expected_dataset is not None and not any((schema or base) == expected_dataset for base, schema in spaces):
+        errs.append(Err("L013", c.rel, f"servers: serveur avec dataset ou schema '{expected_dataset}' attendu"))
     team = d.get("team")
     if not isinstance(team, dict) or team.get("name") != f"team-{domain}":
         errs.append(Err("L013", c.rel, f"team.name doit valoir 'team-{domain}' (objet Team ODCS)"))
@@ -345,7 +346,16 @@ def check_docs(c: Contract) -> list[Err]:
 
 
 PROP_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
-# Suffixes ou prefixes de nom customer imposant un type physique BigQuery (docs/conventions.md, section 3).
+WAREHOUSES = ("bigquery", "snowflake", "postgres", "postgresql", "clickhouse", "databricks")
+# Types equivalents hors BigQuery, compares sans precision : NUMBER(18,2) vaut NUMBER.
+SAME_TYPES = {
+    "snowflake": {"TIMESTAMP": ("TIMESTAMP_NTZ", "TIMESTAMP_TZ", "TIMESTAMP_LTZ"), "NUMERIC": ("NUMBER", "DECIMAL"), "BOOL": ("BOOLEAN",)},
+    "postgres": {"TIMESTAMP": ("TIMESTAMPTZ",), "NUMERIC": ("DECIMAL",), "BOOL": ("BOOLEAN",)},
+    "clickhouse": {"TIMESTAMP": ("DATETIME", "DATETIME64"), "DATE": ("DATE32",), "NUMERIC": ("DECIMAL",), "BOOL": ("BOOLEAN",)},
+    "databricks": {"NUMERIC": ("DECIMAL",), "BOOL": ("BOOLEAN",)},
+}
+SAME_TYPES["postgresql"] = SAME_TYPES["postgres"]
+# Suffixes ou prefixes de nom customer imposant un type physique (docs/conventions.md, section 3).
 CUSTOMER_TYPE_RULES = (
     ("suffix", "_at", ("TIMESTAMP",)),
     ("suffix", "_date", ("DATE",)),
@@ -369,9 +379,12 @@ def check_property_names(c: Contract, layers: Layers) -> list[Err]:
         if (c.layer is not None and not layers.derived(c.layer)) or not p.top:
             continue
         ptype = str(p.node.get("physicalType", "")).upper()
+        servers = c.data.get("servers") or [{}]
+        same = SAME_TYPES.get(servers[0].get("type"), {})
         for kind, token, types in CUSTOMER_TYPE_RULES:
             hit = name.endswith(token) if kind == "suffix" else name.startswith(token)
-            if hit and ptype not in types:
+            allowed = types + tuple(x for t in types for x in same.get(t, ()))
+            if hit and (ptype.split("(")[0].strip() if same else ptype) not in allowed:
                 errs.append(Err("L015", where, f"'{name}' impose physicalType {'/'.join(types)} (trouve '{ptype}')"))
         if name.startswith("meta_") and p.node.get("transformLogic") != "create":
             errs.append(Err("L015", where, f"'{name}' : un champ meta_ est un champ technique en transformLogic create"))

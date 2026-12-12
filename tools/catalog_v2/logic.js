@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VIEWS = ["info", "home", "lineage", "trace", "ai", "search", "contracts"];
+  var VIEWS = ["info", "home", "lineage", "trace", "ai", "search", "contracts", "metrics"];
   var TYPES = ["all", "contracts", "columns"];
   var LAYERS = ["Sources", "Core", "Customer"];
   var LAYER_IDS = ["raw", "core", "customer"];
@@ -131,6 +131,24 @@
     };
   }
 
+  /* Identifiant d'une metrique dans l'URL : modele, dataset si la portee est un dataset, nom. */
+  function metricKey(m) { return [m.model, m.dataset, m.name].filter(Boolean).join("."); }
+  /* Metriques listees (hidden reste joignable par URL), au besoin celles qui lisent un contrat. */
+  function metricsFor(data, model) {
+    return (data.metrics || []).filter(function (m) {
+      return !m.hidden && (!model || m.datasets.some(function (d) { return d.contract === model; }));
+    });
+  }
+  /* La meme metrique declaree dans un autre fichier (dbt ou Ossie) : meme nom, meme dataset.
+     La fiche les propose cote a cote ; un clic change la declaration affichee (URL partageable). */
+  function twinsFor(data, m) {
+    return (data.metrics || []).filter(function (x) {
+      return !x.hidden && x.name === m.name && (x.dataset || null) === (m.dataset || null)
+        && metricKey(x) !== metricKey(m);
+    });
+  }
+
+
   function parseUrl(data, search) {
     var params = new URLSearchParams(search || "");
     if (params.get("view") === "search") return searchState(data, params);
@@ -142,8 +160,12 @@
        vitrine (?as=steward&view=trace) survit ainsi au rechargement et aux liens partages.
        Le garde-fou reste entier : un analyste qui l'ouvre voit la page 404 in-app, et le
        serveur repond 404 sans ?as=steward. */
-    if (VIEWS.indexOf(view) < 0) view = "info";
+    if (VIEWS.indexOf(view) < 0 || (view === "metrics" && !data.metrics)) view = "info";
     var state = { model: model, column: model && column(data, model, name) ? name : null, view: view };
+    if (view === "metrics") {
+      var wanted = params.get("metric");
+      state.metric = data.metrics.some(function (m) { return metricKey(m) === wanted; }) ? wanted : null;
+    }
     /* group absent de l'URL : null, la valeur par defaut (Settings, memoire) est resolue par resolveGroup. */
     state.group = GROUPS.indexOf(params.get("group")) >= 0 ? params.get("group") : null;
     state.source = params.getAll("source").filter(function (v) { return sourcesOf(data).indexOf(v) >= 0; });
@@ -162,6 +184,7 @@
     if (state.model) params.set("model", state.model);
     if (state.column) params.set("column", state.column);
     if (state.view && state.view !== "info") params.set("view", state.view);
+    if (state.view === "metrics" && state.metric) params.set("metric", state.metric);
     if (state.view === "search") {
       if (state.q) params.set("q", state.q);
       if (state.type && state.type !== "all") params.set("type", state.type);
@@ -428,6 +451,7 @@
   function viewsFor(data, profile, model, ai) {
     var views = [[model ? "info" : "contracts", model ? "Model Info" : "All contracts"], ["lineage", "Lineage"]];
     if (profile === "steward") views.push(["trace", "Trace"]);
+    if (data.metrics) views.push(["metrics", "Metrics"]);
     if (ai) views.push(["ai", "AI view"]);
     return views;
   }
@@ -462,7 +486,7 @@
     layerOf: function (data, id) { return layerOf(data, id); }, flowOf: flowOf, flowsOf: flowsOf,
     depthMap: depthMap, flowClosure: flowClosure,
     column: column, parents: parents, children: children, externalOf: externalOf,
-    parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
+    metricKey: metricKey, metricsFor: metricsFor, twinsFor: twinsFor, parseUrl: parseUrl, toUrl: toUrl, resolveGroup: resolveGroup, columnMatches: columnMatches, matches: matches,
     trace: trace, lineage: lineage, resolveProfile: resolveProfile, viewsFor: viewsFor,
     upstreamOf: upstreamOf, personalByLayer: personalByLayer, review: review,
     relatedOf: relatedOf, mdInline: mdInline, mdAnswer: mdAnswer, showSql: showSql, ruleText: ruleText

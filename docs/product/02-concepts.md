@@ -27,6 +27,7 @@ this page is the reader's version of them.
 - [customer_key](#customer_key)
 - [Diffusion markings](#diffusion-markings)
 - [Quality checks and service levels](#quality-checks-and-service-levels)
+- [Metrics (semantic layer)](#metrics-semantic-layer)
 - [The seed query](#the-seed-query)
 - [Profiles](#profiles)
 
@@ -189,12 +190,54 @@ Contracts declare quality checks (with expected values, e.g. `rowCount > 0`) and
 > The catalog never runs them. A check says what the team promises to check, never that it
 > passed. The catalog never says "verified".
 
+## Metrics (semantic layer)
+
+A **metric** is a KPI defined outside the contracts, in semantic model files: Apache Ossie
+(`0.3.0.dev0` YAML, or the `0.1.x` JSON that dbt writes), or dbt YAML semantic models. The
+section is **optional**: without `paths.ossie` in the config, or without model files, the
+catalog is exactly the same as without the feature.
+
+The metric page shows what is **declared**: the qualified table name, the columns read
+(linked, with their classification), the formula as written, the contract cautions and the
+table's personal-data columns, the owner when dbt declares `config.meta.owner` (otherwise
+"not declared" — never the contract's team), and the products downstream of the columns it
+reads. *Copy formula* copies the declared expression, unchanged, and nothing else. When a
+reference cannot be resolved (computed field, query source, dialect-only expression), the
+page says "Columns not fully resolved" — the build does not guess.
+
+Every metric carries a **tag naming the format it was declared in** — dbt, or the Ossie
+version — so you can see which file a definition lives in. When the same metric is
+declared in another file (same name, same dataset), the page says **"Also declared in"**
+and one click switches to that declaration — the URL follows, so the choice is
+shareable. The page also shows the **declared code** of the metric, extracted from its
+file exactly as written (the demo deliberately declares some metrics twice, once in Ossie
+and once in dbt, so the two formats can be compared side by side; the *Possible
+duplicates* section lists them — text comparison only).
+
+> [!IMPORTANT]
+> No screen composes, splits, filters or re-grains a metric, and none produces a query for
+> it. A legitimate variant is another **declared** metric, reviewed by pull request. Someone
+> can always write their own query in the warehouse — the catalog does not see it, and does
+> not promise otherwise.
+
+A faulty model (invalid file, unsupported version, ambiguous source, duplicate name) does
+not stop the build: it is left out and listed on the Metrics page; `--strict` fails the
+build instead. `make metrics-check` reports duplicate definitions (same name or label with
+different expressions, same compiled expression over the same columns under different
+names) as JSON, and exits non-zero so an adopter's CI can block.
+
+| | |
+|---|---|
+| Declared in | semantic model files under `paths.ossie` (Ossie YAML/JSON, dbt YAML) |
+| Visible in | the Metrics view and each contract page ("metrics declared, not computed") |
+| Does not guarantee | that anything was computed, or that two metrics with the same text are equivalent: duplicates are found by text comparison only |
+
 ## The seed query
 
 Each contract page provides a **starting query** for the database: it reflects the declared
 structure — table, dataset, columns — excluding `TBD` columns until they are decided.
 `Copy query` copies it; `Open in …` jumps to the database console (BigQuery, Snowflake,
-PostgreSQL or Databricks, depending on the build settings).
+PostgreSQL, ClickHouse or Databricks, depending on the build settings).
 
 | | |
 |---|---|
