@@ -852,7 +852,7 @@
   function closePalette() {
     ui.palette = null;
     $("palette").hidden = true;
-    $("palette").innerHTML = "";
+    $("palette").replaceChildren();
     $("search").setAttribute("aria-expanded", "false");
     $("search").removeAttribute("aria-activedescendant");
   }

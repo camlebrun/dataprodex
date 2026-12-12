@@ -119,7 +119,7 @@ export function select(catalog, question) {
   if (!collect(full, 3)) {
     const subsets = searchTerms.map((_, i) => searchTerms.filter((_, j) => j !== i).join(" "));
     if (!subsets.some((s) => collect(s, 2))) {
-      [...searchTerms].sort((a, b) => b.length - a.length).forEach((t) => collect(t, 1));
+      searchTerms.toSorted((a, b) => b.length - a.length).forEach((t) => collect(t, 1));
     }
   }
 
