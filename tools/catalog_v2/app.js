@@ -1259,6 +1259,13 @@
     if (event.target.id === "querytable") { queryDialog(Number(event.target.value)); focusOn("querytable"); }
     if (event.target.name === "show") { var id = event.target.id; go({ show: event.target.value }, true); focusOn(id); announce(); }
   });
+  /* Lien d'evitement : le focus va au titre de la vue. preventDefault : un changement de hash
+     declencherait popstate. Le titre, pas main : un main focusable prendrait le focus au clic. */
+  $("skip").addEventListener("click", function (event) {
+    event.preventDefault();
+    var head = $("main").querySelector("h1");
+    if (head) { head.setAttribute("tabindex", "-1"); head.focus(); }
+  });
   var returnFocus = null;
   $("search").addEventListener("input", openPalette);
   $("search").addEventListener("focus", function (event) {
