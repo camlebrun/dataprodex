@@ -641,7 +641,7 @@
         return '<div class="lane" style="left:' + X[lane] + 'px">' + (lane < 0 ? "No layer" : esc(L.layerLabel(data, lane))) + " · " + n + "</div>";
       }).join("")) +
       nodes + "</div></div></div>";
-    return filterBar(scope, count) + body +
+    return '<h1 class="sr-only">Lineage' + (state.model ? " of " + esc(state.model) : "") + "</h1>" + filterBar(scope, count) + body +
       '<div class="graphfoot"><span class="zoom">' +
       expandButton + zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
@@ -731,7 +731,8 @@
       return button("", "trace", "<span>" + esc(c.n).replace(/_/g, "_<wbr>") + (c.below || c.missing ? ' <span class="mark bad">!</span>' : "") + marks(c.marks) + "</span>" + (c.c ? level(c.c) : ""), attr("column", c.n) + ' aria-current="' + (c.n === state.column) + '"');
     }).join("") + "</div>";
     var tr = state.column && L.trace(data, id, state.column);
-    if (!tr) return '<div class="trace">' + list + '<div class="grow"><p>Select a column to see what feeds it, down to the source systems.</p></div></div>';
+    var title = '<h1 class="sr-only">Trace of ' + esc(id) + "</h1>";
+    if (!tr) return title + '<div class="trace">' + list + '<div class="grow"><p>Select a column to see what feeds it, down to the source systems.</p></div></div>';
     var html = '<div class="grow"><h2>' + esc(state.column) + "</h2>";
     if (tr.below) html += '<div class="alert" role="status"><strong>Forbidden classification.</strong> ' + esc(state.column + " is " + tr.declared + " but comes directly from " + tr.below + " data. A column cannot be classified below its sources.") + "</div>";
     html += "<p>Declared " + level(tr.declared) + " " + (tr.highest ? "highest level upstream " + level(tr.highest) : "no upstream column") + '</p><p class="mute">Read from top to bottom: the selected column, then everything it comes from.</p>';
@@ -748,7 +749,7 @@
         }).join("") + "</tbody></table>", true);
     });
     html += '<p class="row">' + (t.queries.length ? button("secondary", "query", "Query data") : "") + button("secondary", "copylink", "Copy link") + '<span id="copied" aria-live="polite"></span></p></div>';
-    return '<div class="trace">' + list + html + "</div>";
+    return title + '<div class="trace">' + list + html + "</div>";
   }
 
   /* ---------- Panneaux ---------- */
@@ -1012,7 +1013,7 @@
        pour tous — ni a l'ecran ni dans le DOM. */
     var vitrine = !state.model && state.view === "info";
     document.querySelector(".bar").hidden = vitrine;
-    $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
+    $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], ' id="tab-' + v[0] + '"' + attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
     /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
     $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
