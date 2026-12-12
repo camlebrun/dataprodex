@@ -1293,12 +1293,15 @@
   });
   /* Fermeture au clic sur le fond : closedby="any" le fait nativement ; repli pour les navigateurs sans (Safari). */
   if (!("closedBy" in HTMLDialogElement.prototype)) {
-    $("query").addEventListener("click", function (event) {
-      if (event.target !== $("query")) return;
+    /* La position, pas event.target : le dialogue est aussi la cible de son padding. Appui ET
+       relachement dehors : une selection de SQL qui finit sur le fond ne ferme pas. */
+    var outside = function (event) {
       var r = $("query").getBoundingClientRect();
-      var inside = r.top <= event.clientY && event.clientY <= r.bottom && r.left <= event.clientX && event.clientX <= r.right;
-      if (!inside) $("query").close();
-    });
+      return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    };
+    var pressedOutside = false;
+    $("query").addEventListener("pointerdown", function (event) { pressedOutside = outside(event); });
+    $("query").addEventListener("pointerup", function (event) { if (pressedOutside && outside(event)) $("query").close(); });
   }
   document.addEventListener("keydown", function (event) {
     var combo =(event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
