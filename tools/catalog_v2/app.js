@@ -852,7 +852,7 @@
   function closePalette() {
     ui.palette = null;
     $("palette").hidden = true;
-    $("palette").innerHTML = "";
+    $("palette").replaceChildren();
     $("search").setAttribute("aria-expanded", "false");
     $("search").removeAttribute("aria-activedescendant");
   }
@@ -1291,8 +1291,17 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && ui.side && !$("query").open && event.target !== $("search")) { event.preventDefault(); toggleSide(ui.side); }
   });
+  /* Fermeture au clic sur le fond : closedby="any" le fait nativement ; repli pour les navigateurs sans (Safari). */
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    $("query").addEventListener("click", function (event) {
+      if (event.target !== $("query")) return;
+      var r = $("query").getBoundingClientRect();
+      var inside = r.top <= event.clientY && event.clientY <= r.bottom && r.left <= event.clientX && event.clientX <= r.right;
+      if (!inside) $("query").close();
+    });
+  }
   document.addEventListener("keydown", function (event) {
-    var combo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+    var combo =(event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable;
     if (!combo && (event.key !== "/" || typing || event.ctrlKey || event.metaKey || event.altKey)) return;
     if ($("query").open) return;
