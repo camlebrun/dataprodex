@@ -69,6 +69,7 @@ dist/
 .wrangler/
 .vibe/*
 !.vibe/skills/
+!.vibe/agents/
 
 # Artefacts locaux d autres sessions/outils
 .claude/*
