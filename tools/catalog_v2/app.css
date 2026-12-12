@@ -1,11 +1,13 @@
 /* Couleur de marque unique : violet #4b2fbf, plus de choix de theme. */
-:root{--accent:#4b2fbf;--surface:#f4f3fa;--sel:#ebe7fb;--line:#dad8e8;--ink:#17212b;--mute:#4a5866;--field:#7a8794;--bad:#9b1c31;--bad-bg:#fde7ea;--focus:#1d4ed8}
+:root{color-scheme:light;--accent:#4b2fbf;--surface:#f4f3fa;--sel:#ebe7fb;--line:#dad8e8;--ink:#17212b;--mute:#4a5866;--field:#7a8794;--bad:#9b1c31;--bad-bg:#fde7ea;--focus:#1d4ed8}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:#fff;color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible,a:focus-visible,.scroll-x:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 [hidden]{display:none!important}
+.skip{position:absolute;left:-9999px;z-index:20;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:4px;background:var(--accent);color:#fff}
+.skip:focus{left:8px;top:8px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;min-height:40px;font-weight:700;font-size:17px;color:var(--accent)}
 .brand-icon{width:22px;height:22px;flex:none}

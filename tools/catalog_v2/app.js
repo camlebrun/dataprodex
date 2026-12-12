@@ -641,7 +641,7 @@
         return '<div class="lane" style="left:' + X[lane] + 'px">' + (lane < 0 ? "No layer" : esc(L.layerLabel(data, lane))) + " · " + n + "</div>";
       }).join("")) +
       nodes + "</div></div></div>";
-    return filterBar(scope, count) + body +
+    return '<h1 class="sr-only">Lineage' + (state.model ? " of " + esc(state.model) : "") + "</h1>" + filterBar(scope, count) + body +
       '<div class="graphfoot"><span class="zoom">' +
       expandButton + zoomButton("zoomout", "Zoom out", ICONS.minus) + zoomButton("zoomin", "Zoom in", ICONS.plus) + zoomButton("reset", "Reset view", ICONS.reset) + "</span></div>";
   }
@@ -731,7 +731,8 @@
       return button("", "trace", "<span>" + esc(c.n).replace(/_/g, "_<wbr>") + (c.below || c.missing ? ' <span class="mark bad">!</span>' : "") + marks(c.marks) + "</span>" + (c.c ? level(c.c) : ""), attr("column", c.n) + ' aria-current="' + (c.n === state.column) + '"');
     }).join("") + "</div>";
     var tr = state.column && L.trace(data, id, state.column);
-    if (!tr) return '<div class="trace">' + list + '<div class="grow"><p>Select a column to see what feeds it, down to the source systems.</p></div></div>';
+    var title = '<h1 class="sr-only">Trace of ' + esc(id) + "</h1>";
+    if (!tr) return title + '<div class="trace">' + list + '<div class="grow"><p>Select a column to see what feeds it, down to the source systems.</p></div></div>';
     var html = '<div class="grow"><h2>' + esc(state.column) + "</h2>";
     if (tr.below) html += '<div class="alert" role="status"><strong>Forbidden classification.</strong> ' + esc(state.column + " is " + tr.declared + " but comes directly from " + tr.below + " data. A column cannot be classified below its sources.") + "</div>";
     html += "<p>Declared " + level(tr.declared) + " " + (tr.highest ? "highest level upstream " + level(tr.highest) : "no upstream column") + '</p><p class="mute">Read from top to bottom: the selected column, then everything it comes from.</p>';
@@ -748,7 +749,7 @@
         }).join("") + "</tbody></table>", true);
     });
     html += '<p class="row">' + (t.queries.length ? button("secondary", "query", "Query data") : "") + button("secondary", "copylink", "Copy link") + '<span id="copied" aria-live="polite"></span></p></div>';
-    return '<div class="trace">' + list + html + "</div>";
+    return title + '<div class="trace">' + list + html + "</div>";
   }
 
   /* ---------- Panneaux ---------- */
@@ -773,7 +774,7 @@
   function queryDialog(index) {
     var queries = data.tables[state.model].queries;
     var q = queries[index] || queries[0];
-    $("query").innerHTML = '<div class="row spread"><h2>Query ' + esc(state.model) + "</h2>" + button("secondary", "closequery", "Close") + "</div>" +
+    $("query").innerHTML = '<div class="row spread"><h2 id="query-title">Query ' + esc(state.model) + "</h2>" + button("secondary", "closequery", "Close") + "</div>" +
       (queries.length > 1 ? '<p><label>Table <select id="querytable">' + queries.map(function (x, i) { return '<option value="' + i + '"' + (x === q ? " selected" : "") + ">" + esc(x.table) + "</option>"; }).join("") + "</select></label></p>" : "") +
       "<p><strong>" + esc(data.db) + "</strong> " + esc(q.fqn) + "</p>" +
       (flagged(state.model).length ? '<div class="alert" role="status"><strong>' + (demo ? "Demo." : "Forbidden classification.") + "</strong> " + plural(flagged(state.model).length, "column") +
@@ -1012,7 +1013,7 @@
        pour tous — ni a l'ecran ni dans le DOM. */
     var vitrine = !state.model && state.view === "info";
     document.querySelector(".bar").hidden = vitrine;
-    $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
+    $("tabs").innerHTML = vitrine ? "" : views.map(function (v) { return button("", "view", v[1], ' id="tab-' + v[0] + '"' + attr("view", v[0]) + (state.view === v[0] ? ' aria-current="page"' : "")); }).join("");
     /* Les filtres Source / Data ne servent que sur la fiche (info) : ni lineage, ni trace, ni recherche. */
     $("filters").innerHTML = state.model && state.view !== "lineage" && state.view !== "search" && state.view !== "trace" ? sourceMenu() + dataMenu() : "";
     if (state.view === "search" && document.activeElement !== $("search")) $("search").value = state.q;
@@ -1087,7 +1088,10 @@
       main.innerHTML = state.model ? info(state.model) : homeView();
     }
     if (state.view === "info" || state.view === "home" || state.view === "trace" || state.view === "search" || state.view === "contracts") main.scrollTop = scroll;
-    document.title = denied ? "404 — dataprodex" : (state.model ? state.model + " | " : "") + "dataprodex";
+    /* Un titre par vue (WCAG 2.4.2), le plus distinctif en tete. La fiche garde le nom du contrat seul. */
+    var tab = views.filter(function (v) { return v[0] === state.view; })[0];
+    var heading = state.view === "search" ? "Search" : state.view === "home" ? "Home" : tab && state.view !== "info" ? tab[1] : "";
+    document.title = denied ? "404 — dataprodex" : [heading, state.model, "dataprodex"].filter(Boolean).join(" | ");
   }
 
   function toggleSide(name) {
@@ -1252,8 +1256,15 @@
     if (event.target.open && event.target.classList && event.target.classList.contains("menu")) placeMenu(event.target);
   }, true);
   document.addEventListener("change", function (event) {
-    if (event.target.id === "querytable") queryDialog(Number(event.target.value));
+    if (event.target.id === "querytable") { queryDialog(Number(event.target.value)); focusOn("querytable"); }
     if (event.target.name === "show") { var id = event.target.id; go({ show: event.target.value }, true); focusOn(id); announce(); }
+  });
+  /* Lien d'evitement : le focus va au titre de la vue. preventDefault : un changement de hash
+     declencherait popstate. Le titre, pas main : un main focusable prendrait le focus au clic. */
+  $("skip").addEventListener("click", function (event) {
+    event.preventDefault();
+    var head = $("main").querySelector("h1");
+    if (head) { head.setAttribute("tabindex", "-1"); head.focus(); }
   });
   var returnFocus = null;
   $("search").addEventListener("input", openPalette);
@@ -1293,12 +1304,15 @@
   });
   /* Fermeture au clic sur le fond : closedby="any" le fait nativement ; repli pour les navigateurs sans (Safari). */
   if (!("closedBy" in HTMLDialogElement.prototype)) {
-    $("query").addEventListener("click", function (event) {
-      if (event.target !== $("query")) return;
+    /* La position, pas event.target : le dialogue est aussi la cible de son padding. Appui ET
+       relachement dehors : une selection de SQL qui finit sur le fond ne ferme pas. */
+    var outside = function (event) {
       var r = $("query").getBoundingClientRect();
-      var inside = r.top <= event.clientY && event.clientY <= r.bottom && r.left <= event.clientX && event.clientX <= r.right;
-      if (!inside) $("query").close();
-    });
+      return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    };
+    var pressedOutside = false;
+    $("query").addEventListener("pointerdown", function (event) { pressedOutside = outside(event); });
+    $("query").addEventListener("pointerup", function (event) { if (pressedOutside && outside(event)) $("query").close(); });
   }
   document.addEventListener("keydown", function (event) {
     var combo =(event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
