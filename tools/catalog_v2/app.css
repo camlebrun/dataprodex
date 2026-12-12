@@ -181,6 +181,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .cl{fill:none;stroke:var(--accent);stroke-width:1.25;opacity:0}
 .graph.col .cl.on{opacity:1}
 .node,.lk,.cl{transition:opacity .15s ease-out}
+@media (prefers-reduced-motion:reduce){.node,.lk,.cl{transition:none}}
 /* Lineage, survol d'un noeud : lui, tout son amont et tout son aval en avant, le reste s'efface.
    Survol d'une colonne : sa seule trace, lignes surlignees ; hors de la trace, les aretes de
    colonnes disparaissent tout a fait (pas de halo violet), sauf le chemin fixe au clic (.on). */
